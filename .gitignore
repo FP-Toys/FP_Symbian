@@ -1,0 +1,8 @@
+build/out/
+probes/run/workdir/*.rom
+release/*/build/out/
+release/*/run/workdir/*.rom
+release/*/run/workdir/*.bin
+release/*/run/log.txt
+.DS_Store
+probes/*/log.txt

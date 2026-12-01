@@ -1,0 +1,52 @@
+!!! entry
+malloc heap: 66012084 bytes
+symboot: FP_Symbian stage S3b
+main 80102a45 fb 8010d680
+read 2924544 bytes in 354 ms
+word sum 00000000 (want 0)
+word 0 ea00007e (want b)
+iRomBase 80000000 iRomSize 002ca000
+ums9117 bootstrap (HWVD at 1d30)
+Jumping to 83000000 ...
+symboot: jumping
+!!! [EKERN] HwInit0: Symbian kernel
+!!! running on the Nokia 215
+!!! [ums9117] Init1: GIC-400
+!!! [proc] create ekern.exe
+!!! [ums9117] Init3: tick on pike2
+!!! [ums9117] Init3 done
+!!! [lcd] user mapping at 0xce700000
+!!! [lcd] framebuffer 240x320x16 r=0x00000000
+!!! [kpd] keypad polling 0x00000000
+!!! [med] RAM drive filled, size r=0x00400000
+!!! [med] locmedia init r=0x00000000
+!!! [med] LDD LocDrv r=0xfffffff5
+!!! [med] PDD Media.IRam r=0x00000000
+!!! [med] IRam drive 0 r=0x00000000
+!!! [EKERN] starting the file server
+!!! [proc] create efile.exe
+!!! [proc] create ESTART.EXE
+!!! [EKERN] exit (kill) 'efile.exe[100039e3]0001::StartupThread' reason=0x00000000
+!!! [EKERN] exit (kill) 'efile.exe[100039e3]0001::InitCompleteThread' reason=0x00000000
+!!! [proc] create EWSRV.EXE
+!!! [proc] create ecomserver.exe
+!!! [EKERN] exit (kill) 'ESTART.EXE[10272c04]0001::Main' reason=0x00000000
+!!! [proc] create fbserv.exe
+!!! [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000002
+!!! [ipc]   r=0xffffbd94
+!!! [ipc]   client 'fbserv.exe[10003a16]0001::!Fontbitmapserver'
+!!! [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+!!! [ipc]   r=0xffffbd94
+!!! [ipc]   client 'fbserv.exe[10003a16]0001::!Fontbitmapserver'
+!!! [proc] create ESHELL.EXE
+!!! [lcd] ticks 0x00000064
+!!! [lcd] frames 0x00000032
+!!! [lcd] on 0x00000001
+!!! [lcd] pixels tl/mid/br 0x0000ffff
+!!! 0x0000ffff
+!!! [ums9117] log closed (power key)
+keymap loaded from file
+eic9_key = 0x38
+chip_id: num = 0x98180001
+LCD: pins = 0x0, 0x0, 0x0, 0x0, 0x0
+unknown command

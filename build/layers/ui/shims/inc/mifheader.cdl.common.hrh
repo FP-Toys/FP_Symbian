@@ -1,0 +1,11 @@
+// mifheader.cdl.common.hrh -- FP_Symbian ui layer: the CDL compiler's output for
+// uiresources_plat/mif_header_cdl_api/inc/MifHeader.cdl, written by hand (the CDL compiler is not in the open
+// release) in the form of the generated layoutpack.cdl.common.hrh (layouts/aknlayout2/generated_inc). EPL-1.0.
+
+#ifndef MIFHEADER_CDL_COMMON_HRH
+#define MIFHEADER_CDL_COMMON_HRH
+
+// These constants are defined by the CDL interface: MifHeader
+#define _CDL_MifHeader_KCdlInterfaceUidValue 0x102827ce
+
+#endif // MIFHEADER_CDL_COMMON_HRH

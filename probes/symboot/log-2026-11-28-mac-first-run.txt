@@ -1,0 +1,134 @@
+FDL1: t117_fdl1.bin @ 0x6200   program: symboot.bin (34956 bytes) @ 0x80100000
+workdir: /Users/user/Desktop/SPD-download/fpsymbian-run/workdir   args: --bright 50 --rotate 0 --spi_mode 1 --bl_extra rgbw=0x14 --lcd 0x8888b6 symboot
+Waiting up to 300 s for a device in download mode (1782:4d00)…
+Found USB 0-1.4
+  usb: Opened interface 0: IN 0x85, OUT 0x6
+  Connected: "SPRD3" (BootROM, crc16)
+  Loading t117_fdl1.bin (7380 bytes) to 0x6200
+  FDL1 started
+  FDL1: "Custom FDL1: CHIP ID = 0x98180001" (sum)
+  Chip ID 0x98180001 (UMS9117)
+  Loading symboot.bin (34956 bytes) to 0x80100000
+  symboot.bin started
+phone> entry
+    Program connected
+phone> malloc heap: 66012084 bytes
+    open pinmap.bin (rb) → 3
+    open keymap.bin (rb) → 3
+phone> keymap loaded from file
+phone> eic9_key = 0x38
+phone> chip_id: num = 0x98180001
+phone> LCD: pins = 0x0, 0x0, 0x0, 0x0, 0x0
+phone> symboot: FP_Symbian stage S3b
+phone> main 80102a45 fb 8010d680
+    open ums9117.rom (rb) → 3
+phone> read 2924544 bytes in 230 ms
+phone> word sum 00000000 (want 0)
+phone> word 0 ea00007e (want b)
+phone> iRomBase 80000000 iRomSize 002ca000
+phone> ums9117 bootstrap (HWVD at 1d30)
+phone> Jumping to 83000000 ...
+phone> symboot: jumping
+phone> [EKERN] HwInit0: Symbian kernel
+phone> running on the Nokia 215
+phone> [ums9117] Init1: GIC-400
+phone> [proc] create ekern.exe
+phone> [ums9117] Init3: tick on pike2
+phone> [ums9117] Init3 done
+phone> [lcd] user mapping at 0xce700000
+phone> [lcd] framebuffer 240x320x16 r=0x00000000
+phone> [kpd] keypad polling 0x00000000
+phone> [med] RAM drive filled, size r=0x00400000
+phone> [med] locmedia init r=0x00000000
+phone> [med] LDD LocDrv r=0xfffffff5
+phone> [med] PDD Media.IRam r=0x00000000
+phone> [med] IRam drive 0 r=0x00000000
+phone> [EKERN] starting the file server
+phone> [proc] create efile.exe
+phone> [proc] create ESTART.EXE
+phone> [EKERN] exit (kill) 'efile.exe[100039e3]0001::StartupThread' reason=0x00000000
+phone> [EKERN] exit (kill) 'efile.exe[100039e3]0001::InitCompleteThread' reason=0x00000000
+phone> [proc] create EWSRV.EXE
+phone> [proc] create ecomserver.exe
+phone> [EKERN] exit (kill) 'ESTART.EXE[10272c04]0001::Main' reason=0x00000000
+phone> [proc] create fbserv.exe
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000002
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'fbserv.exe[10003a16]0001::!Fontbitmapserver'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'fbserv.exe[10003a16]0001::!Fontbitmapserver'
+phone> [proc] create ESHELL.EXE
+phone> [kpd] key 0x00011033
+phone> [kpd] key 0x00010037
+phone> [kpd] key 0x00010037
+phone> [kpd] key 0x00010037
+phone> [kpd] key 0x00010037
+phone> [kpd] key 0x00043009
+phone> [kpd] key 0x00040034
+phone> [kpd] key 0x00040034
+phone> [kpd] key 0x00040034
+phone> [kpd] key 0x00010037
+phone> [kpd] key 0x00010037
+phone> [kpd] key 0x00010037
+phone> [lcd] ticks 0x00000064
+phone> [lcd] frames 0x00000032
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x0000ffff
+phone> 0x0000ffff
+phone> [kpd] key 0x0003200d
+phone> [lcd] ticks 0x000000c8
+phone> [lcd] frames 0x00000064
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x00000000
+phone> 0x0000ffff
+phone> [lcd] ticks 0x0000012c
+phone> [lcd] frames 0x00000096
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x00000000
+phone> 0x0000ffff
+phone> [lcd] ticks 0x00000190
+phone> [lcd] frames 0x000000c8
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x00000000
+phone> 0x0000ffff
+phone> [lcd] ticks 0x000001f4
+phone> [lcd] frames 0x000000fa
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x00000000
+phone> 0x0000ffff
+phone> [lcd] ticks 0x00000258
+phone> [lcd] frames 0x0000012c
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x00000000
+phone> 0x0000ffff
+phone> [lcd] ticks 0x000002bc
+phone> [lcd] frames 0x0000015e
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x00000000
+phone> 0x0000ffff
+phone> [lcd] ticks 0x00000320
+phone> [lcd] frames 0x00000190
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x00000000
+phone> 0x0000ffff
+phone> [lcd] ticks 0x00000384
+phone> [lcd] frames 0x000001c2
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x00000000
+phone> 0x0000ffff
+phone> [lcd] ticks 0x000003e8
+phone> [lcd] frames 0x000001f4
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x00000000
+phone> 0x0000ffff
+phone> [lcd] ticks 0x0000044c
+phone> [lcd] frames 0x00000226
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x00000000
+phone> 0x0000ffff
+phone> [lcd] ticks 0x000004b0
+phone> [lcd] frames 0x00000258
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x00000000
+phone> 0x0000ffff

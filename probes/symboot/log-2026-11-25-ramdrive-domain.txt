@@ -1,0 +1,59 @@
+!!! entry
+malloc heap: 66028980 bytes
+symboot: FP_Symbian stage S3b
+main 80102a45 fb 80109480
+read 2904064 bytes in 182 ms
+word sum 00000000 (want 0)
+word 0 ea00007e (want b)
+iRomBase 80000000 iRomSize 002c5000
+ums9117 bootstrap (HWVD at 1d2c)
+Jumping to 83000000 ...
+watch the colour bands
+symboot: jumping
+!!! [EKERN] HwInit0: Symbian kernel
+!!! running on the Nokia 215
+!!! [ums9117] Init1: GIC-400
+!!! [proc] create ekern.exe
+!!! [ums9117] Init3: tick on pike2
+!!! [ums9117] Init3 done
+!!! [lcd] user mapping at 0xce700000
+!!! [lcd] framebuffer 240x320x16 r=0x00000000
+!!! MODE_USR:
+!!!  R0=a0000000  R1=00400000  R2=00000000  R3=00000000
+!!!  R4=00000000  R5=00000000  R6=00000000  R7=00000000
+!!!  R8=00000000  R9=00000000 R10=00000000 R11=00000000
+!!! R12=00004000 R13=00000000 R14=00000000 R15=800223f8
+!!! CPSR=00000113
+!!! MODE_FIQ:
+!!!  R8=49017a89  R9=ffffffff R10=00000004 R11=00000002
+!!! R12=83001e50 R13=c003c000 R14=83000960 SPSR=140846a8
+!!! MODE_IRQ:
+!!! R13=c003a000 R14=00000013 SPSR=20000113
+!!! MODE_SVC:
+!!! R13=ca501fc0 R14=80081378 SPSR=00000113
+!!! MODE_ABT:
+!!! R13=c003fc00 R14=800223f8 SPSR=00000113
+!!! MODE_UND:
+!!! R13=c003e000 R14=5704d54d SPSR=04030c60
+!!! TEEHBR=00000000  CPACR=00000000
+!!!  SCTLR=00000000  ACTLR=00000000   PRRR=00000000   NMRR=00000000
+!!!   DACR=00000000  TTBR0=00000000  TTBR1=00000000  TTBCR=00000000
+!!!   VBAR=00000000 FCSEID=00000000 CTXIDR=00000000
+!!! Thread ID     RWRW=00000000   RWRO=00000000   RWNO=00000000
+!!!   DFSR=00000001   DFAR=00000113   IFSR=00000000   IFAR=00000000
+!!!  ADFSR=00000000              AIFSR=00000000
+!!! ExcCode 00000001
+!!! 
+!!! [EKERN] *** Kern::Fault: Exception reason=0x10000000
+!!! [EKERN]     called from LR=0x8002b084
+!!! DFSR=0x0000081b
+!!! DFAR=0xa0000000
+!!! IFSR=0x00001034
+!!! IFAR=0x2c102790
+!!! CPSR=0x200001d3
+!!! [ums9117] HALT: Kern::Fault
+keymap loaded from file
+eic9_key = 0x38
+chip_id: num = 0x98180001
+LCD: pins = 0x0, 0x0, 0x0, 0x0, 0x0
+unknown command

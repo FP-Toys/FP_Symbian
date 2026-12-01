@@ -1,0 +1,14 @@
+@echo off
+chcp 65001 >nul
+rem run_symload.bat : FP_Symbian stage S3a. Runs with the MMU and caches off.
+rem Loads ..\symload\symload.bin and writes the log to ..\symload\log.txt
+cd /d "%~dp0"
+echo ממתין לטלפון... הוצא והחזר סוללה, החזק * וחבר את הכבל
+.\spd_dump --wait 300 t117_exec_dist 0x314d fdl t117_fdl1.bin 0x6200 fdl ..\symload\symload.bin 0x801M
+if %ERRORLEVEL% neq 0 goto end
+pushd workdir
+..\libc_server -- --bright 50 --rotate 0 --spi_mode 1 --bl_extra rgbw=0x14 --lcd 0x8888b6 symload > ..\..\symload\log.txt 2>&1
+popd
+type ..\symload\log.txt
+:end
+pause

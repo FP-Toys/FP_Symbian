@@ -1,0 +1,17 @@
+// hellocone.mmp -- FP_Symbian ui layer, layer 1 test (hellocone.cpp). EPL-1.0.
+#include <platform_paths.hrh>
+
+TARGET          hellocone.exe
+TARGETTYPE      exe
+UID             0x100039CE 0xE0FB0001
+VENDORID        0
+CAPABILITY      None
+EPOCSTACKSIZE   0x5000
+
+SOURCEPATH      .
+SOURCE          hellocone.cpp
+
+MW_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+
+LIBRARY         euser.lib cone.lib ws32.lib gdi.lib

@@ -1,0 +1,24 @@
+# FP_Symbian: the UI packages (Avkon and what it needs), on top of symbian-2010 sources.lock.
+# Fetched 2026-11-25 from the Phorepoc mirrors (shallow, master) into ~/fpsym-src in WSL.
+# package	commit
+oss.FCL.sf.mw.classicui	dcea899751dfa099dcca7a5508cf32eab64afa7a
+oss.FCL.sf.mw.appsupport	3efd2b6c5ad920873846770a70f9769721e494c8
+oss.FCL.sf.mw.inputmethods	51e877bef2e0a93793490fba6e97b04aaa1ee368
+oss.FCL.sf.mw.uiaccelerator	773fc5e215e04584c3e00a1b1fa05c5a8c50440a
+# layer 2, 2026-11-25 (worklog, continuation 42): the headers Avkon, eikcoctl, eikctl, eikdlg and AknIcon include
+#   os.lbs LbsPosition.h, os.networkingsrv in_sock.h, mw.hapticsservices touchfeedback.h,
+#   mw.gsprofilesrv SettingsInternalCRKeys.h, mw.securitysrv keyguardaccessapi.h, mw.svgt SVGEngineInterfaceImpl.h nvg.h
+oss.FCL.sf.os.lbs	7190b98a3d90027016daca88f8f01d071a1f8cb1
+oss.FCL.sf.os.networkingsrv	b283ce17f27f4a95f37cdb38c6ce79d38ae6ebf9
+oss.FCL.sf.mw.hapticsservices	c7de8cb68b60ee0a68e3a9db543b72634a766ae9
+oss.FCL.sf.mw.gsprofilesrv	bcc69d3ba5b9a33565f3ca68f96dfae7c5dc7d22
+oss.FCL.sf.mw.securitysrv	c9e2e54cd87f6932cb2def1c1c2102f7ef158bae
+oss.FCL.sf.mw.svgt	a6e9f61716263f102bd673b7b9161c4519b95dae
+#   mw.phonesrv phclttypes.h and the emergency call client (AknEcs.cpp), os.cellularsrv the etelmm.h it includes
+oss.FCL.sf.mw.phonesrv	fae51ff53b72187b3e0330967cab1328d0391186
+oss.FCL.sf.os.cellularsrv	d33b71b9b498e69cb71c0a1a1f4b5221181dbb9e
+#   os.commsfw ES_SOCK.H / C32COMM.H (in_sock.h and etel.h include them), os.xmlsrv MXMLAttributes.h (svgt)
+oss.FCL.sf.os.commsfw	bc8ac1a6d5273cbfa7852bbb8ce27d6ddc076984
+oss.FCL.sf.os.xmlsrv	333ed3d1a8964b73ce3424bbd46aa4dbe91f027d
+#   mw.drm Drmhelper.h / DRMHelperServerInternalCRKeys.h (the skin server, aknskinsrv), worklog continuation 44
+oss.FCL.sf.mw.drm	43dc91f0edd14204d64ec3b0541a1e76072eece3

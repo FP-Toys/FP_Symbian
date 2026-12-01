@@ -1,0 +1,9 @@
+#
+# ums9117 (Nokia 215 4G) ESTART.TXT -- FP_Symbian (2026), format of Syborg's estart.txt (Nokia, EPL-1.0)
+#
+# C: is the kernel's internal RAM drive (local drive 0, drivers/medint): FAT16, filled at boot by the kernel from an
+# image with the bitmap font (kernel/mkcdrive.py), so not formatted at a cold start, only if corrupt.
+# The SD card is not mounted.
+#
+
+C:  0  ELOCAL  FAT   0       FS_FORMAT_CORRUPT,FS_SYNC_DRIVE    # IRAM

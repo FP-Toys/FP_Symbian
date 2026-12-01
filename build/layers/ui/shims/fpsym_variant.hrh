@@ -1,0 +1,70 @@
+// fpsym_variant.hrh -- FP_Symbian ui layer: the product variant the UI packages are compiled under.
+//
+// FP_Symbian (2026). EPL-1.0.
+//
+// The Symbian Foundation platform build preprocessed every source with \epoc32\include\bldvariant.hrh
+// (sf_config/config/inc/variant.cfg): the OS variant (variant/Symbian_OS.hrh) plus the S60 product flags
+// (bldcodeline.hrh RD_*, bldpublic.hrh / bldprivate.hrh FF_* and __*) and the feature ids (publicruntimeids.hrh
+// KFeatureId*). symbian-2010 builds the OS with Symbian_OS.hrh alone, and the UI code needs the rest: CdlEngine
+// reads ecom only #ifdef RD_SECURE_BIN_RES, FontProvider uses KFeatureIdJapanese (2026-11-25).
+//
+// emitter/mmp.py's variant_for() gives this file to the sources of the UI packages (apply.sh). It is
+// bldvariant.hrh with two kinds of flag taken back out:
+//   1. SYMBIAN_* flags that Symbian_OS.hrh does not set: OS-level switches. The OS libraries (ws32, bafl, euser,
+//      ...) were built without them, and a UI source must see the OS headers exactly as they were built.
+//      The list is the difference of `cpp -dM` of the two (2026-11-25).
+//   2. ALF: no ALF in this build (uiaccelerator is not built; gfxtransadapter is classicui's stub).
+// Everything else is the SF platform's own setting, the configuration this code was tested in. Touch, for
+// example, stays compiled in and is off at run time (feature manager), as on S60 5 phones without touch.
+
+#ifndef FPSYM_VARIANT_HRH
+#define FPSYM_VARIANT_HRH
+
+// bldvariant.hrh itself, by its parts (its "ProductVariant.hrh" is empty, and only exported in lower case)
+#define BLDVARIANT_HRH
+#define PRODUCTVARIANT_HRH
+#include "../../.epoc32/include/defaultcaps.hrh"
+#include "../../.epoc32/include/variant/Symbian_OS.hrh"
+#include "../../.epoc32/include/privateruntimeids.hrh"
+#include "../../.epoc32/include/publicruntimeids.hrh"
+#include "../../.epoc32/include/bldcodeline.hrh"
+#include "../../.epoc32/include/bldprivate.hrh"
+#include "../../.epoc32/include/bldpublic.hrh"
+#include "../../.epoc32/include/bldregional.hrh"
+
+// 1. OS-level flags the OS was not built with
+#undef SYMBIAN_APA_LOAD_DATA_RECOGNIZERS_ONDEMAND
+#undef SYMBIAN_APA_UNLOAD_DATA_RECOGNIZERS_TIMEOUT
+#undef SYMBIAN_AUDIO_REFDEVSOUND_ON_TARGET
+#undef SYMBIAN_BACKEND_SIGNAL_EMISSION_TWEAK
+#undef SYMBIAN_BACKEND_USE_SQLITE
+#undef SYMBIAN_EXCLUDE_D_EXC
+#undef SYMBIAN_EXCLUDE_ECAM_STUBPLUGIN
+#undef SYMBIAN_EXCLUDE_KEYMAP
+#undef SYMBIAN_EXCLUDE_LOCATION_MANAGEMENT
+#undef SYMBIAN_EXCLUDE_MSMM_POLICY_PLUGIN
+#undef SYMBIAN_EXCLUDE_SCDV
+#undef SYMBIAN_GRAPHICS_ADAPTATION
+#undef SYMBIAN_GRAPHICS_BUILD_OPENWF_WSERV
+#undef SYMBIAN_GRAPHICS_USE_WSERV2
+#undef SYMBIAN_HAL_PENSTATE_PERSISTENCE_DISABLED
+#undef SYMBIAN_HEAP_MIN_CELL_SIZE
+#undef SYMBIAN_HEAP_SHRINK_HYS_RATIO
+#undef SYMBIAN_INCLUDE_BLUETOOTH_GPS_PM
+#undef SYMBIAN_INCLUDE_BLUETOOTH_V2_1
+#undef SYMBIAN_INCLUDE_DEFAULT_PM
+#undef SYMBIAN_INCLUDE_LOCATION_ADVANCED_DIALOG
+#undef SYMBIAN_INCLUDE_LOCATION_API_VARIANT2
+#undef SYMBIAN_INCLUDE_LOCATION_PRIVACY_REQUEST_APIS
+#undef SYMBIAN_INCLUDE_USB_OTG_HOST
+#undef SYMBIAN_INCLUDE_USB_RNDIS
+#undef SYMBIAN_ODP_NUMBER_OF_MAX_LIVE_PAGES
+#undef SYMBIAN_ODP_NUMBER_OF_MIN_LIVE_PAGES
+#undef SYMBIAN_USE_HCI_V2
+
+// 2. no ALF
+#undef RD_ALF_IN_PLATFORM
+#undef ALF_USE_OPENWF_COMPOSITION
+#undef FF_ROM_INCLUDE_ALF
+
+#endif

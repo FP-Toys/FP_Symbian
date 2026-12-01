@@ -1,0 +1,38 @@
+!!! entry
+malloc heap: 66028980 bytes
+symboot: FP_Symbian stage S3b
+main 80102a45 fb 80109480
+read 2785280 bytes in 314 ms
+word sum 00000000 (want 0)
+word 0 ea00007e (want b)
+iRomBase 80000000 iRomSize 002a8000
+ums9117 bootstrap (HWVD at 1d2c)
+Jumping to 83000000 ...
+watch the colour bands
+symboot: jumping
+!!! [EKERN] HwInit0: Symbian kernel
+!!! running on the Nokia 215
+!!! [ums9117] Init1: GIC-400
+!!! [proc] create ekern.exe
+!!! [ums9117] Init3: tick on pike2
+!!! [ums9117] Init3 done
+!!! [EKERN] no fb/media/input
+!!! drivers yet
+!!! [EKERN] starting the file server
+!!! [proc] create efile.exe
+!!! [proc] create ESTART.EXE
+!!! [EKERN] panic in 'ESTART.EXE[10272c04]0001::Main' category='ESTART_7' reason=0xfffffffb
+!!! 
+!!! [EKERN] *** K::Fault reason=0x00000004
+!!! [EKERN]     called from LR=0x8005120c
+!!! DFSR=0x00000c24
+!!! DFAR=0x266ea000
+!!! IFSR=0x00001034
+!!! IFAR=0x2e107690
+!!! CPSR=0x60000113
+!!! [ums9117] HALT: K::Fault
+keymap loaded from file
+eic9_key = 0x38
+chip_id: num = 0x98180001
+LCD: pins = 0x0, 0x0, 0x0, 0x0, 0x0
+unknown command

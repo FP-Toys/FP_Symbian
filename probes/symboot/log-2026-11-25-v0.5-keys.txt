@@ -1,0 +1,16 @@
+!!! entry
+malloc heap: 66012084 bytes
+symboot: FP_Symbian stage S3b
+main 80102a45 fb 8010d680
+read 2924544 bytes in 194 ms
+word sum 00000000 (want 0)
+word 0 ea00007e (want b)
+iRomBase 80000000 iRomSize 002ca000
+ums9117 bootstrap (HWVD at 1d30)
+Jumping to 83000000 ...
+symboot: jumping
+keymap loaded from file
+eic9_key = 0x38
+chip_id: num = 0x98180001
+LCD: pins = 0x0, 0x0, 0x0, 0x0, 0x0
+usb_recv failed : LIBUSB_ERROR_PIPE

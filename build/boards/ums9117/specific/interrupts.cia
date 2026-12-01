@@ -1,0 +1,85 @@
+// interrupts.cia -- IRQ dispatch through the GIC-400, the tick ISR, and the idle wait.
+//
+// FP_Symbian (2026). EPL-1.0. Structure and CIA conventions from Syborg's specific/interrupts.cia (Nokia, EPL-1.0).
+
+#include <e32cia.h>
+#include "ums9117_priv.h"
+#include <cpudefs.h>
+
+#if defined(__GCC32__)
+#define CSM_ZN7NTimerQ4TickEv " Tick__7NTimerQ"
+#elif defined(__ARMCC__)
+#define CSM_ZN7NTimerQ4TickEv " __cpp(NTimerQ::Tick)"
+#else
+#define CSM_ZN7NTimerQ4TickEv " _ZN7NTimerQ4TickEv"
+#endif
+
+__ASSERT_COMPILE(KNumGicInts == 160);	// the dispatcher below compares with 160
+
+/********************************************************************
+ * Idle: wait for an interrupt (ARMv7 WFI; Syborg uses the ARMv6 CP15 form)
+ ********************************************************************/
+__NAKED__ void Ums9117WFIIdle()
+	{
+	asm("dsb ");
+	asm("wfi ");
+	asm("bx lr ");
+	}
+
+/********************************************************************
+ * The millisecond tick: pike2 (id 60). Clear the timer's interrupt (level-sensitive: it must be cleared before
+ * the dispatcher writes EOIR), then NTimerQ::Tick(), which is a member function: r0 = the NTimerQ, bound as aPtr.
+ * r1, r2 are free (the dispatcher keeps r4/r5, and r0-r3, r12 are saved by the kernel's IRQ entry).
+ ********************************************************************/
+__NAKED__ void Ums9117Interrupt::MsTimerTick(TAny* /*aPtr*/)
+	{
+	asm("ldr r1, __KHwPike2Int ");
+	asm("mov r2, #9 ");					// INT_EN | INT_CLR
+	asm("str r2, [r1] ");
+	asm("b " CSM_ZN7NTimerQ4TickEv);
+
+	asm("__KHwPike2Int: ");
+	asm(".word %a0" : : "i" ((TInt)(KHwLinPike2 + KPike2Int)));
+	}
+
+/********************************************************************
+ * IRQ dispatcher. Entered with r0-r3, r12 and the return address on the IRQ stack; must preserve r4-r11.
+ *   id = GICC_IAR & 0x3FF
+ *   id < 160:   call Handlers[id] (r0 = iPtr), then GICC_EOIR = IAR
+ *   160..1019:  no handler table entry: EOIR and return (cannot happen: only ids < 160 exist)
+ *   1020..1023: spurious, no EOIR
+ ********************************************************************/
+__NAKED__ void Ums9117Interrupt::IrqDispatch()
+	{
+	asm("push {r4, r5, lr} ");
+	asm("ldr r4, __KHwGicc ");
+	asm("ldr r5, [r4, #12] ");			// GICC_IAR
+	asm("mov r12, r5, lsl #22 ");
+	asm("mov r12, r12, lsr #22 ");		// interrupt id
+	asm("cmp r12, #160 ");
+	asm("bhs 1f ");
+	asm("ldr r0, __GicHandlerStart ");
+	asm("add r12, r0, r12, lsl #3 ");	// SInterruptHandler = { iPtr, iIsr }: 8 bytes
+	asm("adr lr, 2f ");
+	asm("ldm r12, {r0, pc} ");
+	asm("2: ");
+	asm("str r5, [r4, #16] ");			// GICC_EOIR
+	asm("pop {r4, r5, pc} ");
+	asm("1: ");
+	asm("cmp r12, #1020 ");
+	asm("strlo r5, [r4, #16] ");		// not spurious: EOIR
+	asm("pop {r4, r5, pc} ");
+
+	asm("__KHwGicc: ");
+	asm(".word %a0" : : "i" ((TInt)KHwLinGicc));
+	asm("__GicHandlerStart: ");
+	asm(".word %a0" : : "i" (&Handlers[0]));
+	}
+
+__NAKED__ void Ums9117Interrupt::FiqDispatch()
+	{
+	// No FIQs are used (everything is Group 0 signalled as IRQ).
+	// NOTE: STACK IS MISALIGNED ON ENTRY (1 WORD PUSHED)
+	asm("push {r0-r3, lr} ");
+	asm("pop {r0-r3, pc} ");
+	}

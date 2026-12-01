@@ -1,0 +1,5 @@
+PS C:\Users\user\AppData\Local\GitHubDesktop\app-3.6.11\fpdoom> Set-Location C:\Users\user\FP_Symbian\probes\run; & .\run_symboot.bat
+ממתין לטלפון... הוצא והחזר סוללה, החזק * וחבר את הכבל
+Waiting for connection (300s)
+ver expected
+Press any key to continue . . .

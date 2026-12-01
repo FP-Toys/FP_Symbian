@@ -1,0 +1,23 @@
+# build scripts run in WSL: they must keep LF line endings
+*.sh text eol=lf
+# Windows batch files with Hebrew text must have CRLF
+*.bat text eol=crlf
+# phone binaries and Windows tools
+*.bin binary
+*.exe binary
+*.dll binary
+# assembler sources and includes, and Python tools, are read inside the Linux build container
+*.s text eol=lf
+*.inc text eol=lf
+*.py text eol=lf
+# saved ROM images (roms/) are binary
+*.rom binary
+# kernel variant sources, compiled inside the Linux build container
+*.cpp text eol=lf
+*.cia text eol=lf
+*.h text eol=lf
+build/boards/*/estart.txt text eol=crlf
+# images (the splash art)
+*.png binary
+# Windows PowerShell scripts
+*.ps1 text eol=crlf
