@@ -4,7 +4,7 @@
   <img src="build/boards/ums9117/art/logo.png" alt="FP_Symbian logo" width="400">
 </p>
 
-A port of Symbian OS — from the 2010 open-source release — to the **Nokia 215 4G (2024)**, a $30 feature phone with a Unisoc UMS9117 SoC (Cortex-A7, 64 MB RAM, 240×320 screen). We wrote our own basic UI on top of the Symbian window server; the long-term goal is a full classic S60 keypad interface.
+A port of Symbian OS — from the 2010 open-source release — to the **Nokia 215 4G (2024)**, a modern feature phone with a Unisoc UMS9117 SoC (Cortex-A7, 64 MB RAM, 240×320 screen). We wrote our own basic UI on top of the Symbian window server; the long-term goal is a full classic S60 keypad interface.
 
 **Current version: v0.0.2** — graphical home screen with S60 3rd Edition app compatibility.
 Previous: v0.0.1 — text shell (eshell) with keypad input.
