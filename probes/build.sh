@@ -1,4 +1,5 @@
 #!/bin/sh
+# FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
 # Builds one bare-metal probe for the Nokia 215 4G (UMS9117) with FPDoom's runtime.
 #   sh build.sh <probe>          e.g.  sh build.sh symprobe
 # Everything the probe needs is in this repository (probes/<probe>/main.c and

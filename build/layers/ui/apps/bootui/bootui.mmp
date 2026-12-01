@@ -1,0 +1,21 @@
+// bootui.mmp -- Phorepoc's minimal system starter (bootui.cpp: Phorepoc/core os/src/bootui @ 550f0ef,
+// SPDX EPL-2.0 OR GPL-2.0-or-later, unchanged). FP_Symbian's build of it: the same libraries, our include paths.
+// The window server runs it (shims/wsini_s60.ini "startup bootui"); it reads z:\sys\data\bootui.txt (sis/... see
+// apply.sh) and starts the UI's servers in order, then the first application.
+TARGET          bootui.exe
+TARGETTYPE      exe
+UID             0x1000007a 0xE7015704
+CAPABILITY      All -TCB
+VENDORID        0
+EPOCSTACKSIZE   0x5000
+SOURCEPATH      .
+SOURCE          bootui.cpp
+OS_LAYER_SYSTEMINCLUDE
+MW_LAYER_SYSTEMINCLUDE
+APP_LAYER_SYSTEMINCLUDE
+SYSTEMINCLUDE   ../../oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/domainmgr/inc
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.classicui/classicui_plat/avkon_ui_server_api/inc
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.appsupport/appfw/apparchitecture/inc
+SYSTEMINCLUDE   ../../oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/light/inc
+SYSTEMINCLUDE   ../../oss.FCL.sf.os.cellularsrv/telephonyserver/etelserverandcore/INC
+LIBRARY         euser.lib efsrv.lib domaincli.lib akncapserverclient.lib etel.lib apgrfx.lib hwrmlightclient.lib ws32.lib apparc.lib

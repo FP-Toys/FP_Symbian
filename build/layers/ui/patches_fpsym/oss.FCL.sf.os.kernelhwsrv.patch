@@ -1,0 +1,444 @@
+--- a/userlibandfileserver/fileserver/sfile/sf_lepoc.cpp
++++ b/userlibandfileserver/fileserver/sfile/sf_lepoc.cpp
+@@ -1105,7 +1105,10 @@
+ 			driveAtt=driveInfo.iDriveAtt;
+ 			}
+ 
+-		if(driveAtt & KDriveAttRemovable)
++		// FP_Symbian (2026-11-30): no software installer (SWI) writes \sys\hash, and the Nokia 215's C: is a RAM
++		// drive that loses it at every boot: an image on a removable drive (fpinstall installs .sis packages to the
++		// memory card, unsigned) is loaded without the hash check. Was: if(driveAtt & KDriveAttRemovable)
++		if(EFalse && (driveAtt & KDriveAttRemovable))
+ 			{
+ 			__IF_DEBUG(Printf("** RImageFinder::Try %S%S is on a removable drive", &aDriveAndPath, &aRootName));
+ 			// If the cache says we already checked the hash of this file, accept it without checking again
+--- a/kernel/eka/compsupp/gcce/drtaeabi.cpp
++++ b/kernel/eka/compsupp/gcce/drtaeabi.cpp
+@@ -19,6 +19,8 @@
+ // memmove were wrong for any other block. GCC must not turn the loops back into calls to the same functions:
+ // FPSYM_PLAIN_LOOP (and -fno-builtin -fno-tree-loop-distribute-patterns for the component, components_neo.py).
+ 
++#include <e32debug.h>		// FP_Symbian: RDebug (fputs, fputc, fwrite)
++#include <e32rom.h>		// FP_Symbian: TRomHeader, TRomImageHeader (RomExceptionDescriptor)
+ #include <e32std.h>
+ #include <e32svr.h>
+ #include <e32def_private.h>
+@@ -137,14 +139,173 @@
+ 
+ // --- the unwinder's table lookup: the image holding a code address names its .ARM.exidx in the descriptor its
+ // E32 header points at (RVCT images and ours alike) ---
++// FP_Symbian (2026-11-30): a ROM image the kernel has no code segment for (euser, which every process has from its
++// start) gets no descriptor from UserSvr::ExceptionDescriptor; the ROM's exception search table (rombuild.py: every
++// image with unwind tables, by code address, sorted; TRomHeader::iRomExceptionSearchTable) names it instead, as in
++// Symbian's own unwinder (symaehabi/symbian_support.cpp SearchEST). Without it a leave from an old application's
++// TRAP (euser NeoCppTrapThrow) ended in std::terminate at euser's frame.
++static TLinAddr RomExceptionDescriptor(TUint32 aPc)
++	{
++	const TRomHeader* h = reinterpret_cast<const TRomHeader*>(UserSvr::RomHeaderAddress());
++	if (!h || !h->iRomExceptionSearchTable)
++		return 0;
++	const TRomExceptionSearchTable* t = reinterpret_cast<const TRomExceptionSearchTable*>(h->iRomExceptionSearchTable);
++	TInt lo = 0, hi = t->iNumEntries;
++	while (lo < hi)					// the first entry above aPc
++		{
++		const TInt mid = (lo + hi) >> 1;
++		if (t->iEntries[mid] <= aPc)
++			lo = mid + 1;
++		else
++			hi = mid;
++		}
++	if (!lo)
++		return 0;
++	const TRomImageHeader* rih = reinterpret_cast<const TRomImageHeader*>(t->iEntries[lo - 1]) - 1;
++	if (aPc - rih->iCodeAddress >= TUint32(rih->iCodeSize))
++		return 0;
++	return rih->iExceptionDescriptor;
++	}
++
+ unsigned int __gnu_Unwind_Find_exidx(unsigned int aPc, int* aCount)
+ 	{
+-	const TExceptionDescriptor* d =
+-		reinterpret_cast<const TExceptionDescriptor*>(UserSvr::ExceptionDescriptor(aPc) & ~1u);
++	TLinAddr xd = UserSvr::ExceptionDescriptor(aPc);
++	if (xd <= 1)
++		xd = RomExceptionDescriptor(aPc);
++	const TExceptionDescriptor* d = reinterpret_cast<const TExceptionDescriptor*>(xd & ~1u);
+ 	if (!d)
+ 		return 0;
+ 	*aCount = (d->iExIdxLimit - d->iExIdxBase) / 8;
+ 	return d->iExIdxBase;
++	}
++
++// --- FP_Symbian (2026-11-30): the C library calls of libsupc++'s verbose terminate handler and demangler ---
++// std::terminate prints "terminate called after throwing an instance of '<type>'" with fputs to stderr, the type
++// demangled by __cxa_demangle (strncmp, strchr, strtoul, sprintf). None of them was linked (link stubs: the terminate
++// of an application ended in a panic EUSRNIMP from inside the demangler, naming no exception). Small versions here;
++// the text goes to the debug port (RDebug), a line per call.
++static TUint32 TheReent[64];				// newlib's struct _reent: zero, so stdin/stdout/stderr are null
++void* _impure_ptr = TheReent;
++
++int strncmp(const char* aA, const char* aB, unsigned int aN)
++	{
++	for (; aN; --aN, ++aA, ++aB)
++		{
++		const int d = (unsigned char)*aA - (unsigned char)*aB;
++		if (d || !*aA)
++			return d;
++		}
++	return 0;
++	}
++
++char* strchr(const char* aS, int aC)
++	{
++	for (;; ++aS)
++		{
++		if (*aS == (char)aC)
++			return const_cast<char*>(aS);
++		if (!*aS)
++			return 0;
++		}
++	}
++
++unsigned long strtoul(const char* aS, char** aEnd, int aBase)
++	{
++	while (*aS == ' ' || *aS == '\t')
++		++aS;
++	if (!aBase)
++		aBase = (aS[0] == '0' && (aS[1] == 'x' || aS[1] == 'X')) ? 16 : (aS[0] == '0' ? 8 : 10);
++	if (aBase == 16 && aS[0] == '0' && (aS[1] == 'x' || aS[1] == 'X'))
++		aS += 2;
++	unsigned long v = 0;
++	for (;; ++aS)
++		{
++		const char c = *aS;
++		const int d = (c >= '0' && c <= '9') ? c - '0' : (c >= 'a' && c <= 'z') ? c - 'a' + 10 :
++				(c >= 'A' && c <= 'Z') ? c - 'A' + 10 : 99;
++		if (d >= aBase)
++			break;
++		v = v * aBase + d;
++		}
++	if (aEnd)
++		*aEnd = const_cast<char*>(aS);
++	return v;
++	}
++
++// %d %i %u %x %c %s, with an optional l: what the demangler writes
++int sprintf(char* aOut, const char* aFormat, ...)
++	{
++	VA_LIST list;
++	VA_START(list, aFormat);
++	char* o = aOut;
++	for (const char* f = aFormat; *f; ++f)
++		{
++		if (*f != '%')
++			{
++			*o++ = *f;
++			continue;
++			}
++		++f;
++		if (*f == 'l')
++			++f;
++		if (*f == 's')
++			{
++			for (const char* s = VA_ARG(list, const char*); s && *s; ++s)
++				*o++ = *s;
++			continue;
++			}
++		if (*f == 'c')
++			{
++			*o++ = (char)VA_ARG(list, int);
++			continue;
++			}
++		if (*f == '%' || !*f)
++			{
++			*o++ = '%';
++			if (!*f)
++				break;
++			continue;
++			}
++		unsigned long u = VA_ARG(list, unsigned long);
++		if ((*f == 'd' || *f == 'i') && (long)u < 0)
++			{
++			*o++ = '-';
++			u = (unsigned long)(-(long)u);
++			}
++		const unsigned base = *f == 'x' ? 16 : 10;
++		char digits[12];
++		int n = 0;
++		do
++			{
++			digits[n++] = "0123456789abcdef"[u % base];
++			u /= base;
++			}
++		while (u && n < 12);
++		while (n)
++			*o++ = digits[--n];
++		}
++	*o = 0;
++	VA_END(list);
++	return o - aOut;
++	}
++
++int fputs(const char* aS, void* /*aStream*/)
++	{
++	RDebug::Printf("%s", aS);
++	return 0;
++	}
++
++int fputc(int aC, void* /*aStream*/)
++	{
++	RDebug::Printf("%c", aC);
++	return aC;
++	}
++
++unsigned int fwrite(const void* aData, unsigned int aSize, unsigned int aCount, void* /*aStream*/)
++	{
++	const TPtrC8 text(static_cast<const TUint8*>(aData), aSize * aCount);
++	RDebug::Printf("%S", &text);
++	return aCount;
+ 	}
+ 
+ // --- per-thread exception state (libsupc++'s eh_globals is one static: wrong once two threads throw) ---
+--- a/kernel/eka/memmodel/epoc/multiple/arm/xmmu.cpp
++++ b/kernel/eka/memmodel/epoc/multiple/arm/xmmu.cpp
+@@ -822,7 +822,10 @@
+ 	// ArmMmu data
+ 
+ 	// other
+-	PP::MaxUserThreadStack=0x14000;			// 80K - STDLIB asks for 64K for PosixServer!!!!
++	// FP_Symbian (2026-11-30): 1 MB, as the flexible memory model of this release (mmu.cpp): the Java runtime's
++	// C interpreter (phoneME) recurses on the native stack and asks for a 1 MB thread (docs/j2me.md); 80K gave
++	// KErrTooBig at its process's creation. Was: 0x14000 (80K)
++	PP::MaxUserThreadStack=0x100000;
+ 	PP::UserThreadStackGuard=0x2000;		// 8K
+ 	PP::MaxStackSpacePerProcess=0x200000;	// 2Mb
+ 	K::SupervisorThreadStackSize=0x1000;	// 4K
+--- a/kernel/eka/common/heap_hybrid.cpp
++++ b/kernel/eka/common/heap_hybrid.cpp
+@@ -223,6 +223,9 @@
+ 	iTop = NULL;
+ 	iFailType = ENone;
+ 	iTestData = NULL;
++#ifndef __KERNEL_MODE__
++	iMovedCell = NULL;
++#endif
+ 	}
+ 
+ void RHybridHeap::operator delete(TAny*, TAny*) 
+@@ -361,6 +364,7 @@
+ #endif // DELAYED_SLAB_THRESHOLD
+ 	iUseAdjust = aUseAdjust;
+ 	iDLOnly    = aDLOnly;
++	iMovedCell = NULL;		// FP_Symbian: see ReAllocImpl
+ #else
+ 	(void)aUseAdjust;	
+ #endif 
+@@ -607,6 +611,18 @@
+ 		}
+ #endif
+ 	
++	if ( !addr && iMovedCell )
++		{	// FP_Symbian: out of memory: the cell a ReAlloc moved from (see ReAllocImpl) is given back, and tried again
++		Lock();
++		TAny* moved = iMovedCell;
++		iMovedCell = NULL;
++		Unlock();
++		if ( moved )
++			{
++			Free(moved);
++			return Alloc(aSize - __DEBUG_HDR_SIZE);
++			}
++		}
+ 	return addr;
+ }
+ #endif // __KERNEL_MODE__
+@@ -640,6 +656,10 @@
+ #endif
+ 	Lock();
+ 	
++#ifndef __KERNEL_MODE__
++	if ( aPtr == iMovedCell )
++		iMovedCell = NULL;		// FP_Symbian: its program frees the cell a ReAlloc moved from: freed once, here
++#endif
+ 	aPtr = __GET_DEBUG_DATA_BFR(aPtr);
+ 
+ #ifndef __KERNEL_MODE__				
+@@ -693,6 +713,7 @@
+ */
+ {
+ 	Lock();
++	iMovedCell = NULL;		// FP_Symbian: freed with the rest
+ 	if ( !IS_FIXED_HEAP )
+ 		{
+ 		if ( GM->iSeg.iSize > (iMinLength - sizeof(*this)) )
+@@ -708,6 +729,14 @@
+ }
+ #endif
+ 
++// FP_Symbian (2026-11-30, Quickoffice, docs/work-plan.md task 14): when ReAlloc moves a cell, its old cell is not
++// freed at once but at the next move (or when the heap runs out, or is reset); a Free of it meanwhile frees it then.
++// Why: programs written for S60 3rd edition's heap (RHeap of Symbian OS 9.1-9.3) grew a cell in place almost always,
++// and some free the cell they had after ReAlloc gave them another: Quickoffice's text helper does
++// "p = HBufC::ReAllocL(..); if (p != old) delete old", a second free of the old cell. This hybrid heap grows by at
++// least 25% and moves far more often; the second free put a chunk twice in dlmalloc's tree, the next allocation
++// took it, and the heap died on the program's data (KERN-EXEC 3 in TmallocSmall). Correct programs never touch the
++// old cell again, so for them the only change is that it is reused one move later.
+ TAny* RHybridHeap::ReAllocImpl(TAny* aPtr, TInt aSize, TInt aMode)
+ {
+ 	// First handle special case of calling reallocate with NULL aPtr
+@@ -767,12 +796,15 @@
+ 			{
+ 			Lock();
+ 			__DL_BFR_CHECK(GM, aPtr);			
+-			newp = DlRealloc(aPtr, aSize, aMode);			// old and new in DL allocator
+-			Unlock();
+-			__DEBUG_RESTORE(newp);
+-			__UPDATE_ALLOC_COUNT(aPtr,newp, ++iAllocCount);
+-			__UPDATE_TOTAL_ALLOC(newp, oldsize);
+-			return newp;
++			newp = DlRealloc(aPtr, aSize, aMode | ENeverMove);	// old and new in DL allocator (FP_Symbian: in place;
++			Unlock();											// a move is made below)
++			if ( newp || (aMode & ENeverMove) )
++				{
++				__DEBUG_RESTORE(newp);
++				__UPDATE_ALLOC_COUNT(aPtr,newp, ++iAllocCount);
++				__UPDATE_TOTAL_ALLOC(newp, oldsize);
++				return newp;
++				}
+ 			}
+ 		}
+ 	else if (LowBits(aPtr, iPageSize) == 0)
+@@ -785,12 +817,15 @@
+ 			{
+ 			Lock();
+ 			__PAGE_BFR_CHECK(aPtr);			
+-			newp = PagedReallocate(aPtr, aSize, aMode);		// old and new in paged allocator
+-			Unlock();
+-			__DEBUG_RESTORE(newp);
+-			__UPDATE_ALLOC_COUNT(aPtr,newp, ++iAllocCount);
+-			__UPDATE_TOTAL_ALLOC(newp, oldsize);
+-			return newp;
++			newp = PagedReallocate(aPtr, aSize, aMode | ENeverMove);	// old and new in paged allocator (FP_Symbian:
++			Unlock();													// in place; a move is made below)
++			if ( newp || (aMode & ENeverMove) )
++				{
++				__DEBUG_RESTORE(newp);
++				__UPDATE_ALLOC_COUNT(aPtr,newp, ++iAllocCount);
++				__UPDATE_TOTAL_ALLOC(newp, oldsize);
++				return newp;
++				}
+ 			}
+ 		}
+ 	else
+@@ -816,7 +851,12 @@
+ 		{
+ 		memcpy(newp, aPtr, oldsize<aSize ? oldsize : aSize);
+ 		__DEBUG_RESTORE(newp);
+-		Free(__GET_USER_DATA_BFR(aPtr));
++		// FP_Symbian: the old cell is kept until the next move, and the one kept until now is freed (the note above this function)
++		Lock();
++		TAny* previous = iMovedCell;
++		iMovedCell = __GET_USER_DATA_BFR(aPtr);
++		Unlock();
++		Free(previous);
+ 		}
+ 	
+ #endif	// __KERNEL_MODE__
+--- a/kernel/eka/include/heap_hybrid.h
++++ b/kernel/eka/include/heap_hybrid.h
+@@ -345,6 +345,7 @@
+ 	page*		iSparePage;							// cached, to avoid kernel exec calls for unmapping/remapping
+ 	TUint8		iSizeMap[(MAXSLABSIZE>>2)+1];		// index of slabset indexes based on size class
+ 	slabset		iSlabAlloc[MAXSLABSIZE>>2];			// array of pointers to slabsets
++	TAny*		iMovedCell;							// FP_Symbian: the last cell a ReAlloc moved from, not yet freed
+ 
+ #endif // __KERNEL_MODE__	
+ };
+--- a/kernel/eka/kernel/arm/ckernel.cpp
++++ b/kernel/eka/kernel/arm/ckernel.cpp
+@@ -132,6 +132,23 @@
+ 			thread->TraceAppendFullName(thread_name, EFalse);
+ 			Kern::Printf("Thread full name=%S", &thread_name);
+ 			Kern::Printf("Thread ID=%d, KernCSLocked=%d",TheCurrentThread->iId,NKern::KernelLocked());
++			// FP_Symbian (2026-11-30): the image the PC and the LR are in, and where in it. A phone has no debugger,
++			// and a program loaded from a memory card runs at addresses that change from one start to the next: the
++			// log is all there is. Only for an exception in user mode (a user thread then holds no kernel mutex)
++			if ((a.iCpsr & 0x1f) == 0x10 && !NKern::KernelLocked())
++				{
++				NKern::ThreadEnterCS();
++				Kern::AccessCode();
++				for (TInt i = 0; i < 2; ++i)
++					{
++					const TLinAddr addr = i ? a.iR14 : a.iR15;
++					DCodeSeg* s = Kern::CodeSegFromAddress(addr, thread->iOwningProcess);
++					if (s)
++						Kern::Printf("%s in %C +0x%x", i ? "LR" : "PC", s, addr - s->iRunAddress);
++					}
++				Kern::EndAccessCode();
++				NKern::ThreadLeaveCS();
++				}
+ 			}
+ 		else
+ 			Kern::Printf("Thread N/A, KernCSLocked=%d",NKern::KernelLocked());
+--- a/kernel/eka/memmodel/epoc/multiple/arm/xmmu.cpp
++++ b/kernel/eka/memmodel/epoc/multiple/arm/xmmu.cpp
+@@ -2656,14 +2656,16 @@
+ 		iAliasPde = pde;
+ 		iAliasOsAsid = asid;
+ 		if(!iAliasLinAddr)
+-			{
+-			ArmMmu::UnlockAlias();
+ 			::TheMmu.iAliasList.Add(&iAliasLink); // add to list if not already aliased
+-			}
+ 		iAliasLinAddr = aliasAddr;
+ 		*iAliasPdePtr = pde;
+ 		CacheMaintenance::SinglePteUpdated((TLinAddr)iAliasPdePtr);
+ 		}
++	// FP_Symbian (2026-11-30): the alias domain is opened after iAliasLinAddr is set, every time. Our nanokernel
++	// does not keep the DACR per thread (kernel/build_nkern.sh: no __CPU_ARM_USE_DOMAINS), so DoProcessSwitch
++	// (xsched.cia) sets the domain from iAliasLinAddr at every switch; set in this order, a switch between the two
++	// cannot leave this thread's alias with the domain closed. Was: UnlockAlias() before iAliasLinAddr, first alias only
++	ArmMmu::UnlockAlias();
+ 
+ 	__KTRACE_OPT(KMMU2,Kern::Printf("DMemModelThread::Alias() PDEntry=%x, iAliasLinAddr=%x",pde, aliasAddr));
+ 	InvalidateTLBForPage(aliasAddr, ((DMemModelProcess*)iOwningProcess)->iOsAsid);
+@@ -2686,13 +2688,14 @@
+ 	TLinAddr addr = iAliasLinAddr;
+ 	if(addr)
+ 		{
+-		ArmMmu::LockAlias();
++		// FP_Symbian (2026-11-30): iAliasLinAddr cleared before the domain is closed (see Alias). Was: LockAlias() first
+ 		iAliasLinAddr = 0;
+ 		iAliasPde = 0;
+ 		*iAliasPdePtr = 0;
+ 		CacheMaintenance::SinglePteUpdated((TLinAddr)iAliasPdePtr);
+ 		InvalidateTLBForPage(addr, ((DMemModelProcess*)iOwningProcess)->iOsAsid);
+ 		iAliasLink.Deque();
++		ArmMmu::LockAlias();
+ 		}
+ 	}
+ 
+--- a/kernel/eka/memmodel/epoc/multiple/arm/xsched.cia
++++ b/kernel/eka/memmodel/epoc/multiple/arm/xsched.cia
+@@ -163,8 +163,21 @@
+ 	asm("ldr r4, [r9, #%a0]" : : "i" _FOFF(DMemModelProcess, iOsAsid));
+ 	asm("ldr r6, [r3, #%a0]" : : "i" (_FOFF(DMemModelThread, iAliasLinAddr)-_FOFF(DThread, iNThread)) );
+ 	asm("orr r2, r4, r2, lsl #8 ");			// r2 = original r2 << 8 | ASID
++	// FP_Symbian (2026-11-30): the IPC alias domain (2) as this thread left it. Our nanokernel does not keep the DACR
++	// per thread (kernel/build_nkern.sh: built without __CPU_ARM_USE_DOMAINS), and ArmMmu::LockAlias/UnlockAlias
++	// change the CPU's DACR: a thread preempted in the middle of an IPC copy came back with the domain closed by
++	// another thread's RemoveAlias, and its copy took a domain fault in the kernel (Kern::Fault on the phone,
++	// apparc writing to a client during an install). The domain is open exactly while the thread has an alias
++	// (DMemModelThread::Alias/RemoveAlias), so it is set from iAliasLinAddr here, at every switch.
++	asm("mrc p15, 0, r1, c3, c0, 0 ");		// r1 = DACR
++	asm("bic r1, r1, #0x30 ");				// domain 2: no access...
+ 	asm("cmp r6, #0");						// check if thread has an alias in place
++	asm("orrne r1, r1, #0x10 ");			// ...client access if it has
++	asm("mcr p15, 0, r1, c3, c0, 0 ");
+ 	asm("bne got_alias");
++#ifdef __CPU_ARMV7
++	ARM_ISBSY;
++#endif
+ 	__JUMP(,lr);
+ 
+ 	// restore alias...

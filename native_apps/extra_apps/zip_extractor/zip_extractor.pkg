@@ -1,0 +1,4 @@
+UID=0xE0FB0064
+NAME=ZIP Extractor
+EXE=fpunzip.exe
+REG=fpunzip_reg.rsc

@@ -1,0 +1,11 @@
+#include <appinfo.rh>
+#include <registrationinfo.rh>
+
+UID2 KUidAppRegistrationResourceFile
+UID3 0xE0FB0066
+
+RESOURCE APP_REGISTRATION_INFO
+    {
+    app_file = "fpkeepass";
+    localisable_resource_file = "";
+    }

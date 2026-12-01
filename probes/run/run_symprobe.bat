@@ -1,4 +1,5 @@
 @echo off
+rem FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
 chcp 65001 >nul
 rem run_symprobe.bat : FP_Symbian stage S2. Read-only check of the GIC and the timers.
 rem Loads ..\symprobe\symprobe.bin and writes the log to ..\symprobe\log.txt

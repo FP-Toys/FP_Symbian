@@ -1,0 +1,12 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// layoutdetail.mmp -- resources only: the QVGA layout instance's CDL detail file, z:\resource\cdl\10281fc6_cdl_detail.rsc.
+// The SF build put it in the ROM from AknLayout2_qvga1.iby (a data= line), not from an mmp; the CDL server reads it
+// to know which customisations 10281fc6.dll (layoutinst_qvga.mmp) holds.
+TARGET          layoutdetail.dll
+TARGETTYPE      dll
+UID             0x1000008D 0x10281fc6
+SOURCEPATH      ../../oss.FCL.sf.mw.uiresources/layouts/aknlayout2/generated/Qvga_akn_app
+USERINCLUDE     ../../oss.FCL.sf.mw.uiresources/layouts/aknlayout2/generated/Qvga_akn_app
+START RESOURCE  10281fc6_cdl_detail.rss
+TARGETPATH      resource/cdl
+END

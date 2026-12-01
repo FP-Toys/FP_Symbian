@@ -1,0 +1,180 @@
+From ebc5bf1a158c93e15584f879abea46c2bd0d4ab6 Mon Sep 17 00:00:00 2001
+From: Vachagan <vachagan.grigoryan@outlook.com>
+Date: Sat, 14 Nov 2026 18:10:48 +0400
+Subject: [PATCH] Uikon/Avkon: no alarm server, ALF observer or clock light
+ clients
+
+On the phone the Uikon server panicked (EUSRNIMP) starting the alarm server, which NeoSymbian does not have (alarms
+are neoui's); as a system-critical process its death reset the phone. Also removed, ahead of the next stops: the
+screen clearer's ALF distraction-window tag (no ALF), and the status-pane and skinnable clocks' light clients (no
+HWRM; both only delete iLight). Physics: the FPS-logging start in RegisterPanningPosition is guarded too, now that
+the engine may be absent (review by Codex).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ uifw/AvKon/aknphysics/src/aknphysics.cpp     |  2 +-
+ uifw/AvKon/src/AknSkinnableClock.cpp         |  6 ++---
+ uifw/AvKon/src/aknstatuspanedigitalclock.cpp |  6 ++---
+ uifw/EikStd/coctlsrc/AknClearer.cpp          |  8 +++---
+ uifw/EikStd/srvuisrc/EIKSRVUI.CPP            | 28 +++-----------------
+ 5 files changed, 14 insertions(+), 36 deletions(-)
+
+diff --git a/uifw/AvKon/aknphysics/src/aknphysics.cpp b/uifw/AvKon/aknphysics/src/aknphysics.cpp
+index 33afd13c..22813b0e 100644
+--- a/uifw/AvKon/aknphysics/src/aknphysics.cpp
++++ b/uifw/AvKon/aknphysics/src/aknphysics.cpp
+@@ -617,7 +617,7 @@ EXPORT_C void CAknPhysics::RegisterPanningPosition( const TPoint& aDelta )
+             {
+             iOngoingAction = EAknPhysicsActionDragging;
+             
+-            if ( iParamProvider->FpsLoggingEnabled() )
++            if ( iEngine && iParamProvider->FpsLoggingEnabled() )
+                 {
+                 iEngine->StartFpsLogging();
+                 }
+diff --git a/uifw/AvKon/src/AknSkinnableClock.cpp b/uifw/AvKon/src/AknSkinnableClock.cpp
+index 1263c2f0..03f7a60c 100644
+--- a/uifw/AvKon/src/AknSkinnableClock.cpp
++++ b/uifw/AvKon/src/AknSkinnableClock.cpp
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no light client (the display light is neoui's).
+ * Description:  Implementation for skinnable clock.
+ *
+ */
+@@ -145,7 +145,7 @@ void CAknSkinnableClock::ConstructL()
+         }
+ 
+     /* Register MHWRMLightObserver */
+-    iLight = CHWRMLight::NewL( this );
++    // NeoSymbian: no light client (no HWRM server; the display light is neoui's): iLight stays NULL
+     }
+ 
+ 
+diff --git a/uifw/AvKon/src/aknstatuspanedigitalclock.cpp b/uifw/AvKon/src/aknstatuspanedigitalclock.cpp
+index 10cfe6f3..6338acb0 100644
+--- a/uifw/AvKon/src/aknstatuspanedigitalclock.cpp
++++ b/uifw/AvKon/src/aknstatuspanedigitalclock.cpp
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no light client (the display light is neoui's).
+ * Description:  Implementation for digital clock status pane control.
+ *
+ */
+@@ -79,7 +79,7 @@ void CAknStatuspaneDigitalClock::ConstructFromResourceL(
+     iClock->ActivateL();
+ 
+     /* Register MHWRMLightObserver */
+-    iLight = CHWRMLight::NewL( this );
++    // NeoSymbian: no light client (no HWRM server; the display light is neoui's): iLight stays NULL
+     }
+ 
+ 
+diff --git a/uifw/EikStd/coctlsrc/AknClearer.cpp b/uifw/EikStd/coctlsrc/AknClearer.cpp
+index e844e98f..c050ebc5 100644
+--- a/uifw/EikStd/coctlsrc/AknClearer.cpp
++++ b/uifw/EikStd/coctlsrc/AknClearer.cpp
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no ALF distraction window (no ALF on NeoSymbian).
+ * Description:  Screen clearer.
+ *
+ */
+@@ -135,9 +135,7 @@ EXPORT_C void CAknScreenClearerBase::ConstructL(RWindowGroup& aParent, TInt aOrd
+ 		EnableWindowTransparency();
+ 		}
+ 
+-    CAlfEffectObserver* alfEffectObserver = CAlfEffectObserver::NewL(); 
+-    alfEffectObserver->SetDistractionWindow(*DrawableWindow());
+-    delete alfEffectObserver;
++    // NeoSymbian: no ALF effects server to tell about this window (neoui composes the screen)
+ 
+ 	iFlags.Assign(EAknScreenClearerBlankAppStatusPane, aBlankAppStatusPane);
+ 
+diff --git a/uifw/EikStd/srvuisrc/EIKSRVUI.CPP b/uifw/EikStd/srvuisrc/EIKSRVUI.CPP
+index 8461b10b..cecbc277 100644
+--- a/uifw/EikStd/srvuisrc/EIKSRVUI.CPP
++++ b/uifw/EikStd/srvuisrc/EIKSRVUI.CPP
+@@ -10,7 +10,7 @@
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-* The NeoSymbian Authors (2026): no comms server start (NeoSymbian has no C32).
++* The NeoSymbian Authors (2026): no comms server or alarm server start (NeoSymbian has neither).
+ * Description:  
+ *
+ */
+@@ -618,12 +618,8 @@ EXPORT_C void CEikServAppUiBase::InitializeL(TEikServCtrlFactories& aCtrlFactori
+ 
+ EXPORT_C void CEikServAppUiBase::HandleThreadExitL(RThread& aThread)
+     {
+-    if (aThread.Name() == ASCliDefinitions::ServerAndThreadName()) // alarm server died
+-        {
+-        aThread.Close(); // need to Close() before restarting with same name
+-        iServerToRestart |= EAlwlSvr; // restarted under active object
+-        }
+-    else if (aThread.Name()==NameApaServServerThread()) // AppArc server died
++    // NeoSymbian: no alarm server to watch (alarms are neoui's)
++    if (aThread.Name()==NameApaServServerThread()) // AppArc server died
+         {
+         aThread.Close();
+         iServerToRestart|=EApaSvr;
+@@ -661,16 +657,6 @@ TInt CEikServAppUiBase::StartNotifierServerCallBackL(TAny* aPtr)
+ // Kick dead servers back to life, if we can connect then stop kicking.
+ void CEikServAppUiBase::RestartServer()
+     {
+-    if (iServerToRestart & EAlwlSvr)
+-        {
+-        // Start AlarmServer
+-        TInt err = AlarmClientUtils::StartAlarmServer();
+-        if (err == KErrNone)
+-            {
+-            iServerToRestart&=(~EAlwlSvr);
+-            }
+-        }
+-        
+     if (iServerToRestart&EApaSvr)
+         {
+         AknStartupApaServerProcess();
+@@ -1962,13 +1948,7 @@ void CEikServAppUi::DoAlarmServerStartupL()
+     // Stupid naming, perhaps.
+     iAlarmAlertServer = CEikServAlarmAlertServer::NewL(this);
+ 
+-    // Start AlarmServer.
+-    TInt err = AlarmClientUtils::StartAlarmServer();
+-    if (err != KErrNone && err != KErrAlreadyExists)
+-        {
+-        User::Leave(err);
+-        }
+-
++    // NeoSymbian: no alarm server to start (alarms are neoui's)
+     HandleSwitchOnEventL( NULL );    
+     }
+ 

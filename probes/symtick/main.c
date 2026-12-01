@@ -1,3 +1,4 @@
+/* FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE. */
 /* symtick: can the UMS9117 deliver a periodic timer interrupt through the GIC?
  *   libc_server -- [phone options] symtick
  * Stage S2b of FP_Symbian. This is the chain the Symbian nanokernel tick needs

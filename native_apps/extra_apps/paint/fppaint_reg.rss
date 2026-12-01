@@ -1,0 +1,11 @@
+#include <appinfo.rh>
+#include <registrationinfo.rh>
+
+UID2 KUidAppRegistrationResourceFile
+UID3 0xE0FB0077
+
+RESOURCE APP_REGISTRATION_INFO
+    {
+    app_file = "fppaint";
+    localisable_resource_file = "";
+    }

@@ -1,0 +1,4 @@
+UID=0xE0FB0069
+NAME=Gallery
+EXE=fpgallery.exe
+REG=fpgallery_reg.rsc

@@ -1,0 +1,54 @@
+--- a/appfw/apparchitecture/aplist/aplappregfinder.cpp
++++ b/appfw/apparchitecture/aplist/aplappregfinder.cpp
+@@ -202,7 +202,10 @@
+ 			// 2. If the current drive is not 
+ 			//		a) an internal read-only drive
+ 			// 		b) the system drive
+-			if(currentDrive.iAttribs&KDriveAttRemovable || ((currentDrive.iUnit != iFs.GetSystemDrive()) && (currentDrive.iAttribs&KDriveAttInternal) && !(currentDrive.iAttribs&KDriveAttRom)))
++			// FP_Symbian (2026-11-30): no software installer (SWI), so no SID checker plug-in: FindSidCheckerL would leave
++			// KErrNotFound and every application on the memory card would be skipped. fpinstall installs .sis packages
++			// there unsigned; their registration files are taken as they are, like those on C:.
++			if(EFalse && (currentDrive.iAttribs&KDriveAttRemovable || ((currentDrive.iUnit != iFs.GetSystemDrive()) && (currentDrive.iAttribs&KDriveAttInternal) && !(currentDrive.iAttribs&KDriveAttRom))))
+ 				{
+ 				// ...then verify that there is a valid Secure ID (SID) for the appliation
+ 				// to protect against untrusted applications.
+--- a/tzservices/tzserver/Client/Source/timezone.cpp	2026-11-30 12:38:56
++++ b/tzservices/tzserver/Client/Source/timezone.cpp	2026-11-30 12:38:57
+@@ -321,7 +321,12 @@
+ 				}
+ 			OstTraceDef0(OST_TRACE_CATEGORY_DEBUG, TRACE_FATAL, RTZ_CONNECT, "RTz::Connect:Panic:Server not found" );
+ 			
+-			Panic(EPanicServerNotFound);
++			// FP_Symbian (2026-11-30): no panic, and no session: this build has no time zone server (tzserver.exe
++			// needs the SQL server and DBMS). The time conversions below then use the system's UTC offset (the
++			// phone's time is set from the computer, fptime). Quickoffice connects at its start and converts file
++			// times; with the panic it was killed (TzServer 1), with an error its document failed and it hung on
++			// the error note. Other calls on a session-less RTz fail as on a closed one
++			return KErrNone;
+ 			}
+ 		}
+ 	}
+@@ -354,6 +359,11 @@
+ */
+ EXPORT_C TInt RTz::ConvertToLocalTime(TTime& aTime) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (Connect above)
++		{
++		aTime += User::UTCOffset();
++		return KErrNone;
++		}
+ 
+     // Use cached method for conversion if caching enabled, otherwise request 
+     // server to do the conversion.
+@@ -394,6 +404,11 @@
+ */
+ EXPORT_C TInt RTz::ConvertToUniversalTime(TTime& aTime) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (Connect above)
++		{
++		aTime -= User::UTCOffset();
++		return KErrNone;
++		}
+     // Use cached method for conversion if caching enabled, otherwise request 
+     // server to do the conversion.
+     TInt result = KErrNone;

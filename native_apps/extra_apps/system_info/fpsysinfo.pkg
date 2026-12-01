@@ -1,0 +1,4 @@
+UID=0xE0FB0071
+NAME=SysInfo
+EXE=fpsysinfo.exe
+REG=fpsysinfo_reg.rsc

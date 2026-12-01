@@ -1,4 +1,5 @@
 #!/bin/sh
+# FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
 # Board "syborg64": Syborg with 64MB of RAM, like the Nokia 215 4G (next-steps.md, task 1.4).
 # The only change: KHwRamSizeMb 512 -> $RAM_MB (default 64) in a copy of Syborg's bootstrap include. Nothing else in
 # the build depends on the RAM size (checked 2026-11-24: VideoRamPhys/AllocPhysicalRam in specific/ are under #if 0).

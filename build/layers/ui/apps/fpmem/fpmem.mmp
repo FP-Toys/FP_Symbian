@@ -1,0 +1,14 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpmem.mmp -- FP_Symbian's "Memory", in the background (fpmem.cpp says what it does): no screen, no registration file.
+#include <platform_paths.hrh>
+TARGET          fpmem.exe
+TARGETTYPE      exe
+UID             0 0xE0FB0039
+VENDORID        0
+CAPABILITY      None
+EPOCSTACKSIZE   0x5000
+SOURCEPATH      .
+SOURCE          fpmem.cpp
+USERINCLUDE     . ../common
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+LIBRARY         euser.lib efsrv.lib

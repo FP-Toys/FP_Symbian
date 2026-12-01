@@ -1,0 +1,9 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fphome_reg.rss -- the home screen's application registration (the app list server finds it by this file).
+#include <appinfo.rh>
+UID2 KUidAppRegistrationResourceFile
+UID3 0xE0FB0015
+RESOURCE APP_REGISTRATION_INFO
+	{
+	app_file = "fphome";
+	}

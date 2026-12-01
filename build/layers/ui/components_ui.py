@@ -1,3 +1,4 @@
+# FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
 """components_ui -- the "ui" layer's components, added to symbian-2010's emitter/components.py registry.
 
 Same fields as components.py (mmp relative to src/, rom, def, defs, flags, nosrc, extra, rtti, ...).
@@ -30,7 +31,8 @@ COMPONENTS = {
     "apparc": dict(mmp=f"{APP}/appfw/apparchitecture/group/APPARC.MMP"),
     "apfile": dict(mmp=f"{APP}/appfw/apparchitecture/group/APFILE.MMP"),
     "apgrfx": dict(mmp=f"{APP}/appfw/apparchitecture/group/APGRFX.MMP"),
-    "apserv": dict(mmp=f"{APP}/appfw/apparchitecture/group/APSERV.MMP"),
+    # APPARC_SHOW_TRACE: TEMPORARY, the server's own request trace (APSSES.CPP), with diag_apsstart.py
+    "apserv": dict(mmp=f"{APP}/appfw/apparchitecture/group/APSERV.MMP", defs=["APPARC_SHOW_TRACE"]),
     "aplist": dict(mmp=f"{APP}/appfw/apparchitecture/group/APLIST.MMP"),
     "ssmcmn": dict(mmp=f"{DSRV}/sysstatemgmt/systemstatemgr/cmn/group/ssmcmn.mmp"),
     "sysutil": dict(mmp=f"{DSRV}/commonservices/sysutil/group/sysutil.mmp"),
@@ -77,10 +79,10 @@ COMPONENTS = {
     "findutil": dict(mmp=f"{CUI}/uiutils/Findutil/group/FindUtil.mmp"),
     # --- layer 2, batch B: the Avkon cluster. eikcoctl, eikctl, eikdlg, avkon, uiklaf and the icon, skin and
     # layout libraries call each other in a circle; build_mmp.py links a registered library by its .def, so the
-    # circle is fine once they are all registered. Left out (their calls are link stubs): aknphysics (kinetic
-    # scrolling, touch), aknlistloadertfx, akntransitionutils, servicehandler, ptiengine, hwrmlightclient,
-    # mediatorclient, jplangutil, oommonitor; and touchfeedback, tacticon, insock, lockclient, phoneclient, lbs,
-    # which no package we have contains (docs/avkon-plan.md).
+    # circle is fine once they are all registered. Left out at first (their calls were link stubs): aknphysics,
+    # aknlistloadertfx, akntransitionutils, servicehandler, ptiengine, hwrmlightclient, mediatorclient, jplangutil,
+    # oommonitor; and touchfeedback, tacticon, insock, lockclient, phoneclient, lbs, which no package we have
+    # contains (docs/avkon-plan.md). Most are registered further down, real or as stand-ins (apps/*subst).
     "field": dict(mmp=f"{TXT}/textrendering/texthandling/group/FIELD.MMP"),
     "gfxtrans": dict(mmp=f"{CUI}/lafagnosticuifoundation/graphicseffects/group/GfxTransEffect.mmp"),
     "gfxtransadapter": dict(mmp=f"{CUI}/lafagnosticuifoundation/graphicseffects/group/GfxTransAdapterStub.mmp"),
@@ -107,10 +109,211 @@ COMPONENTS = {
     # aknnavi.cpp: dynamic_cast
     "avkon": dict(mmp=f"{CUI}/uifw/AvKon/group/avkon.mmp", rtti=True),
     # eikcdlg.rsg: Uikon's common dialogs' resources, which avkon's eikon.rsg includes (the DLL is not needed yet)
-    "rsc_eikcdlg": dict(mmp=f"{CUI}/uifw/EikStd/cdlgsrc/EIKCDLG.MMP", rsc_only=True),
-    # --- our test programs (build/layers/ui/apps) ---
-    "hellocone": dict(mmp="fpsym.apps/hellocone/hellocone.mmp", rom="hellocone.exe"),
-    "helloavkon": dict(mmp="fpsym.apps/helloavkon/helloavkon.mmp", rom="helloavkon.exe"),
+    # Uikon's common dialogs, now as the full DLL: akninit.dll links it, and CEikCDlgLibrary::InitializeL sets the alert
+    # window (docs/ui-startup-map.md, item 2)
+    "eikcdlg": dict(mmp=f"{CUI}/uifw/EikStd/cdlgsrc/EIKCDLG.MMP"),
+    # --- layer 2, batch C: AknCapServer, S60's global UI server (status pane, global notes, fast swap). helloavkon
+    # stopped in CAknEnv::ConstructL -> CAknSgcClient::CreateL -> RAknUiServer::Connect, which starts akncapserver.exe
+    # (2026-11-25, and again on the Mac 2026-11-28). It is an Avkon application itself (CAknNotifierAppServerApplication,
+    # from aknnotifierwrapper), linked to eiksrv (Uikon's server side). Left as link stubs for now: eiksrvui,
+    # alarmclient, alarmshared, c32, syslangutil, goommonitor, flogger, and the ones of batch B.
+    "eiksrv": dict(mmp=f"{CUI}/commonuisupport/uikon/group/eiksrv.mmp"),
+    "aknnotifierwrapper": dict(mmp=f"{CUI}/uifw/AknGlobalUI/NotifierWrapper/group/aknnotifierwrapper.mmp"),
+    "akndynamicsoftnoteeventmanager": dict(mmp=f"{CUI}/uifw/AknGlobalUI/AknDynamicSoftNote/group/"
+                                               "AknDynamicSoftNoteEventManager.mmp"),
+    "ecompluginnotifier": dict(mmp=f"{CUI}/uifw/AknGlobalUI/AknCapServer/group/EComPluginNotifier.mmp"),
+    # eiksrvsp.cpp: dynamic_cast. It includes eiksrvui.rsg and aknnotpi.rsg: the two rsc_only entries below make them
+    "akncapserver": dict(mmp=f"{CUI}/uifw/AknGlobalUI/AknCapServer/group/AknCapServer.mmp", rom="akncapserver.exe",
+                         rtti=True),
+    # the app list server: RAknUiServer::StartAknCapserverL -> AknStartupApaServerProcess creates APSEXE, then
+    # RApaLsSession::StartApp starts akncapserver.exe. Without apsexe.exe in the ROM nothing was started and helloavkon
+    # stayed after iStateArray (emulator, 2026-11-28). apserv.dll (layer 1) is its library.
+    "apsexe": dict(mmp=f"{APP}/appfw/apparchitecture/group/APSEXE.MMP", rom="apsexe.exe"),
+    # (eiksrvui.rsg/.rsc: from the full "eiksrvui" component below; the resources step compiles every component's)
+    # aknnotpi.rsg/.rsc from our resources-only mmp (apps/uirsc/aknnotpirsc.mmp says why not AknNotifyPlugin2.mmp)
+    "rsc_aknnotpi": dict(mmp="fpsym.apps/uirsc/aknnotpirsc.mmp", rsc_only=True),
+    # z:\resource\eikdlg.rsc (CEikDlgLibrary::ResourceFile): no mmp of the package compiles EIKDLG.RSS
+    "rsc_eikdlgres": dict(mmp="fpsym.apps/uirsc/eikdlgrsc.mmp", rsc_only=True),
+    # the Uikon server: REikAppUiSession (EIKSRVC.CPP) starts eiksrvs.exe when it is not running (static scan of the
+    # startup chain, 2026-11-28: RProcess::Create targets missing from the ROM)
+    "eiksrvs": dict(mmp=f"{CUI}/commonuisupport/uikon/group/EIKSRVS.MMP", rom="eiksrvs.exe"),
+    # the QVGA layout instance (240x320, portrait and landscape, three font sizes, also right-to-left): an ECOM plugin
+    # of the CDL engine. akncapserver.exe panicked CdlEng 7 (ECdlEngPanic_NoInstanceLoaded): no layout instance in the
+    # ROM (emulator, 2026-11-28). The mmp is the generated one the SF build used (AknLayout2_qvga1.iby); its CDL detail
+    # file comes from our resources-only layoutdetail.mmp
+    "layoutinst_qvga": dict(mmp=f"{UIR}/layouts/aknlayout2/generated/Qvga_akn_app/layoutinst_qvga.mmp",
+                            rom="10281fc6.dll"),
+    "rsc_layoutdetail": dict(mmp="fpsym.apps/layoutdetail/layoutdetail.mmp", rsc_only=True),
+    # the shared layout instance DLL every QVGA pack also points at (LayoutDllCommon.mk: common_dll = 101fe2aa.dll):
+    # the adaptation layers and the Layout_Meta_Data instances. Without it CdlEngine::SetLocalStateL left -1 at
+    # interface 0x10204fc6 (Layout_Meta_Data), so akncapserver's CAknEnv::LoadAknLayoutL failed (diag_cdlengine.py,
+    # 2026-11-29). Its mmp (generated/layoutinst.mmp) also compiles its CDL detail file into resource\cdl
+    "aknlayout2adaptation": dict(mmp=f"{UIR}/layouts/aknlayout2/group/AknLayout2Adaptation.mmp"),
+    "layoutinst_common": dict(mmp=f"{UIR}/layouts/aknlayout2/generated/layoutinst.mmp", rom="101fe2aa.dll"),
+    # apsexe.exe's ConstructL lists two ECOM interfaces: rule-based launch plug-ins (0x1020d466, CApaScanningRuleBased
+    # PlugIns::NewL, no TRAP) and data recognisers (0x101F7D87). With none registered ECOM leaves -17004 and the app
+    # list server died (E32USER-CBase 46) before starting akncapserver.exe (phone, 2026-11-28). One of each:
+    # our indifferent launch checker (apps/fpsymlaunchcheck), and the SF's HTML/web recogniser
+    "fpsymlaunchcheck": dict(mmp="fpsym.apps/fpsymlaunchcheck/fpsymlaunchcheck.mmp", rom="fpsymlaunchcheck.dll"),
+    "recweb": dict(mmp=f"{APP}/contenthandling/webrecognisers/recweb/RECWEB.MMP", rom="recweb.dll"),
+    # stand-ins for the two out-of-memory monitors akncapserver.exe starts (apps/oomsubst/*.cpp say why): the
+    # exports follow the real ones' .def files, so a later swap to the real monitors changes no client
+    "goommonitor": {"mmp": "fpsym.apps/oomsubst/goommonitor.mmp", "rom": "goommonitor.dll",
+                    "def": "oss.FCL.sf.mw.uiaccelerator/uiacceltk/hitchcock/goommonitor/eabi/goommonitoru.DEF"},
+    "oommonitor": {"mmp": "fpsym.apps/oomsubst/oommonitor.mmp", "rom": "oommonitor.dll",
+                   "def": "oss.FCL.sf.mw.appsupport/sysresmonitoring/oommonitor/eabi/oommonitorU.DEF"},
+    # the installed-languages utility: akncapserver.exe's PublishInstalledLanguagesL calls
+    # SysLangUtil::GetInstalledLanguages (z:\resource\bootdata\languages.txt, added by apply.sh)
+    "syslangutil": dict(mmp=f"{DSRV}/sysstatemgmt/syslangutil/group/syslangutil.mmp"),
+    # S60's Eikon server UI: eiksrvs.exe's CEikServAppUiServer::ConstructL loads \sys\bin\EiksrvUi.dll and leaves
+    # without it; akncapserver.exe's iEikSrv.Connect() must succeed (__ASSERT_ALWAYS ... User::Invariant()).
+    # Its other libraries are registered (aknnotifyplugin, mediaclientaudio; alarmclient and c32 as stand-ins,
+    # apps/platsubst), except eikalert, hbcore and oodmonitor, whose calls stay link stubs
+    "eiksrvui": dict(mmp=f"{CUI}/uifw/EikStd/srvuisrc/EIKSRVUI.MMP"),
+    # CEikServAppUi::ConstructL's first line is CNotifierDialogController::NewL(0), from AknNotifyPlugin.dll
+    # (euser only); unregistered it would be a link stub (EUSRNIMP) (read before the build, 2026-11-29)
+    "aknnotifyplugin": dict(mmp=f"{CUI}/uifw/AvKon/AknNotifyPlugin_dll/group/AknNotifyPlugin.mmp"),
+    # a silent tone player in place of the MMF client (apps/audiosubst/mediaclientaudio_fpsym.cpp says why): the key
+    # sound server creates one when Avkon and eiksrvui initialise their key sounds
+    # stand-ins for seven platform libraries the start-up chain calls (apps/platsubst/*_fpsym.cpp say why; listed
+    # from the link stubs in log/13-components.log, 2026-11-29). Each exports by the real library's .def, so a later
+    # swap to the real library changes no caller. Kinetic scrolling off; no predictive text engine; a light client
+    # that controls no light; StartC32 and StartAlarmServer that report success; the DRM package's own no-DRM helper
+    # (DRMHelperStub.cpp); and an empty key sound animation for the window server.
+    "hwrmlightclient": {"mmp": "fpsym.apps/platsubst/hwrmlightclient.mmp", "rom": "hwrmlightclient.dll",
+                        "def": f"{DSRV}/resourcemgmt/hwresourcesmgr/light/eabi/HWRMLightClientU.DEF"},
+    # --- NeoSymbian's solutions (build/third_party/neosymbian, docs/references.md), in place of earlier stand-ins ---
+    # Avkon's transitions record controls with the remote GC (gfxtrans's CTransitionParticipant): the window
+    # server's own, non-NGA, installed as remotegc.dll (as wserv.iby does)
+    "remotegc": {"mmp": "oss.FCL.sf.os.graphics/windowing/windowserver/group/remotegc_nonnga.mmp", "rom": "remotegc.dll",
+                 "def": "oss.FCL.sf.os.graphics/windowing/windowserver/eabi/RemoteGcU.DEF"},
+    # the predictive text engine and its English ITU-T key map (an ECom plug-in): without one CPtiEngine::NewL
+    # leaves KErrCorrupt
+    "ptiengine": dict(mmp=f"{INP}/textinput/ptienginev2/group/ptienginev2.mmp"),
+    "ptikeymappings_itut_01": dict(mmp=f"{INP}/textinput/ptienginev2/languages/PtiKeymappings_ITUT_01.mmp"),
+    # kinetic scrolling: the real library; its engine (ODE) is created only when the feature is on (NeoSymbian's fix
+    # in aknphysics.cpp), and CenRep 20021192 key 9 says off
+    "aknphysics": dict(mmp=f"{CUI}/uifw/AvKon/aknphysics/group/aknphysics.mmp"),
+    # the key sound animation (no light client: NeoSymbian's fix in AknAnimKeySound.cpp) and the window server click
+    # plug-in it asks for MTactileFeedbackServer
+    "aknanimdll": dict(mmp=f"{CUI}/uifw/AvKon/animdllsrc/AknAnimDll.mmp"),
+    "tactileclickplugin": dict(mmp="oss.FCL.sf.mw.hapticsservices/tactilefeedback/tactileclickplugin/group/tactileclickplugin.mmp"),
+    # the Content Access Framework and its plain-file agent: with a skin package in the ROM the skin server asks it
+    # whether the skin file is DRM-protected (AknsSrvUtils::IsDrmProtectedL; a link stub there killed the skin
+    # server, emulator 2026-11-29). As NeoSymbian's build/emitter/components.py (cb958a2) registers them
+    "cafutils": dict(mmp="oss.FCL.sf.os.security/contentmgmt/contentaccessfwfordrm/group/CafUtils.mmp"),
+    "caf": dict(mmp="oss.FCL.sf.os.security/contentmgmt/contentaccessfwfordrm/group/caf.mmp"),
+    "f32agentui": dict(mmp="oss.FCL.sf.os.security/contentmgmt/contentaccessfwfordrm/group/f32agentui.mmp"),
+    "f32agent": dict(mmp="oss.FCL.sf.os.security/contentmgmt/contentaccessfwfordrm/group/f32agent.mmp"),
+    # Phorepoc's starter (apps/bootui, EPL-2.0 OR GPL-2.0-or-later): the window server's start-up program
+    # (shims/wsini_s60.ini), runs z:\sys\data\bootui.txt (shims/bootui.txt): the UI's servers, then the first app
+    "bootui": dict(mmp="fpsym.apps/bootui/bootui.mmp", rom="bootui.exe"),
+    # FP_Symbian's home screen (apps/fphome): our own full-screen list of the installed applications, the starter's
+    # last line (shims/bootui.txt); old .sis apps start from it on the Avkon environment
+    "fphome": dict(mmp="fpsym.apps/fphome/fphome.mmp", rom="fphome.exe"),
+    # stand-ins for the Send UI and the SendAs client (apps/sendsubst/*_fpsym.cpp say why): S60 3rd Edition apps
+    # import them for their "Send" menu (DEdit: CSendUi::NewL, RSendAs::Connect); creating succeeds, sending leaves
+    # KErrNotSupported. Exports by the 2010 libraries' .def (from the N8 release, beside the sources); UID3s as the
+    # apps name them in their imports (sendas2{000a0000}[10204285].dll; uidcheck.py checks it after the rom step)
+    "sendui": {"mmp": "fpsym.apps/sendsubst/sendui.mmp", "rom": "sendui.dll",
+               "def": "fpsym.apps/sendsubst/SENDUIU.DEF"},
+    "sendas2": {"mmp": "fpsym.apps/sendsubst/sendas2.mmp", "rom": "sendas2.dll",
+                "def": "fpsym.apps/sendsubst/sendas2U.DEF"},
+    # FP_Symbian's FEP (apps/fpfep): the right soft key deletes in an editor with text (the 215 has no Clear key);
+    # the default FEP of the central repository 0x10272618 (apply.sh), so CONE loads it into every application
+    "fpfep": dict(mmp="fpsym.apps/fpfep/fpfep.mmp", rom="fpfep.dll"),
+    # FP_Symbian's applications (2026-11-30, docs/work-plan.md task 1): the calculator, the clock, and fptime, which sets the time the computer wrote into the ROM (bootui.txt's first line)
+    "fpcalc": dict(mmp="fpsym.apps/fpcalc/fpcalc.mmp", rom="fpcalc.exe"),
+    # the text editor (docs/work-plan.md task 9, 2026-11-30), around CEikEdwin, in place of DEdit; "Notepad" in the menu
+    "fpedit": dict(mmp="fpsym.apps/fpedit/fpedit.mmp", rom="fpedit.exe"),
+    # Quickoffice's libraries (docs/work-plan.md task 14, 2026-11-30): it imports 16 that this build had not. With
+    # source here, built: zip archives (docx, xlsx), the grid control (Quicksheet), the file logger, URI parsing,
+    # the XML framework. Without (or not building yet: edbms), stubs further down
+    "ezip": dict(mmp=f"{OSSRV}/compressionlibs/ziplib/group/ezip.mmp"),
+    "grid": dict(mmp=f"{CUI}/commonuisupport/grid/group/GRID.MMP"),
+    "flogger": dict(mmp=f"{PDATA}/loggingservices/filelogger/group/FLOGGER.MMP"),
+    "inetprotutil": dict(mmp=f"{OSSRV}/genericservices/httputils/group/InetProtUtil.mmp"),
+    "xmlframework": dict(mmp="oss.FCL.sf.os.xmlsrv/xml/xmlfw/group/xmlframework.mmp"),
+    # DBMS (Quickoffice's licence server keeps its data in a DBMS database); D32DBAS.INL's _FOFF with a run-time
+    # index, which modern GCC refuses as a constant: foff_dynamic, as for eikcore
+    "edbms": dict(mmp=f"{PDATA}/persistentstorage/dbms/bmake/EDBMS.MMP", foff_dynamic=True),
+    # the document handler, plainly (apps/commonuisubst/commonui_fpsym.cpp): the file manager makes one at its start
+    "commonui": {"mmp": "fpsym.apps/commonuisubst/commonui.mmp", "rom": "commonui.dll",
+                 "def": "fpsym.apps/commonuisubst/COMMONUIU.DEF"},
+    # a phone with no network to connect to (apps/netsubst, 2026-11-30): Quickoffice's registration connects to the
+    # socket server (fpnonet.exe here) and starts a connection, which fails, and it goes on
+    "esock": {"mmp": "fpsym.apps/netsubst/esock.mmp", "rom": "esock.dll", "def": "fpsym.apps/netsubst/ESOCKU.DEF"},
+    "commdb": {"mmp": "fpsym.apps/netsubst/commdb.mmp", "rom": "commdb.dll", "def": "fpsym.apps/netsubst/COMMDBU.DEF"},
+    "fpnonet": dict(mmp="fpsym.apps/netsubst/fpnonet.mmp", rom="fpnonet.exe"),     # the socket server stand-in
+    # the comms framework cannot be started (apps/netsubst/c32root_fpsym.cpp): ETel's client asks, and fails as on a
+    # phone without telephony (Quickoffice's "Updates and upgrades", 2026-11-30); etel's LIBRARY c32root.lib is this
+    "c32root": {"mmp": "fpsym.apps/netsubst/c32root.mmp", "rom": "c32root.dll", "def": "fpsym.apps/netsubst/C32ROOTU.DEF"},
+    # "Memory" (2026-11-30): C: in a file on the memory card; since 2026-12-01 in the background, started by fphome
+    "fpmem": dict(mmp="fpsym.apps/fpmem/fpmem.mmp", rom="fpmem.exe"),
+    # Snake (docs/work-plan.md task 13, 2026-11-30)
+    "fpsnake": dict(mmp="fpsym.apps/fpsnake/fpsnake.mmp", rom="fpsnake.exe"),
+    "fpclock": dict(mmp="fpsym.apps/fpclock/fpclock.mmp", rom="fpclock.exe"),
+    "fptime": dict(mmp="fpsym.apps/fptime/fptime.mmp", rom="fptime.exe"),
+    # the .sis installer, without the signature check (docs/work-plan.md task 2); Files (apps/fpexplorer) runs it on a .sis
+    "fpinstall": dict(mmp="fpsym.apps/fpinstall/fpinstall.mmp", rom="fpinstall.exe"),
+    # what installed S60 applications link (task 2: SymbiMaze, the first package that installs and opens): the sensor
+    # framework's client libraries, the release's own (devicesrv); without the sensor server, finding a channel leaves
+    # and an application goes on without the sensor. A vibra client with no vibra (apps/platsubst)
+    "sensrvutil": dict(mmp=f"{DSRV}/sensorservices/sensorserver/group/sensrvutil.mmp", rom="sensrvutil.dll"),
+    "sensrvclient": dict(mmp=f"{DSRV}/sensorservices/sensorserver/group/sensrvclient.mmp", rom="sensrvclient.dll"),
+    "hwrmvibraclient": {"mmp": "fpsym.apps/platsubst/hwrmvibraclient.mmp", "rom": "hwrmvibraclient.dll",
+                        "def": f"{DSRV}/resourcemgmt/hwresourcesmgr/vibra/eabi/HWRMVibraClientU.DEF"},
+    # the remote control client (headset keys), in place of components_neo.py's link stubs: a selector and a core API
+    # target without the RemCon server, which this build does not have (apps/platsubst/remcon*_fpsym.cpp)
+    "remconinterfacebase": {"mmp": "fpsym.apps/platsubst/remconinterfacebase.mmp", "rom": "remconinterfacebase.dll",
+        "def": f"{DSRV}/accessoryservices/remotecontrolfw/client/intermediate/eabi/remconinterfacebaseU.DEF"},
+    "remconcoreapi": {"mmp": "fpsym.apps/platsubst/remconcoreapi.mmp", "rom": "remconcoreapi.dll",
+        "def": f"{DSRV}/accessoryservices/remotecontrolfw/client/coreapi/eabi/remconcoreapiU.DEF"},
+    "drmhelper": {"mmp": "fpsym.apps/platsubst/drmhelper.mmp", "rom": "drmhelper.dll",
+                  "def": "oss.FCL.sf.mw.drm/omadrm/drmhelper/EABI/DRMHelperU.DEF"},
+    # the touch feedback client: every Avkon app's CAknAppUiBase::BaseConstructL calls CTouchFeedbackAdaptation::NewL()
+    # unguarded (a link stub would panic). With KFeatureIdTactileFeedback off (mkfeatures.py) it creates no client,
+    # so its tactilefeedbackresolver.lib stays unused (read before the build, 2026-11-29)
+    "touchfeedback": dict(mmp="oss.FCL.sf.mw.hapticsservices/tactilefeedback/tactilefeedbackclient/group/touchfeedback.mmp"),
+    # FP_Symbian's start-up program: the window server starts it (shims/wsini_s60.ini) in place of ESHELL; it defines
+    # the system properties the S60 servers expect (apps/fpsymstarter/fpsymstarter.cpp says why), then starts ESHELL
+    "fpsymstarter": dict(mmp="fpsym.apps/fpsymstarter/fpsymstarter.mmp", rom="fpsymstarter.exe"),
+    # --- docs/ui-startup-map.md, part A: real components from the packages (2026-11-29) ---
+    # 1. the clock animation DLL: CEikonEnv::InitInfoMsgL -> CEikMsgWin::ConstructL -> ClockDllL loads it in the window
+    #    server; without it every Uikon environment (akncapserver, eiksrvs, apps) exits -1 at its last step
+    "clocka": dict(mmp=f"{CUI}/lafagnosticuifoundation/clockanim/group/CLOCKA.MMP", rom="clocka.dll"),
+    # 2. Avkon's Uikon library plug-in: app UI factory, CBA factory, status pane resource, alert window, Avkon's
+    #    resource files (needs eikcdlg, registered above as the full DLL)
+    "akninit": dict(mmp=f"{CUI}/uifw/AvKon/initsrc/akninit.mmp", rom="akninit.dll"),
+    # 3-5. the skin server's platform libraries (version, drive info, disk notifications)
+    "platformver": dict(mmp=f"{DSRV}/commonservices/PlatformEnv/platformver/group/platformver.mmp"),
+    "platformenv": dict(mmp=f"{DSRV}/commonservices/PlatformEnv/group/PlatformEnv.mmp"),
+    "disknotifyhandler": dict(mmp=f"{DSRV}/commonservices/PlatformEnv/disknotifyhandler/group/disknotifyhandler.mmp"),
+    # 6. the bitmap animation DLL (window server side): akncapserver's fast swap long-tap animation loads it
+    "bmpansrv": dict(mmp=f"{CUI}/lafagnosticuifoundation/bmpanimation/group/BmpAnSrv.mmp", rom="bmpansrv.dll"),
+    # 7. the list loader: every list box and grid, akncapserver's fast swap grid among them
+    "aknlistloadertfx": dict(mmp=f"{CUI}/uifw/AvKon/AknListLoaderTfx/group/aknlistloadertfx.mmp"),
+    # 8. the transition utilities: CEikSgcServer::SetLayoutL on the first client with a status pane
+    "akntransitionutils": dict(mmp=f"{CUI}/uifw/AvKon/AknTransitionUtils/group/akntransitionutils.mmp"),
+    # the system state service the view server registers with (its CVwsStartupAware panics the critical eiksrvs
+    # thread without it): the domain server's policies for hierarchy 1 (power, loaded when the server starts) and
+    # hierarchy 2 (system state, added by fpsymstarter); domainsrv.exe and domaincli.dll are built already
+    "domainpolicy": {"mmp": "oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/domainmgr/group/domainpolicy.mmp",
+                     "def": "oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/domainmgr/eabi/domainpolicyu.def"},
+    "domainpolicy2": {"mmp": f"{DSRV}/sysstatemgmt/systemstatemgr/dompolicy/group/domainpolicy2.mmp",
+                      "def": "oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/domainmgr/eabi/domainpolicy_v2u.def"},
+    # --- our test programs (build/layers/ui/apps): none in the ROM. hellocone (layer 1) is out since 2026-12-01 ---
+    # (helloavkon, the first Avkon test application, is out of the firmware since 2026-11-30: the user's request;
+    # its probes are the comments above, its source in git history)
+    # --- native_apps: extra applications (native_apps/extra_apps, 2026-11-30). In the ROM only these, the user's
+    # list for v0.2 (2026-12-01): Files (fpexplorer), SysInfo, PDF; the others stay out of the ROM ---
+    "fpexplorer": dict(mmp="fpsym.apps/fpexplorer/fpexplorer.mmp", rom="fpexplorer.exe"),
+    "fpsysinfo": dict(mmp="fpsym.apps/fpsysinfo/fpsysinfo.mmp", rom="fpsysinfo.exe"),
+    "fppdf": dict(mmp="fpsym.apps/fppdf/fppdf.mmp", rom="fppdf.exe"),
+    # --- FP_Symbian's Word editor (fpword, 2026-12-01): rich text with .docx; "Documents" in the menu ---
+    "fpword": dict(mmp="fpsym.apps/fpword/fpword.mmp", rom="fpword.exe"),
+    # --- FreeType TrueType rasterizer DISABLED: ECOM plugin causes fbserv.exe EUSRNIMP panic ---
+    # "freetype": dict(mmp=f"{TXT}/fontservices/freetypefontrasteriser/group/FREETYPE.MMP", c_sources=True),
     # --- resources only (rsc_only: the resources step compiles them, the components step skips them) ---
     # errorres.rsg / \resource\errors\errorres.rsc: the error texts eikcore's eikerror.cpp includes
     "rsc_errorres": dict(mmp=f"{OSSRV}/genericservices/s60compatibilityheaders/commonengineresources/group/"
@@ -122,3 +325,14 @@ COMPONENTS = {
 for _c in COMPONENTS.values():
     _c["flags"] = _c.get("flags", []) + ["-include", "toolchain/shims_ui/no_usif.h",
                                          "-idirafter", "toolchain/shims_ui/inc"]
+
+# Quickoffice's libraries that have no source here: the emitter's stubs (the right name
+# and UID3, as the import names give them; every export logs the caller and panics if called). Quickoffice's file
+# manager loads with them (2026-11-30); what it calls of them shows in the log.
+for _name, _uid in (("bitmaptransforms", 0x101f45ec), ("commdb", 0x10004e1c),
+                    ("cryptography", 0x101fd20b), ("esock", 0x10003d3f),
+                    ("http", 0x1000a441), ("libgles_cm", 0x101fcabd), ("mgfetch", 0x101f4d8f),
+                    ("print", 0x10003a52), ("printserver", 0x102067b8)):
+    if _name not in COMPONENTS:
+        COMPONENTS[_name] = {"stub": _uid}
+

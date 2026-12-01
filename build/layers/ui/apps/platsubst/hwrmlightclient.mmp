@@ -1,0 +1,15 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// hwrmlightclient.mmp -- our stand-in hwrmlightclient.dll (hwrmlightclient_fpsym.cpp says why). Exports: the real library's .def file, through the
+// "def" entry in components_ui.py, so a later swap to the real library changes no caller.
+#include <platform_paths.hrh>
+TARGET          hwrmlightclient.dll
+TARGETTYPE      dll
+UID             0x1000008D 0x10205029
+CAPABILITY      All -TCB
+VENDORID        0
+SOURCEPATH      .
+SOURCE          hwrmlightclient_fpsym.cpp
+USERINCLUDE     .
+MW_LAYER_SYSTEMINCLUDE
+SYSTEMINCLUDE   ../../oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/light/inc
+LIBRARY         euser.lib

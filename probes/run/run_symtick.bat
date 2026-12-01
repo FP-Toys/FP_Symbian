@@ -1,4 +1,5 @@
 @echo off
+rem FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
 chcp 65001 >nul
 rem run_symtick.bat : FP_Symbian stage S2b. Timer interrupt (pike2, ID 60) through the GIC.
 rem Loads ..\symtick\symtick.bin and writes the log to ..\symtick\log.txt

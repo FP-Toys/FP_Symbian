@@ -27,6 +27,20 @@
 // changes by itself, so libc_server quit a few seconds after boot while Symbian kept running on USB power, and the
 // next run met that running phone instead of the boot ROM: spd_dump "ver expected" (2026-11-25). Removed.
 // What is not done: auto-repeat, a mode indicator on the screen.
+//
+// S60 keys (FPSYM_S60_KEYS, defined by the ui layer, build/layers/ui/apply.sh; 2026-11-30): S60 applications expect
+// the soft keys, the selection key and the call keys as device keys (docs/ui-keys-map.md, section B):
+//   left soft key = EStdKeyDevice0 (Options), right soft key = EStdKeyDevice1 (Back; fpfep makes it Clear in an editor
+//   with text), centre = EStdKeyDevice3 (OK), call = EStdKeyYes, power/end = EStdKeyNo (fphome closes the app in front).
+//   The digits, '*' (EStdKeyNkpAsterisk) and '#' (EStdKeyHash) are sent as themselves, no multi-tap here: S60
+//   applications get digits (a calculator, menus), and letters come from the FEP in editors (build/layers/ui/apps/
+//   fpfep), as AknFep makes them on S60 phones. eshell's console (econswserv, patched by the ui layer,
+//   patches_fpsym) maps the device keys back (Device0 Escape, Device1 Backspace, Device3 and Yes Enter) and makes the
+//   multi-tap letters for eshell itself.
+// The power key: PMIC EIC line 1 (EIC_DBNC_DATA bit 1, low = pressed), the end key of the 215. Without a battery the
+// line changes by itself (see above), so a press counts only after KEndStable polls in the same state.
+// Diagnostics (2026-11-30, the left key never reached this driver in any log since 2026-11-25): the controller's
+// CTRL register at start, then every change of DBG_STAT1/2 and every batch, dropped ones too, for the first KDiagMax.
 
 #include <kernel/kernel.h>
 #include <e32keys.h>
@@ -37,6 +51,8 @@ extern "C" void ekseam_puthex(unsigned v);
 
 const TInt KPollMs = 20;
 const TInt KTapMs = 1000;
+const TInt KEndStable = 4;		// polls (80 ms) of the same power-key state before it counts
+const TInt KDiagMax = 64;		// diagnostic lines
 
 // FPDoom's key codes (fpdoom/syscode.h KEYPAD_ENUM)
 enum
@@ -89,6 +105,12 @@ private:
 	TUint32 iLastMs;
 	TInt iTap;				// index in KTaps[iLastKey]
 	TInt iReported;			// keys logged (the first few, to check the map)
+	TInt iDiag;				// diagnostic lines written
+	TUint32 iDbg1, iDbg2;	// the last DBG_STAT1/2 seen
+#ifdef FPSYM_S60_KEYS
+	TBool iEndDown;			// the power key, as last counted
+	TInt iEndCount;			// polls in a row with the other state
+#endif
 	};
 
 static TUint32 NowMs()
@@ -118,6 +140,15 @@ void DUmsKeypad::Start()
 	Reg32(KHwLinKeypad + KKpdIntClr) = 0xFFF;	// whatever was pressed under FPDoom
 	TUint eic = AdiRead(KEicDbncData);
 	iEic9Down = (eic >> 9) & 1;
+#ifdef FPSYM_S60_KEYS
+	iEndDown = !((eic >> 1) & 1);
+#endif
+	ekseam_puts("[kpd] ctrl ");
+	ekseam_puthex(Reg32(KHwLinKeypad + KKpdCtrl));
+	ekseam_puts("[kpd] eic ");
+	ekseam_puthex(eic);
+	iDbg1 = Reg32(KHwLinKeypad + KKpdDbgStat1);
+	iDbg2 = Reg32(KHwLinKeypad + KKpdDbgStat2);
 	iTimer.OneShot(KPollMs);
 	}
 
@@ -136,10 +167,27 @@ void DUmsKeypad::PollDfc(TAny* aPtr)
 void DUmsKeypad::Poll()
 	{
 	TUint32 event = Reg32(KHwLinKeypad + KKpdIntRaw) & 0xFF;
+	TUint32 dbg1 = Reg32(KHwLinKeypad + KKpdDbgStat1), dbg2 = Reg32(KHwLinKeypad + KKpdDbgStat2);
+	if ((dbg1 != iDbg1 || dbg2 != iDbg2) && iDiag < KDiagMax)
+		{
+		++iDiag;
+		ekseam_puts("[kpd] dbg ");
+		ekseam_puthex(dbg1);
+		ekseam_puthex(dbg2);
+		}
+	iDbg1 = dbg1;
+	iDbg2 = dbg2;
 	if (event)
 		{
 		TUint32 status = Reg32(KHwLinKeypad + KKpdKeyStatus);
 		Reg32(KHwLinKeypad + KKpdIntClr) = 0xFFF;
+		if (iDiag < KDiagMax)
+			{
+			++iDiag;
+			ekseam_puts("[kpd] batch ");
+			ekseam_puthex(event);
+			ekseam_puthex(status);
+			}
 		if (!(status & 8))						// FPDoom: a batch with bit 3 set is dropped
 			{
 			for (TInt i = 0; i < 4; i++)		// presses only: the characters are sent on the press
@@ -168,6 +216,30 @@ void DUmsKeypad::Poll()
 		if (eic9)
 			KeyDown(KEic9Key);
 		}
+#ifdef FPSYM_S60_KEYS
+	TBool end = !((eic >> 1) & 1);			// low = pressed
+	if (end != iEndDown)
+		{
+		if (++iEndCount >= KEndStable)
+			{
+			iEndDown = end;
+			iEndCount = 0;
+			if (iDiag < KDiagMax)
+				{
+				++iDiag;
+				ekseam_puts(end ? "[kpd] end down " : "[kpd] end up ");
+				ekseam_puthex(eic);
+				}
+			if (end)
+				{
+				iLastKey = -1;
+				SendScan(EStdKeyNo, EFalse);
+				}
+			}
+		}
+	else
+		iEndCount = 0;
+#endif
 	}
 
 void DUmsKeypad::SendScan(TInt aScanCode, TBool aShift)
@@ -215,6 +287,24 @@ void DUmsKeypad::SendChar(TUint aChar)
 
 void DUmsKeypad::KeyDown(TInt aCode)
 	{
+#ifdef FPSYM_S60_KEYS
+	// S60: the keys themselves (see the head of this file)
+	if (aCode >= K0 && aCode <= K9)
+		{
+		SendScan(aCode, EFalse);				// '0'..'9' are their own scan codes
+		return;
+		}
+	if (aCode == KStar)
+		{
+		SendScan(EStdKeyNkpAsterisk, EFalse);
+		return;
+		}
+	if (aCode == KHash)
+		{
+		SendScan(EStdKeyHash, EFalse);
+		return;
+		}
+#endif
 	TUint32 now = NowMs();
 	if ((aCode >= K0 && aCode <= K9) || aCode == KStar)
 		{
@@ -243,10 +333,17 @@ void DUmsKeypad::KeyDown(TInt aCode)
 	switch (aCode)
 		{
 	case KHash:		iDigits = !iDigits; break;
+#ifdef FPSYM_S60_KEYS
+	case KCenter:	SendScan(EStdKeyDevice3, EFalse); break;
+	case KDial:		SendScan(EStdKeyYes, EFalse); break;
+	case KRSoft:	SendScan(EStdKeyDevice1, EFalse); break;
+	case KLSoft:	SendScan(EStdKeyDevice0, EFalse); break;
+#else
 	case KCenter:
 	case KDial:		SendScan(EStdKeyEnter, EFalse); break;
 	case KRSoft:	SendScan(EStdKeyBackspace, EFalse); break;
 	case KLSoft:	SendScan(EStdKeyEscape, EFalse); break;
+#endif
 	case KUp:		SendScan(EStdKeyUpArrow, EFalse); break;
 	case KDown:		SendScan(EStdKeyDownArrow, EFalse); break;
 	case KLeft:		SendScan(EStdKeyLeftArrow, EFalse); break;

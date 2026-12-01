@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
 """mkfat12 -- build a small FAT12 "superfloppy" image (no MBR), pre-populated with files.
 
 The C: drive of the minigui ROM only carries the bitmap font (Resource/Fonts/ceurope.gdr, 31 KB). symbian-2010's

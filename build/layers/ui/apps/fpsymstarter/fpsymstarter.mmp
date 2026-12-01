@@ -1,0 +1,18 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpsymstarter.mmp -- FP_Symbian's start-up program (fpsymstarter.cpp says why).
+#include <platform_paths.hrh>
+TARGET          fpsymstarter.exe
+TARGETTYPE      exe
+UID             0x100039CE 0xE0FB0014
+CAPABILITY      All -TCB
+VENDORID        0
+SOURCEPATH      .
+SOURCE          fpsymstarter.cpp
+OS_LAYER_SYSTEMINCLUDE
+MW_LAYER_SYSTEMINCLUDE
+SYSTEMINCLUDE   ../../oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/domainmgr/inc
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.appsupport/appfw/apparchitecture/inc
+LIBRARY         euser.lib
+LIBRARY         domaincli.lib
+LIBRARY         apparc.lib
+LIBRARY         apgrfx.lib

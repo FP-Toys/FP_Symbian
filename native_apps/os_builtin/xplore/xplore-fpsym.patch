@@ -1,0 +1,375 @@
+diff -ruN a/Include/Rules.h b/Include/Rules.h
+--- a/Include/Rules.h	2026-11-30 09:59:38
++++ b/Include/Rules.h	2026-11-30 11:05:15
+@@ -26,7 +26,7 @@
+ typedef unsigned long ulong;
+ typedef long long longlong;
+ 
+-#if defined __GCC32__ || defined __BORLANDC__ || defined _NATIVE_WCHAR_T_DEFINED || defined BADA || defined ANDROID || defined __CW32__
++#if defined __GCC32__ || defined __GNUC__ || defined __BORLANDC__ || defined _NATIVE_WCHAR_T_DEFINED || defined BADA || defined ANDROID || defined __CW32__
+ typedef wchar_t wchar;
+ #else
+ typedef unsigned short wchar;
+diff -ruN a/LcgApps/src/Explorer/Explorer.cpp b/LcgApps/src/Explorer/Explorer.cpp
+--- a/LcgApps/src/Explorer/Explorer.cpp	2026-11-30 11:04:10
++++ b/LcgApps/src/Explorer/Explorer.cpp	2026-11-30 11:04:34
+@@ -3784,6 +3784,7 @@
+ }
+ 
+ //----------------------------
++#ifndef FPSYM_NO_MSG       // FP_Symbian: no messaging server (its msgs.dll is a stub): see the #else below
+ #include <MsvApi.h>
+ #include <MsvIds.h>
+ #ifdef S60
+@@ -3997,9 +3998,29 @@
+    return ok;
+ }
+ 
++#else  // FPSYM_NO_MSG: no messages (as the Windows build without a phone has them, less its test items)
++
++C_messaging_session *C_messaging_session::Create(){
++   return new(true) C_messaging_session;
++}
++
++void C_mailbox_arch_sim::EnumMessages(C_messaging_session*){
++   items.clear();
++}
++
++bool C_mailbox_arch_sim::S_item::DeleteMessage(C_messaging_session*){
++   return false;
++}
++
++bool C_mailbox_arch_sim::S_item::SetMessageAsRead(C_messaging_session*){
++   return false;
++}
++
++#endif //FPSYM_NO_MSG
++
+ //----------------------------
+ 
+-#ifdef __SYMBIAN_3RD__
++#if defined __SYMBIAN_3RD__ && !defined FPSYM_NO_MSG
+ 
+ //----------------------------
+ 
+diff -ruN a/LcgApps/src/FileBrowser.cpp b/LcgApps/src/FileBrowser.cpp
+--- a/LcgApps/src/FileBrowser.cpp	2026-11-30 11:04:10
++++ b/LcgApps/src/FileBrowser.cpp	2026-11-30 11:18:50
+@@ -467,7 +467,11 @@
+       arch = CreateMessagingArchive();
+    }else
+ #endif
++#ifdef FPSYM_INSTALLER
++   if(ext==L"zip")             // FP_Symbian: a .jar goes to the installer
++#else
+    if(ext==L"zip" || ext==L"jar")
++#endif
+    {
+       if(in_arch){
+          C_file *fp = in_arch->OpenFile(arch_name);
+@@ -2285,6 +2289,11 @@
+       if(C_client_viewer::OpenFileForViewing(this, full_name, e.name, mod.arch, NULL, NULL, &mod, 0, coding, false))
+          return true;
+    }else{
++#ifdef FPSYM_INSTALLER
++      extern bool FpsymOpenSpecial(const wchar *filename);    // FP_Symbian: LibSrc/Symbian/System.cpp
++      if(FpsymOpenSpecial(full_name))  // packages to the installer, text files to the editor
++         return true;
++#endif
+ #ifdef EXPLORER
+       if(reinterpret_cast<C_explorer_client*>(this)->OpenFileByAssociationApp(full_name))
+          return true;
+diff -ruN a/LcgApps/src/Parser.cpp b/LcgApps/src/Parser.cpp
+--- a/LcgApps/src/Parser.cpp	2026-11-30 11:04:10
++++ b/LcgApps/src/Parser.cpp	2026-11-30 11:12:53
+@@ -311,9 +311,13 @@
+ } file_types[] = {
+    {L"zip", C_client::FILE_TYPE_ARCHIVE},
+    {L"rar", C_client::FILE_TYPE_ARCHIVE},
++#ifndef FPSYM_INSTALLER         // FP_Symbian: a .jar goes to the installer
+    {L"jar", C_client::FILE_TYPE_ARCHIVE},
++#endif
+ 
++#ifndef FPSYM_INSTALLER         // FP_Symbian: a .txt opens in its editor (fpedit), which edits it
+    {L"txt", C_client::FILE_TYPE_TEXT},
++#endif
+    {L"htm", C_client::FILE_TYPE_TEXT},
+    {L"html", C_client::FILE_TYPE_TEXT},
+ 
+diff -ruN a/LcgApps/src/ScanDirs.cpp b/LcgApps/src/ScanDirs.cpp
+--- a/LcgApps/src/ScanDirs.cpp	2026-11-30 11:04:10
++++ b/LcgApps/src/ScanDirs.cpp	2026-11-30 11:05:15
+@@ -15,7 +15,7 @@
+ #include <apgcli.h>
+ 
+ //----------------------------
+-#if defined S60 && defined __SYMBIAN_3RD__
++#if defined S60 && defined __SYMBIAN_3RD__ && !defined FPSYM_NO_PIM
+ #include <s32file.h>
+ #include <CntDb.h>
+ #include <cntitem.h>
+@@ -162,7 +162,7 @@
+       TPtrC fn((word*)(const wchar*)full_path);
+ 
+       switch(ft){
+-#if defined S60 && defined __SYMBIAN_3RD__
++#if defined S60 && defined __SYMBIAN_3RD__ && !defined FPSYM_NO_PIM
+       case FILE_TYPE_CONTACT_CARD:
+          SymbianOpenContactCard(fn);
+          return true;
+diff -ruN a/LibSrc/Common/Memory.cpp b/LibSrc/Common/Memory.cpp
+--- a/LibSrc/Common/Memory.cpp	2026-11-30 11:04:10
++++ b/LibSrc/Common/Memory.cpp	2026-11-30 11:05:15
+@@ -4,6 +4,9 @@
+ //----------------------------
+ 
+ #include <Rules.h>
++
++// FP_Symbian: the length of a 16-bit string
++static inline int FpWcsLen(const wchar *s){ int n = 0; while(s[n]) ++n; return n; }
+ #include <Util.h>
+ 
+ //----------------------------
+@@ -54,7 +57,7 @@
+       ++r;
+    return r;
+ #else
+-   return wcslen(wp);
++   return FpWcsLen(wp);
+ #endif
+ }
+ 
+@@ -92,7 +95,7 @@
+    if(win::Process32First(h_snap, &pe)){
+       do{
+          const wchar *n = pe.szExeFile;
+-         if(wcslen(n)==7 && tolower(n[1])=='d' && tolower(n[3])=='.' && tolower(n[5])=='x' && tolower(n[0])=='e' && tolower(n[2])=='m' && tolower(n[4])=='e' && tolower(n[6])=='e'){
++         if(FpWcsLen(n)==7 && tolower(n[1])=='d' && tolower(n[3])=='.' && tolower(n[5])=='x' && tolower(n[0])=='e' && tolower(n[2])=='m' && tolower(n[4])=='e' && tolower(n[6])=='e'){
+ 
+             win::HANDLE h = win::OpenProcess(PROCESS_TERMINATE, false, pe.th32ProcessID);
+             if(h){
+diff -ruN a/LibSrc/Symbian/C_file.cpp b/LibSrc/Symbian/C_file.cpp
+--- a/LibSrc/Symbian/C_file.cpp	2026-11-30 11:04:10
++++ b/LibSrc/Symbian/C_file.cpp	2026-11-30 11:05:15
+@@ -9,8 +9,10 @@
+ #include <fbs.h>
+ #include <eikenv.h>
+ #include <s32file.h>
++#ifndef __SYMBIAN_3RD__       // FP_Symbian: the mail code below is the 2nd edition's only
+ #include <msvapi.h>           //due to mail access
+ #include <msvids.h>
++#endif
+ #include <AppBase.h>
+ #include <eikapp.h>
+ #include <eikappui.h>
+diff -ruN a/LibSrc/Symbian/SymbianAppStart.cpp b/LibSrc/Symbian/SymbianAppStart.cpp
+--- a/LibSrc/Symbian/SymbianAppStart.cpp	2026-11-30 11:04:10
++++ b/LibSrc/Symbian/SymbianAppStart.cpp	2026-11-30 11:05:15
+@@ -17,7 +17,7 @@
+ #include <aknviewappui.h>
+ #include <aknapp.h>
+ #include <eikbtgpc.h>
+-#ifdef __SYMBIAN_3RD__
++#if defined __SYMBIAN_3RD__ && !defined FPSYM_NO_FEATDISC
+ #include <featdiscovery.h>
+ #include <featureinfo.h>
+ #endif
+@@ -662,7 +662,11 @@
+ 
+ #if defined S60 && defined __SYMBIAN_3RD__
+    if(has_kb){
++#ifdef FPSYM_NO_FEATDISC
++      has_full_kb = false;    // FP_Symbian: a keypad phone
++#else
+       has_full_kb = CFeatureDiscovery::IsFeatureSupportedL(KFeatureIdQwertyInput);
++#endif
+ 
+       int val;
+       HAL::Get(HALData::EMachineUid, val);
+diff -ruN a/LibSrc/Symbian/System.cpp b/LibSrc/Symbian/System.cpp
+--- a/LibSrc/Symbian/System.cpp	2026-11-30 11:04:10
++++ b/LibSrc/Symbian/System.cpp	2026-11-30 11:18:39
+@@ -18,6 +18,78 @@
+ }
+ 
+ //----------------------------
++#ifdef FPSYM_INSTALLER
++// FP_Symbian: a process's end, waited for in a nested active scheduler, so that the UI keeps drawing
++class CFpsymProcessWait : public CActive{
++public:
++   CFpsymProcessWait(RProcess &p): CActive(EPriorityStandard), iProcess(p){ CActiveScheduler::Add(this); }
++   ~CFpsymProcessWait(){ Cancel(); }
++   void Wait(){ iProcess.Logon(iStatus); SetActive(); iProcess.Resume(); iWait.Start(); }
++private:
++   void RunL(){ iWait.AsyncStop(); }
++   void DoCancel(){ iProcess.LogonCancel(iStatus); }
++   RProcess &iProcess;
++   CActiveSchedulerWait iWait;
++};
++
++// FP_Symbian: a package or a text file -> ETrue when it was handed over (FileBrowser.cpp asks first, before its viewer)
++bool FpsymOpenSpecial(const wchar *filename){
++   Cstr_w full_path;
++   C_file::GetFullPath(filename, full_path);
++   TPtrC fn((word*)(const wchar*)full_path);
++   // FP_Symbian: packages (.sis, .sisx, .jar, .jad) go to its installer, fpinstall, and its line is shown when it
++   // ends; text files to its editor, fpedit. This build has no recognizers for them, so AppForDocument below finds
++   // no application
++   {
++      const TPtrC ext = TParsePtrC(fn).Ext();
++      if(!ext.CompareF(_L(".sis")) || !ext.CompareF(_L(".sisx")) || !ext.CompareF(_L(".jar")) || !ext.CompareF(_L(".jad"))){
++         RProcess p;
++         if(p.Create(_L("fpinstall.exe"), fn) == KErrNone){
++            // FP_Symbian: the installer runs while this keeps drawing and says it is installing (2026-11-30: a
++            // blocking wait left the screen as it was, and a big package looked like a frozen phone)
++            CFpsymProcessWait *w = new CFpsymProcessWait(p);
++            if(w){
++               TRAP_IGNORE(CEikonEnv::Static()->BusyMsgL(_L("Installing...")));
++               w->Wait();
++               CEikonEnv::Static()->BusyMsgCancel();
++               delete w;
++            }else{
++               TRequestStatus st;
++               p.Logon(st);
++               p.Resume();
++               User::WaitForRequest(st);
++            }
++            p.Close();
++            TBuf<160> line(_L("Done"));
++            RFile f;
++            if(f.Open(CEikonEnv::Static()->FsSession(), _L("c:\\fpinstall.txt"), EFileRead) == KErrNone){
++               TBuf8<320> b;
++               f.Read(b);
++               f.Close();
++               line.Copy(TPtrC((const TUint16*)b.Ptr(), b.Length() / 2).Left(160));
++            }
++            CEikonEnv::Static()->InfoWinL(_L("Install"), line);
++            return true;
++         }
++      }
++      if(!ext.CompareF(_L(".txt")) || !ext.CompareF(_L(".log")) || !ext.CompareF(_L(".ini")) || !ext.CompareF(_L(".csv"))){
++         RApaLsSession ls;
++         if(ls.Connect() == KErrNone){
++            CApaCommandLine *cmd = CApaCommandLine::NewL();
++            cmd->SetExecutableNameL(_L("fpedit.exe"));
++            cmd->SetDocumentNameL(fn);
++            cmd->SetCommandL(EApaCommandOpen);
++            const TInt e = ls.StartApp(*cmd);
++            delete cmd;
++            ls.Close();
++            return e == KErrNone;
++         }
++      }
++   }
++   return false;
++}
++#endif
++
+ namespace system{
+ 
+ bool OpenFileBySystem(C_application_base &app, const wchar *filename, dword app_uid){
+@@ -25,6 +74,11 @@
+    Cstr_w full_path;
+    C_file::GetFullPath(filename, full_path);
+    TPtrC fn((word*)(const wchar*)full_path);
++
++#ifdef FPSYM_INSTALLER
++   if(FpsymOpenSpecial(filename))
++      return true;
++#endif
+ 
+    int err = 0;
+    {
+diff -ruN a/LibSrc/Symbian/TextEditSymbian.cpp b/LibSrc/Symbian/TextEditSymbian.cpp
+--- a/LibSrc/Symbian/TextEditSymbian.cpp	2026-11-30 11:04:10
++++ b/LibSrc/Symbian/TextEditSymbian.cpp	2026-11-30 11:05:15
+@@ -184,6 +184,7 @@
+ 
+ //----------------------------
+ #include <baclipb.h>
++#include <txtclipboard.h>
+ 
+ void C_text_editor::ClipboardCopy(const wchar *text){
+ 
+@@ -242,6 +243,7 @@
+ #include <avkon.hrh>
+ #include <aknedsts.h>
+ #include <baclipb.h>
++#include <txtclipboard.h>
+ 
+ //----------------------------
+ 
+@@ -1064,7 +1066,9 @@
+                               //simulate pen down/up on same position; used on S60 5th ed. to invoke text input dialog
+       int pos = cursor_pos, sel = cursor_sel;
+ 
+-      TPointerEvent pe = { TPointerEvent::EButton1Down };
++      TPointerEvent pe;
++      pe.iType = TPointerEvent::EButton1Down;
++      pe.iModifiers = 0;
+       pe.iPosition = Rect().iTl;
+       pe.iPosition += TPoint(10, 10);
+       HandlePointerEventL(pe);
+diff -ruN a/LibSrc/Symbian/Vibration.cpp b/LibSrc/Symbian/Vibration.cpp
+--- a/LibSrc/Symbian/Vibration.cpp	2026-11-30 11:04:10
++++ b/LibSrc/Symbian/Vibration.cpp	2026-11-30 11:06:10
+@@ -9,10 +9,12 @@
+ #include <hwrmvibra.h>
+ #include <hwrmvibrasdkcrkeys.h>
+ #include <centralrepository.h>
++#ifndef FPSYM_NO_PROFILE
+ #include <mprofileengine.h>
+ #include <mprofile.h>
+ #include <mprofileextratones.h>
+ #include <profileenginesdkcrkeys.h>
++#endif
+ 
+ //----------------------------
+ 
+@@ -36,7 +38,7 @@
+ bool C_phone_profile::GetEmailAlertTone(Cstr_w &fn){
+ 
+    fn.Clear();
+-#ifndef _DEBUG                //not in debug, don't have ProfileEng.lib
++#if !defined _DEBUG && !defined FPSYM_NO_PROFILE                //not in debug, don't have ProfileEng.lib
+    class C_lf: public C_leave_func{
+    public:
+       MProfileEngine *eng;
+@@ -74,7 +76,7 @@
+ int C_phone_profile::GetProfileVolume(){
+ 
+    int ret = 100;
+-#ifndef _DEBUG
++#if !defined _DEBUG && !defined FPSYM_NO_PROFILE
+    class C_lf: public C_leave_func{
+    public:
+       MProfileEngine *eng;
+@@ -102,9 +104,16 @@
+ //----------------------------
+ 
+ bool C_phone_profile::IsSilentProfile(){
++#ifdef FPSYM_NO_PROFILE
++   return false;              // FP_Symbian: no profile engine, so never silent
++#endif
+    struct S_lf: public C_leave_func{
+       virtual int Run(){
++#ifndef FPSYM_NO_PROFILE
+          cr = CRepository::NewL(KCRUidProfileEngine);
++#else
++         cr = NULL;
++#endif
+          return 0;
+       }
+       CRepository *cr;
+@@ -114,7 +123,11 @@
+    if(lf.cr){
+       int val;
+       //if(lf.cr->Get(KProEngActiveProfile, val))
++#ifndef FPSYM_NO_PROFILE
+       if(lf.cr->Get(KProEngActiveMessageAlert, val))
++#else
++      if(true)
++#endif
+          val = 0;
+       delete lf.cr;
+       //if(val==1)              //silent profile

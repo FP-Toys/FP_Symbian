@@ -1,0 +1,14 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// goommonitor.mmp -- our stand-in goommonitor.dll (goommonitor_fpsym.cpp says why). Exports: uiaccelerator's
+// goommonitor eabi/goommonitoru.DEF, through the "def" entry in components_ui.py.
+#include <platform_paths.hrh>
+TARGET          goommonitor.dll
+TARGETTYPE      dll
+UID             0x1000008D 0xE0FB0012
+CAPABILITY      All -TCB
+VENDORID        0
+SOURCEPATH      .
+SOURCE          goommonitor_fpsym.cpp
+MW_LAYER_SYSTEMINCLUDE
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.uiaccelerator/uiaccelerator_plat/alf_visual_api/inc/goommonitor
+LIBRARY         euser.lib

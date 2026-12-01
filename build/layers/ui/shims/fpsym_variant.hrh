@@ -67,4 +67,10 @@
 #undef ALF_USE_OPENWF_COMPOSITION
 #undef FF_ROM_INCLUDE_ALF
 
+// No USIF here either (shims/no_usif.h says why), so that the mmps are evaluated the way the sources are compiled.
+// Without this, APLIST.MMP and APFILE.MMP left out aplappregfinder.cpp and apinstallationmonitor.cpp (their
+// #ifndef SYMBIAN_UNIVERSAL_INSTALL_FRAMEWORK sources), while the code was compiled without USIF and called them:
+// apsexe.exe died with EUSRNIMP in aplist.dll (CApaAppRegFinder link stubs; emulator, 2026-11-28).
+#undef SYMBIAN_UNIVERSAL_INSTALL_FRAMEWORK
+
 #endif

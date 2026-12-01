@@ -1,0 +1,27 @@
+From 4d3016f2ce7b326ce42f18616cf7b8caac553922 Mon Sep 17 00:00:00 2001
+From: Vachagan <vachagan.grigoryan@outlook.com>
+Date: Sat, 14 Nov 2026 11:38:44 +0400
+Subject: [PATCH] AvKon: the TAS hooking repository (0x2001844B), hooking off
+
+CAknTasHook::ConstructL (Avkon's Testability Driver hook) opens Central Repository 0x2001844B and leaves when it is
+missing, which ended the Uikon server's start-up with KErrNotFound; the release ships no file for it. Keys
+KTasHooking (1) and KTasHookStoring (2), both 0.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ uifw/AvKon/CenRep/2001844B.txt | Bin 0 -> 240 bytes
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+ create mode 100644 uifw/AvKon/CenRep/2001844B.txt
+
+diff --git a/uifw/AvKon/CenRep/2001844B.txt b/uifw/AvKon/CenRep/2001844B.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..da09f0b694cbda61e8bf24aa1dbb7328533249dd
+GIT binary patch
+literal 240
+zcmZvWO$x#=6b5H4c!wULx_99L1ouUxqzVOpN*isxygH3_S3>gg<{Ogtc?VA1XgwR2
+zEO>fr>8QEOGggTfRPr+=4=zNmcG2#T(tL6nvr^ufhA9h@hNEv*Y}jh_l9$fj+PN~_
+gpVMp2JL6;pJH6Ve{=W`Rmn9OddD^3yGq9dbzH-zjP5=M^
+
+literal 0
+HcmV?d00001
+

@@ -1,0 +1,4 @@
+// FP_Symbian (2026). EPL-1.0 (this wrapper); the resource is X-plore's (Apache-2.0): its S60 3rd edition build
+#define _3RD
+#define S60
+#include "src/LcgApps/src/Icon/Explorer/resources.rss"

@@ -1,4 +1,5 @@
 #!/bin/sh
+# FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
 # build.sh -- build a Symbian minigui ROM for one board, with Phorepoc's symbian-2010 build, without changing it.
 #   sh build/build.sh <board>          boards: see build/boards/ (syborg, syborg64, ...)
 #   FULL=1 sh build/build.sh <board>   start the board's build volume from scratch

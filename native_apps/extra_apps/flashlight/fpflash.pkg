@@ -1,0 +1,4 @@
+UID=0xE0FB006C
+NAME=Flashlight
+EXE=fpflash.exe
+REG=fpflash_reg.rsc

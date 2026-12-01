@@ -1,0 +1,4 @@
+UID=0xE0FB0050
+NAME=Battery
+EXE=fpbattery.exe
+REG=fpbattery_reg.rsc

@@ -1,0 +1,37 @@
+TARGET          fpflash.exe
+TARGETTYPE      exe
+UID             0x100039CE 0xE0FB006C
+
+SECUREID        0xE0FB006C
+VENDORID        0
+CAPABILITY      NONE
+EPOCHEAPSIZE    0x1000 0x100000
+EPOCSTACKSIZE   0x5000
+
+USERINCLUDE     .
+USERINCLUDE     ../../../build/layers/ui/apps/common
+
+APP_LAYER_SYSTEMINCLUDE
+MW_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+SYSTEMINCLUDE   /epoc32/include
+SYSTEMINCLUDE   /epoc32/include/mw
+SYSTEMINCLUDE   /epoc32/include/platform/mw
+
+SOURCEPATH      .
+SOURCE          fpflash.cpp
+
+LIBRARY         euser.lib
+LIBRARY         efsrv.lib
+LIBRARY         apparc.lib
+LIBRARY         cone.lib
+LIBRARY         eikcore.lib
+LIBRARY         avkon.lib
+LIBRARY         ws32.lib
+LIBRARY         gdi.lib
+LIBRARY         bafl.lib
+LIBRARY         fbscli.lib
+
+START RESOURCE  fpflash_reg.rss
+TARGETPATH      /private/10003a3f/apps
+END

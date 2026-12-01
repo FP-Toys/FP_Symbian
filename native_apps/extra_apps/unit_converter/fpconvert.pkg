@@ -1,0 +1,4 @@
+UID=0xE0FB006B
+NAME=Converter
+EXE=fpconvert.exe
+REG=fpconvert_reg.rsc

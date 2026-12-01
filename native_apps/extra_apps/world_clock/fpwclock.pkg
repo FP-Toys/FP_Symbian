@@ -1,0 +1,4 @@
+UID=0xE0FB006E
+NAME=WorldClock
+EXE=fpwclock.exe
+REG=fpwclock_reg.rsc

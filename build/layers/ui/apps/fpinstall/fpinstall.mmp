@@ -1,0 +1,18 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpinstall.mmp -- FP_Symbian's .sis installer, without the signature check (fpinstall.cpp says what it does),
+// and its MIDlet suites' (.jar, .jad: fpjinstall.cpp)
+#include <platform_paths.hrh>
+TARGET          fpinstall.exe
+TARGETTYPE      exe
+UID             0x100039CE 0xE0FB0034
+VENDORID        0
+// \sys\bin and \resource: TCB; other processes' \private: AllFiles
+CAPABILITY      TCB AllFiles WriteDeviceData
+EPOCSTACKSIZE   0x5000
+EPOCHEAPSIZE    0x10000 0x800000
+SOURCEPATH      .
+SOURCE          fpinstall.cpp
+SOURCE          fpjinstall.cpp
+MW_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+LIBRARY         euser.lib efsrv.lib hal.lib ezlib.lib aknnotify.lib bafl.lib

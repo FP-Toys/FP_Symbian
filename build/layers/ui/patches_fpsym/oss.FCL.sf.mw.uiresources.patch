@@ -1,0 +1,58 @@
+--- a/uigraphics/AknIcon/src/AknNvgFormatHandler.cpp	2026-11-30 13:22:29
++++ b/uigraphics/AknIcon/src/AknNvgFormatHandler.cpp	2026-11-30 13:22:29
+@@ -114,6 +114,11 @@
+ //
+ void CAknNvgFormatHandler::InitializeEngineL()
+     {
++    // FP_Symbian (2026-11-30): this build has no SVG engine (svgengine) or NVG decoder (nvgdecoder): they need
++    // NeoSymbian's svgt fork. Their imports were the unimplemented-export stub, and the icon server died on the
++    // first vector icon an application asked for (Quickoffice's). Now such an icon fails to load, and the server
++    // lives on; bitmap (MBM) icons are not affected
++    User::Leave( KErrNotSupported );
+     if ( !iNvgEngine)
+         {
+         iNvgEngine = CNvgEngine::NewL( );
+--- a/uigraphics/AknIcon/src/AknSvgFormatHandler.cpp	2026-11-30 13:22:29
++++ b/uigraphics/AknIcon/src/AknSvgFormatHandler.cpp	2026-11-30 13:22:29
+@@ -119,6 +119,11 @@
+ //
+ void CAknSvgFormatHandler::InitializeEngineL()
+     {
++    // FP_Symbian (2026-11-30): this build has no SVG engine (svgengine) or NVG decoder (nvgdecoder): they need
++    // NeoSymbian's svgt fork. Their imports were the unimplemented-export stub, and the icon server died on the
++    // first vector icon an application asked for (Quickoffice's). Now such an icon fails to load, and the server
++    // lives on; bitmap (MBM) icons are not affected
++    User::Leave( KErrNotSupported );
+ #ifdef __AKNICON_TRACES
+     RDebug::Print( _L("AknIcon: %x Calling InitializeEngineL - iSvgEngine: %x"), this, iSvgEngine);
+ #endif    
+--- a/uigraphics/AknIcon/srvsrc/AknIconDataPreserver.cpp
++++ b/uigraphics/AknIcon/srvsrc/AknIconDataPreserver.cpp
+@@ -192,7 +192,9 @@
+             {
+             iHandler->UnprepareIcon( item->iHandle );
+             delete item;
+-            item = 0;
++            // FP_Symbian (2026-11-30): was "item = 0;", against the comment below: the session finds its own record
++            // of the item by this pointer (CAknIconSrvSession::ModifyUserCount), and with NULL it found none and
++            // stopped the server (User::Invariant) when the last user destroyed the data
+             iItems.Remove( index );
+             }
+         }
+--- a/uigraphics/AknIcon/srvsrc/AknIconSrvSession.cpp
++++ b/uigraphics/AknIcon/srvsrc/AknIconSrvSession.cpp
+@@ -132,7 +132,13 @@
+         case EDestroyIconData:
+             {
+             const CAknIconDataItem* item = Server()->UnpreserveIconDataL();
+-            ModifyUserCount( item, -1 );
++            // FP_Symbian (2026-11-30): data that was never preserved (its PreserveIconData failed: here, an SVG icon,
++            // which this build cannot render; the client does not check) is not there to destroy. Was counted down
++            // anyway, and the server stopped (User::Invariant) when Quickoffice destroyed its icons' data
++            if ( item )
++                {
++                ModifyUserCount( item, -1 );
++                }
+             break;
+             }
+ 

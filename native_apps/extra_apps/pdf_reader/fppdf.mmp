@@ -1,0 +1,19 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+#include <platform_paths.hrh>
+TARGET          fppdf.exe
+TARGETTYPE      exe
+UID             0x100039CE 0xE0FB0062
+VENDORID        0
+CAPABILITY      None
+EPOCSTACKSIZE   0x5000
+SOURCEPATH      .
+SOURCE          fppdf.cpp
+USERINCLUDE     . ../../../build/layers/ui/apps/common
+APP_LAYER_SYSTEMINCLUDE
+MW_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+SYSTEMINCLUDE   ../../../build/layers/ui/apps/../../oss.FCL.sf.mw.appsupport/appfw/apparchitecture/inc
+LIBRARY         euser.lib efsrv.lib apparc.lib cone.lib eikcore.lib avkon.lib ws32.lib gdi.lib
+START RESOURCE  fppdf_reg.rss
+TARGETPATH      \private\10003a3f\apps
+END

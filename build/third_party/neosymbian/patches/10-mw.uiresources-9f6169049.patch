@@ -1,0 +1,35 @@
+From 9f6169049958cc2de74e7647ab58a0be405c7452 Mon Sep 17 00:00:00 2001
+From: Vachagan <vachagan.grigoryan@outlook.com>
+Date: Sat, 14 Nov 2026 22:47:17 +0400
+Subject: [PATCH] AknIcon: SVG icons go to the SVG handler (no _NGATESTING),
+ which draws them with the SVG-T engine
+
+_NGATESTING rewrote every vector icon type to EIconFormatNGA, whose handler records
+commands for a renderer we do not have.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ uigraphics/AknIcon/group/AknIcon.mmp | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/uigraphics/AknIcon/group/AknIcon.mmp b/uigraphics/AknIcon/group/AknIcon.mmp
+index 700c396..8f66da8 100644
+--- a/uigraphics/AknIcon/group/AknIcon.mmp
++++ b/uigraphics/AknIcon/group/AknIcon.mmp
+@@ -10,14 +10,14 @@
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-* The NeoSymbian Authors (2026): bitmap icons in MIF files (CAknBmpFormatHandler).
++* The NeoSymbian Authors (2026): bitmap icons in MIF files (CAknBmpFormatHandler); SVG icons drawn, not NGA.
+ * Description: 
+ *    Project definition file
+ *
+ */
+ 
+ 
+-MACRO PRECACHE2 _NGATESTING
++MACRO PRECACHE2   // NeoSymbian: no _NGATESTING (it sends SVG icons to the NGA command renderer; ours draw pixels)
+ 
+ //Enable this macro only when you want to generate list of icons that need precaching
+ //MACRO PRECACHELOG

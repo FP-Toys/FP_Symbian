@@ -1,0 +1,62 @@
+--- a/appfw/apparchitecture/apfile/apinstallationmonitor.cpp
++++ b/appfw/apparchitecture/apfile/apinstallationmonitor.cpp
+@@ -4,12 +4,12 @@
+ // under the terms of "Eclipse Public License v1.0"
+ // which accompanies this distribution, and is available
+ // at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-//
++// SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ // Initial Contributors:
+ // Nokia Corporation - initial contribution.
+ //
+ // Contributors:
+-//
++// The NeoSymbian Authors (2026): DoStart consumes the cancelled subscription (no stray signal).
+ // Description:
+ // apinstallationmonitor.cpp
+ //
+@@ -98,6 +98,7 @@
+ 	else
+ 		{
+ 		iSwisProperty.Cancel();
++		User::WaitForRequest(iStatus);	// the cancel completes iStatus, and no active object owns that signal
+ 		}
+ 	}
+ 
+--- a/appfw/viewserver/server/VWSERVER.CPP
++++ b/appfw/viewserver/server/VWSERVER.CPP
+@@ -4,12 +4,12 @@
+ // under the terms of "Eclipse Public License v1.0"
+ // which accompanies this distribution, and is available
+ // at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-//
++// SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ // Initial Contributors:
+ // Nokia Corporation - initial contribution.
+ //
+ // Contributors:
+-//
++// The NeoSymbian Authors (2026): no start-up awareness (no system state manager): start in the after-boot state.
+ // Description:
+ //
+ 
+@@ -208,16 +208,9 @@
+ #endif
+ 	LOG3(CVwsLog::EQuiet,_L("CVwsServer::IsPriorityBoostBeforePanicEnabled(): iEnableBoostAppPriorityBeforePanic = [%d] "),iEnableBoostAppPriorityBeforePanic);
+ 		
+-	if (iEnableBoostAppPriorityBeforePanic)
+-		{
+-		CVwsStartupAware* startupAware = new(ELeave)CVwsStartupAware(*this);
+-		TInt err = startupAware->Start();
+-		if (err != KErrNone)
+-			{
+-			HandleInitializationFinished();
+-			delete startupAware;
+-			}
+-		}
++	// NeoSymbian: no system state manager (ssmcmn) to report the end of start-up: the view server starts in the
++	// after-boot state, as when that report fails (a client that never answers a view switch is panicked)
++	HandleInitializationFinished();
+  	}
+ 
+ CVwsStartupAware::CVwsStartupAware(CVwsServer& aServer)

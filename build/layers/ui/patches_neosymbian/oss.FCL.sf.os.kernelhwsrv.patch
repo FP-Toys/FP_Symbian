@@ -1,0 +1,511 @@
+diff -ruN a/kernel/eka/compsupp/gcce/dfpaeabi.cpp b/kernel/eka/compsupp/gcce/dfpaeabi.cpp
+--- a/kernel/eka/compsupp/gcce/dfpaeabi.cpp	1970-01-01 02:00:00
++++ b/kernel/eka/compsupp/gcce/dfpaeabi.cpp	2026-11-29 19:29:23
+@@ -0,0 +1,4 @@
++// SPDX-License-Identifier: Apache-2.0
++// DFPAEABI.DLL -- the soft-float helpers of RVCT-built Symbian 9 binaries (__aeabi_dadd, __aeabi_d2iz ...), for
++// NeoSymbian. Every export (../eabi/dfpaeabiu.def) is libgcc's implementation of the same RTABI
++// function, exported from the archive (NeoSymbian/build emitter/components.py `export_archives`); this unit only gives the DLL a body.
+diff -ruN a/kernel/eka/compsupp/gcce/dfpaeabi.mmp b/kernel/eka/compsupp/gcce/dfpaeabi.mmp
+--- a/kernel/eka/compsupp/gcce/dfpaeabi.mmp	1970-01-01 02:00:00
++++ b/kernel/eka/compsupp/gcce/dfpaeabi.mmp	2026-11-29 19:29:23
+@@ -0,0 +1,13 @@
++// SPDX-License-Identifier: Apache-2.0
++// DFPAEABI.DLL -- the RTABI soft-float helpers of RVCT-built Symbian 9 binaries: see dfpaeabi.cpp.
++
++TARGET          dfpaeabi.dll
++TARGETTYPE      dll
++UID             0x1000008d 0x00000000
++SOURCEPATH      .
++SOURCE          dfpaeabi.cpp
++
++#include <platform_paths.hrh>
++OS_LAYER_SYSTEMINCLUDE
++
++LIBRARY         euser.lib
+diff -ruN a/kernel/eka/compsupp/gcce/drtaeabi.cpp b/kernel/eka/compsupp/gcce/drtaeabi.cpp
+--- a/kernel/eka/compsupp/gcce/drtaeabi.cpp	1970-01-01 02:00:00
++++ b/kernel/eka/compsupp/gcce/drtaeabi.cpp	2026-11-29 19:29:23
+@@ -0,0 +1,199 @@
++// SPDX-License-Identifier: Apache-2.0
++// DRTAEABI.DLL -- the C++ run-time library of RVCT-built Symbian 9 binaries (old .sis apps), for NeoSymbian.
++//
++// The 2010 release built it from RVCT's own libraries, which are not open. Ours exports the same ordinals
++// (../eabi/drtaeabiu.def) from GCC's runtime, which implements the same ABI (the C++ ABI for
++// the ARM architecture, the EHABI): libsupc++ (type_info and its vtables, __cxa_* exceptions, __dynamic_cast,
++// __aeabi_vec_*) and libgcc (the EHABI unwinder with __aeabi_unwind_cpp_pr0..2, which read RVCT's unwind tables,
++// and the __aeabi_* integer helpers). NeoSymbian/build emitter/components.py `export_archives` exports them from the archives.
++//
++// This file adds what those archives expect from a C library, how the unwinder finds an image's tables
++// (UserSvr::ExceptionDescriptor), per-thread exception state, the RVCT-specific helpers of the .def, and
++// XLeaveException: an old binary's TRAP is `try ... catch (XLeaveException&)`, and euser's User::Leave throws one
++// (with __cxa_allocate_exception and __cxa_throw, which it looks up here by ordinal) when that TRAP is the innermost.
++//
++// Changed by FP_Symbian (2026-11-30): memcpy, memmove, memset and the __aeabi_mem* helpers are plain loops here.
++// They went through Mem::Copy/Move/Fill/FillZ, which are inline (e32std.inl) and call memmove, wordmove, memset and
++// memclr: memset called itself, and GCC made it `and r0, r0, #255; b .` (DEdit, an RVCT app, hung for good in its
++// first memset, after its editor was built); Mem::Move is wordmove, for word-aligned whole words only, so memcpy and
++// memmove were wrong for any other block. GCC must not turn the loops back into calls to the same functions:
++// FPSYM_PLAIN_LOOP (and -fno-builtin -fno-tree-loop-distribute-patterns for the component, components_neo.py).
++
++#include <e32std.h>
++#include <e32svr.h>
++#include <e32def_private.h>
++
++extern "C" {
++
++// --- the C library the archives use ---
++void* malloc(unsigned int aSize) { return User::Alloc(aSize); }
++void free(void* aPtr) { User::Free(aPtr); }
++void* realloc(void* aPtr, unsigned int aSize) { return User::ReAlloc(aPtr, aSize); }
++void* calloc(unsigned int aCount, unsigned int aSize) { return User::AllocZ(aCount * aSize); }
++
++void abort()
++	{
++	User::Panic(_L("C++ abort"), 0);
++	for (;;) {}
++	}
++
++#define FPSYM_PLAIN_LOOP __attribute__((optimize("no-tree-loop-distribute-patterns")))
++
++FPSYM_PLAIN_LOOP void* memmove(void* aDest, const void* aSrc, unsigned int aSize)
++	{
++	unsigned char* d = static_cast<unsigned char*>(aDest);
++	const unsigned char* s = static_cast<const unsigned char*>(aSrc);
++	if (d < s)
++		{
++		while (aSize--)
++			*d++ = *s++;
++		}
++	else if (d > s)
++		{
++		d += aSize;
++		s += aSize;
++		while (aSize--)
++			*--d = *--s;
++		}
++	return aDest;
++	}
++
++FPSYM_PLAIN_LOOP void* memcpy(void* aDest, const void* aSrc, unsigned int aSize)
++	{
++	return memmove(aDest, aSrc, aSize);
++	}
++
++FPSYM_PLAIN_LOOP void* memset(void* aDest, int aByte, unsigned int aSize)
++	{
++	unsigned char* d = static_cast<unsigned char*>(aDest);
++	while (aSize--)
++		*d++ = static_cast<unsigned char>(aByte);
++	return aDest;
++	}
++
++FPSYM_PLAIN_LOOP int memcmp(const void* aLeft, const void* aRight, unsigned int aSize)
++	{
++	const unsigned char* l = static_cast<const unsigned char*>(aLeft);
++	const unsigned char* r = static_cast<const unsigned char*>(aRight);
++	for (unsigned int i = 0; i < aSize; ++i)
++		if (l[i] != r[i])
++			return l[i] - r[i];
++	return 0;
++	}
++
++// no environment on Symbian (libsupc++'s emergency pool reads GLIBCXX_TUNABLES when drtaeabi loads)
++char* getenv(const char* /*aName*/) { return 0; }
++
++FPSYM_PLAIN_LOOP unsigned int strlen(const char* aStr)
++	{
++	unsigned int n = 0;
++	while (aStr[n])
++		++n;
++	return n;
++	}
++
++// --- the RVCT memory helpers (RTABI section 4.3.4); note __aeabi_memset's (dest, n, c) order ---
++void __aeabi_memcpy(void* aDest, const void* aSrc, unsigned int aSize) { memmove(aDest, aSrc, aSize); }
++void __aeabi_memcpy4(void* aDest, const void* aSrc, unsigned int aSize) { memmove(aDest, aSrc, aSize); }
++void __aeabi_memcpy8(void* aDest, const void* aSrc, unsigned int aSize) { memmove(aDest, aSrc, aSize); }
++void __aeabi_memmove(void* aDest, const void* aSrc, unsigned int aSize) { memmove(aDest, aSrc, aSize); }
++void __aeabi_memmove4(void* aDest, const void* aSrc, unsigned int aSize) { memmove(aDest, aSrc, aSize); }
++void __aeabi_memmove8(void* aDest, const void* aSrc, unsigned int aSize) { memmove(aDest, aSrc, aSize); }
++void __aeabi_memset(void* aDest, unsigned int aSize, int aByte) { memset(aDest, aByte, aSize); }
++void __aeabi_memset4(void* aDest, unsigned int aSize, int aByte) { memset(aDest, aByte, aSize); }
++void __aeabi_memset8(void* aDest, unsigned int aSize, int aByte) { memset(aDest, aByte, aSize); }
++void __aeabi_memclr(void* aDest, unsigned int aSize) { memset(aDest, 0, aSize); }
++void __aeabi_memclr4(void* aDest, unsigned int aSize) { memset(aDest, 0, aSize); }
++void __aeabi_memclr8(void* aDest, unsigned int aSize) { memset(aDest, 0, aSize); }
++
++// unaligned loads and stores (RTABI section 4.3.5)
++int __aeabi_uread4(void* aPtr)
++	{
++	const unsigned char* p = static_cast<const unsigned char*>(aPtr);
++	return p[0] | p[1] << 8 | p[2] << 16 | p[3] << 24;
++	}
++
++int __aeabi_uwrite4(int aValue, void* aPtr)
++	{
++	unsigned char* p = static_cast<unsigned char*>(aPtr);
++	for (int i = 0; i < 4; ++i)
++		p[i] = static_cast<unsigned char>(aValue >> (8 * i));
++	return aValue;
++	}
++
++long long __aeabi_uread8(void* aPtr)
++	{
++	const unsigned char* p = static_cast<const unsigned char*>(aPtr);
++	return static_cast<long long>(static_cast<unsigned int>(__aeabi_uread4(p)))
++		| static_cast<long long>(__aeabi_uread4(const_cast<unsigned char*>(p) + 4)) << 32;
++	}
++
++long long __aeabi_uwrite8(long long aValue, void* aPtr)
++	{
++	__aeabi_uwrite4(static_cast<int>(aValue), aPtr);
++	__aeabi_uwrite4(static_cast<int>(aValue >> 32), static_cast<unsigned char*>(aPtr) + 4);
++	return aValue;
++	}
++
++// --- the unwinder's table lookup: the image holding a code address names its .ARM.exidx in the descriptor its
++// E32 header points at (RVCT images and ours alike) ---
++unsigned int __gnu_Unwind_Find_exidx(unsigned int aPc, int* aCount)
++	{
++	const TExceptionDescriptor* d =
++		reinterpret_cast<const TExceptionDescriptor*>(UserSvr::ExceptionDescriptor(aPc) & ~1u);
++	if (!d)
++		return 0;
++	*aCount = (d->iExIdxLimit - d->iExIdxBase) / 8;
++	return d->iExIdxBase;
++	}
++
++// --- per-thread exception state (libsupc++'s eh_globals is one static: wrong once two threads throw) ---
++struct TEhGlobals
++	{
++	void* iCaught;
++	unsigned int iUncaught;
++	void* iPropagating;		// ARM EABI: exceptions under cleanup
++	};
++
++TEhGlobals* __cxa_get_globals()
++	{
++	TEhGlobals* g = static_cast<TEhGlobals*>(Dll::Tls());
++	if (!g)
++		{
++		g = static_cast<TEhGlobals*>(User::AllocZ(sizeof(TEhGlobals)));
++		if (!g || Dll::SetTls(g) != KErrNone)
++			abort();
++		}
++	return g;
++	}
++
++TEhGlobals* __cxa_get_globals_fast() { return __cxa_get_globals(); }
++
++} // extern "C"
++
++// --- the RVCT-specific parts of the .def ---
++
++// what euser's User::Leave throws into an old binary's TRAP: {vtable, reason}, the RVCT 2.2+ layout (e32cmn.h under
++// __SUPPORT_CPP_EXCEPTIONS__, with ForceKeyFunction as the key function that puts the vtable and typeinfo here)
++class XLeaveException
++	{
++public:
++	explicit XLeaveException(TInt aReason) : iR(aReason) {}
++	virtual void ForceKeyFunction();
++	TInt iR;
++	};
++
++void XLeaveException::ForceKeyFunction() {}
++
++// RVCT's run-time globals object: nothing to hold here (the state is per thread, in TEhGlobals)
++class TCppRTExceptionsGlobals
++	{
++public:
++	TCppRTExceptionsGlobals();
++	void Init2ndEmergencyBuffer();
++	void Kill2ndEmergencyBuffer();
++	};
++
++TCppRTExceptionsGlobals::TCppRTExceptionsGlobals() {}
++void TCppRTExceptionsGlobals::Init2ndEmergencyBuffer() {}
++void TCppRTExceptionsGlobals::Kill2ndEmergencyBuffer() {}
+--- a/kernel/eka/compsupp/gcce/drtaeabi.mmp	1970-01-01 02:00:00
++++ b/kernel/eka/compsupp/gcce/drtaeabi.mmp	2026-11-29 19:29:23
+@@ -0,0 +1,15 @@
++// SPDX-License-Identifier: Apache-2.0
++// DRTAEABI.DLL -- the C++ run-time library of RVCT-built Symbian 9 binaries: see drtaeabi.cpp. Exports per
++// ../eabi/drtaeabiu.def (NeoSymbian/build emitter/components.py `def`), most of them from libsupc++ and libgcc.
++
++TARGET          drtaeabi.dll
++TARGETTYPE      dll
++UID             0x1000008d 0x00000000
++SOURCEPATH      .
++SOURCE          drtaeabi.cpp
++EPOCALLOWDLLDATA
++
++#include <platform_paths.hrh>
++OS_LAYER_SYSTEMINCLUDE
++
++LIBRARY         euser.lib
+diff -ruN a/kernel/eka/euser/epoc/arm/uc_trp.cia b/kernel/eka/euser/epoc/arm/uc_trp.cia
+--- a/kernel/eka/euser/epoc/arm/uc_trp.cia	2026-11-29 19:29:23
++++ b/kernel/eka/euser/epoc/arm/uc_trp.cia	2026-11-29 19:29:23
+@@ -4,12 +4,12 @@
+ // under the terms of the License "Eclipse Public License v1.0"
+ // which accompanies this distribution, and is available
+ // at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-//
++// SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ // Initial Contributors:
+ // Nokia Corporation - initial contribution.
+ //
+ // Contributors:
+-//
++// The NeoSymbian Authors (2026): User::Leave's frame restore is NeoTrapLongjmp; User::Leave is in us_trp.cpp.
+ // Description:
+ // e32\euser\epoc\arm\uc_trp.cia
+ // 
+@@ -65,25 +65,11 @@
+ 
+ 
+ 
+-EXPORT_C __NAKED__ void User::Leave(TInt /*aReason*/)
+-/**
+-Leaves the currently executing function, unwinds the call stack, and returns
+-from the most recently entered trap harness.
+-
+-@param aReason The value returned from the most recent call to TRAP or TRAPD.
+-               This is known as the reason code and, typically, it gives the
+-               reason for the environment or user error causing this leave
+-               to occur.
+-              
+-@see TRAP
+-@see TRAPD              
+-*/
++// NeoSymbian: the second half of the 2010 User::Leave -- User::Leave (us_trp.cpp) has popped aFrame, which is a
++// TTrap::Trap frame: call its handler's Leave and return 1 from that TTrap::Trap
++__NAKED__ void NeoTrapLongjmp(TTrap* /*aFrame*/, TInt /*aReason*/)
+ 	{
+-
+-	asm("mov r4, r0 ");						// Save aReason
+-	asm("bl  " CSM_ZN4Exec12PopTrapFrameEv);			// Returns the current TTrap
+-    asm("cmp r0, #0 ");
+-    asm("bleq  " CSM_Z16PanicNoTrapFramev);
++	asm("mov r4, r1 ");						// Save aReason
+ 	asm("ldr r1, [r0, #%a0]" : : "i" _FOFF(TTrap,iResult));
+ 	asm("mov r5, r0 ");						// Save it for later
+ 	asm("ldr r0, [r0, #%a0]" : : "i" _FOFF(TTrap,iHandler));
+diff -ruN a/kernel/eka/euser/us_exec.cpp b/kernel/eka/euser/us_exec.cpp
+--- a/kernel/eka/euser/us_exec.cpp	2026-11-29 19:29:23
++++ b/kernel/eka/euser/us_exec.cpp	2026-11-29 19:29:23
+@@ -4,12 +4,12 @@
+ // under the terms of the License "Eclipse Public License v1.0"
+ // which accompanies this distribution, and is available
+ // at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-//
++// SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ // Initial Contributors:
+ // Nokia Corporation - initial contribution.
+ //
+ // Contributors:
+-//
++// The NeoSymbian Authors (2026): MarkCleanupStack/UnMarkCleanupStack moved to us_trp.cpp (old binaries' TRAPs).
+ // Description:
+ // e32\euser\us_exec.cpp
+ // 
+@@ -5876,36 +5876,7 @@
+ 	}
+ 
+ #ifndef __LEAVE_EQUALS_THROW__
+-EXPORT_C TTrapHandler* User::MarkCleanupStack()
+-/**
+-If there's a TTrapHandler installed marks the cleanup stack and returns 
+-the TTrapHandler for subsequent use in UnMarkCleanupStack. 
+-
+-Only intended for use in the defintion of TRAP and TRAPD and only when 
+-User::Leave is defined in terms of THROW.
+-
+-@return A pointer to the current thread's pre-existing trap handler, if any. 
+-        NULL, if no pre-existing trap handler is set.
+-
+-@see TRAP
+-@see TRAPD
+-*/
+-	{ 
+-	return (TTrapHandler*)0; 
+-	}
+-
+-
+-EXPORT_C void User::UnMarkCleanupStack(TTrapHandler* /*aHandler*/)
+-/**
+-If passed a non-null TTrapHandler unmarks the cleanup stack.
+-
+-Only intended for use in the defintion of TRAP and TRAPD and only when 
+-User::Leave is defined in terms of THROW.
+-
+-@see TRAP
+-@see TRAPD
+-*/
+-	{}
++// NeoSymbian: User::MarkCleanupStack and UnMarkCleanupStack are in us_trp.cpp (old binaries' TRAPs)
+ 
+ #else
+ 
+diff -ruN a/kernel/eka/euser/us_trp.cpp b/kernel/eka/euser/us_trp.cpp
+--- a/kernel/eka/euser/us_trp.cpp	2026-11-29 19:29:23
++++ b/kernel/eka/euser/us_trp.cpp	2026-11-29 19:29:23
+@@ -4,12 +4,12 @@
+ // under the terms of the License "Eclipse Public License v1.0"
+ // which accompanies this distribution, and is available
+ // at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-//
++// SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ // Initial Contributors:
+ // Nokia Corporation - initial contribution.
+ //
+ // Contributors:
+-//
++// The NeoSymbian Authors (2026): TRAPs of RVCT-built Symbian 9 binaries (C++ try/catch) beside ours (setjmp).
+ // Description:
+ // e32\euser\us_trp.cpp
+ // 
+@@ -18,9 +18,118 @@
+ #include "us_std.h"
+ #include "us_data.h"
+ 
++#ifndef __LEAVE_EQUALS_THROW__
++// NeoSymbian: the TRAP of an RVCT-built Symbian 9 binary (an old .sis app) is a C++ `try ... catch
++// (XLeaveException&)` between User::MarkCleanupStack and UnMarkCleanupStack; ours (-fno-exceptions) is
++// TTrap::Trap's setjmp. Both kinds share the thread's trap-frame chain: MarkCleanupStack pushes a marker frame (from
++// a per-thread pool), and User::Leave pops the innermost frame -- a marker throws an XLeaveException through
++// drtaeabi.dll (the binary's C++ run time; our images carry unwind tables for it), any other frame returns into its
++// TTrap::Trap as before.
++const TInt KNeoCppTrapTls = 0x4E435054 | 1;	// a TLS key no module handle can be (odd)
++const TInt KNeoCppTrapDepth = 32;
++// drtaeabi.dll's ordinals (kernelhwsrv compsupp/eabi/drtaeabiu.def)
++const TInt KOrdAllocateException = 177, KOrdThrow = 191, KOrdLeaveTypeInfo = 206, KOrdLeaveVtable = 207;
++_LIT(KNeoCppTrap, "NeoCppTrap");
+ 
++struct TNeoCppTraps
++	{
++	TInt iDepth;
++	TTrap iMark[KNeoCppTrapDepth];
++	RLibrary iRt;
++	TAny* (*iAlloc)(TUint);
++	void (*iThrow)(TAny*, TAny*, void (*)(TAny*));
++	TAny* iTypeInfo;
++	TUint8* iVtable;
++	};
+ 
++static TNeoCppTraps* NeoCppTraps()
++	{
++	return static_cast<TNeoCppTraps*>(UserSvr::DllTls(KNeoCppTrapTls));
++	}
+ 
++extern void PanicNoTrapFrame();
++extern void NeoTrapLongjmp(TTrap* aFrame, TInt aReason) __attribute__((noreturn));	// uc_trp.cia
++
++EXPORT_C TTrapHandler* User::MarkCleanupStack()
++	{
++	TNeoCppTraps* t = NeoCppTraps();
++	if (!t)
++		{
++		t = static_cast<TNeoCppTraps*>(User::AllocZ(sizeof(TNeoCppTraps)));
++		if (!t || UserSvr::DllSetTls(KNeoCppTrapTls, t) != KErrNone)
++			User::Panic(KNeoCppTrap, KErrNoMemory);
++		}
++	if (t->iDepth == KNeoCppTrapDepth)
++		User::Panic(KNeoCppTrap, KErrOverflow);
++	TTrapHandler* pH = Exec::PushTrapFrame(&t->iMark[t->iDepth++]);
++	if (pH)
++		pH->Trap();
++	return pH;
++	}
++
++EXPORT_C void User::UnMarkCleanupStack(TTrapHandler* aHandler)
++	{
++	TTrap* frame = Exec::PopTrapFrame();
++	TNeoCppTraps* t = NeoCppTraps();
++	if (!t || !t->iDepth || frame != &t->iMark[t->iDepth - 1])
++		User::Panic(KNeoCppTrap, KErrCorrupt);
++	--t->iDepth;
++	if (aHandler)
++		aHandler->UnTrap();
++	}
++
++static void NeoCppTrapThrow(TNeoCppTraps& aTraps, TTrap* aFrame, TInt aReason) __attribute__((noreturn));
++static void NeoCppTrapThrow(TNeoCppTraps& aTraps, TTrap* aFrame, TInt aReason)
++	{
++	aTraps.iDepth = aFrame - aTraps.iMark;		// this TRAP and every one inside it are left
++	if (aFrame->iHandler)
++		aFrame->iHandler->Leave(aReason);		// the cleanup stack back to the TRAP's mark
++	if (!aTraps.iThrow)
++		{
++		if (aTraps.iRt.Load(_L("drtaeabi.dll")) != KErrNone)
++			User::Panic(KNeoCppTrap, aReason);
++		aTraps.iAlloc = (TAny* (*)(TUint))aTraps.iRt.Lookup(KOrdAllocateException);
++		aTraps.iTypeInfo = (TAny*)aTraps.iRt.Lookup(KOrdLeaveTypeInfo);
++		aTraps.iVtable = (TUint8*)aTraps.iRt.Lookup(KOrdLeaveVtable);
++		aTraps.iThrow = (void (*)(TAny*, TAny*, void (*)(TAny*)))aTraps.iRt.Lookup(KOrdThrow);
++		if (!aTraps.iAlloc || !aTraps.iTypeInfo || !aTraps.iVtable || !aTraps.iThrow)
++			User::Panic(KNeoCppTrap, aReason);
++		}
++	// an XLeaveException as RVCT lays it out: {vptr (past the vtable's offset-to-top and typeinfo words), reason}
++	TInt* x = static_cast<TInt*>(aTraps.iAlloc(2 * sizeof(TInt)));
++	x[0] = reinterpret_cast<TInt>(aTraps.iVtable + 2 * sizeof(TAny*));
++	x[1] = aReason;
++	aTraps.iThrow(x, aTraps.iTypeInfo, NULL);
++	for (;;) {}
++	}
++
++EXPORT_C void User::Leave(TInt aReason)
++/**
++Leaves the currently executing function, unwinds the call stack, and returns
++from the most recently entered trap harness.
++
++@param aReason The value returned from the most recent call to TRAP or TRAPD.
++               This is known as the reason code and, typically, it gives the
++               reason for the environment or user error causing this leave
++               to occur.
++
++@see TRAP
++@see TRAPD
++*/
++	{
++	TTrap* frame = Exec::PopTrapFrame();
++	if (!frame)
++		PanicNoTrapFrame();
++	TNeoCppTraps* t = NeoCppTraps();
++	if (t && frame >= t->iMark && frame < t->iMark + KNeoCppTrapDepth)
++		NeoCppTrapThrow(*t, frame, aReason);
++	NeoTrapLongjmp(frame, aReason);
++	}
++#endif
++
++
++
++
+ EXPORT_C TTrapHandler::TTrapHandler()
+ /**
+ Default constructor.
+@@ -88,7 +197,7 @@
+ 	Exec::LeaveEnd();
+ 	return iR;
+ #else // !__SUPPORT_CPP_EXCEPTIONS__
+-	return KErrNone;
++	return reinterpret_cast<const TInt*>(this)[1];	// NeoSymbian: {vptr, iR}, as User::Leave throws it (above)
+ #endif //__SUPPORT_CPP_EXCEPTIONS__
+ 	}
+ #endif	// !defined(__LEAVE_EQUALS_THROW__) || !defined(__WINS__)
+diff -ruN a/userlibandfileserver/fileserver/sfile/sf_lepoc.cpp b/userlibandfileserver/fileserver/sfile/sf_lepoc.cpp
+--- a/userlibandfileserver/fileserver/sfile/sf_lepoc.cpp	2026-11-29 19:29:23
++++ b/userlibandfileserver/fileserver/sfile/sf_lepoc.cpp	2026-11-29 19:29:23
+@@ -1313,6 +1313,11 @@
+ 	
+ 	if(iStackSize < aReq.iMinStackSize)
+ 		iStackSize=aReq.iMinStackSize;		// If the process required larger stack than the default.
++	// NeoSymbian: a RAM-loaded EXE (an old .sis app) gets 64 KB of stack at least. RVCT's default is 8 KB, enough for
++	// Nokia's RVCT-built Avkon but not for ours (GCC): Frozen Bubble overflowed in CEikStatusPaneLayoutTree.
++	const TInt KNeoMinStackSize = 0x10000;
++	if (!iRomImageHeader && iStackSize < KNeoMinStackSize)
++		iStackSize = KNeoMinStackSize;
+ 
+ 	//initialise to zero
+ #ifdef _DEBUG

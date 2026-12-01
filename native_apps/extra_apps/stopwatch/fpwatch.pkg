@@ -1,0 +1,4 @@
+UID=0xE0FB006D
+NAME=Stopwatch
+EXE=fpwatch.exe
+REG=fpwatch_reg.rsc

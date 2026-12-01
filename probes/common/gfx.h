@@ -1,3 +1,4 @@
+/* FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE. */
 /* Minimal drawing on an RGB565 framebuffer with the 8x16 font from FPDoom's fpmenu */
 #ifndef GFX_H
 #define GFX_H

@@ -1,0 +1,9 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpbattery_reg.rss -- "Battery"'s application registration
+#include <appinfo.rh>
+UID2 KUidAppRegistrationResourceFile
+UID3 0xE0FB0050
+RESOURCE APP_REGISTRATION_INFO
+	{
+	app_file = "fpbattery";
+	}

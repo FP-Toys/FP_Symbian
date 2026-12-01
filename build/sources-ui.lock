@@ -3,7 +3,11 @@
 # package	commit
 oss.FCL.sf.mw.classicui	dcea899751dfa099dcca7a5508cf32eab64afa7a
 oss.FCL.sf.mw.appsupport	3efd2b6c5ad920873846770a70f9769721e494c8
-oss.FCL.sf.mw.inputmethods	51e877bef2e0a93793490fba6e97b04aaa1ee368
+# inputmethods: 2026-11-29, Revision 201045 (Kit 201050) in place of 201037: the same release with fep/aknfep (the S60
+# FEP, AknFep) and the pen input layouts, which the Phorepoc mirror's master leaves out; taken from NeoSymbian/build's
+# mirror (src/oss.FCL.sf.mw.inputmethods at build@c6c1fe2). Every file the two have in common is the same but three
+# (textinput/peninputarc/gsplugin/gspeninputplugin/src); fepstub (ours only) is not built
+oss.FCL.sf.mw.inputmethods	508e00db21aeb38a26e5d4826dc4df871da84867
 oss.FCL.sf.mw.uiaccelerator	773fc5e215e04584c3e00a1b1fa05c5a8c50440a
 # layer 2, 2026-11-25 (worklog, continuation 42): the headers Avkon, eikcoctl, eikctl, eikdlg and AknIcon include
 #   os.lbs LbsPosition.h, os.networkingsrv in_sock.h, mw.hapticsservices touchfeedback.h,

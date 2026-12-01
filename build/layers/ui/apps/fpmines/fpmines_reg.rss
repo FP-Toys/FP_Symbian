@@ -1,0 +1,7 @@
+#include <appinfo.rh>
+UID2 KUidAppRegistrationResourceFile
+UID3 0xE0FB006A
+RESOURCE APP_REGISTRATION_INFO
+	{
+	app_file = "fpmines";
+	}

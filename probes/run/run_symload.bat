@@ -1,4 +1,5 @@
 @echo off
+rem FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
 chcp 65001 >nul
 rem run_symload.bat : FP_Symbian stage S3a. Runs with the MMU and caches off.
 rem Loads ..\symload\symload.bin and writes the log to ..\symload\log.txt

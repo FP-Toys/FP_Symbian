@@ -1,0 +1,12 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fptime.mmp -- sets the system time at start from the time the computer wrote into the ROM (fptime.cpp says how)
+#include <platform_paths.hrh>
+TARGET          fptime.exe
+TARGETTYPE      exe
+UID             0x100039CE 0xE0FB0033
+VENDORID        0
+CAPABILITY      WriteDeviceData
+SOURCEPATH      .
+SOURCE          fptime.cpp
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+LIBRARY         euser.lib efsrv.lib hal.lib

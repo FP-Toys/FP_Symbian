@@ -1,0 +1,22 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// drmhelper.mmp -- our stand-in DRMHelper.dll (drmhelper_fpsym.cpp says why). Exports: the real library's .def file, through the
+// "def" entry in components_ui.py, so a later swap to the real library changes no caller.
+#include <platform_paths.hrh>
+TARGET          DRMHelper.dll
+TARGETTYPE      dll
+UID             0x1000008D 0x101F8647
+CAPABILITY      All -TCB
+VENDORID        0
+SOURCEPATH      .
+SOURCE          drmhelper_fpsym.cpp
+// the package's own no-DRM client of the helper server (CDRMHelper holds one)
+SOURCEPATH      ../../oss.FCL.sf.mw.drm/omadrm/drmhelper/src
+SOURCE          RDRMHelperStub.cpp
+USERINCLUDE     .
+MW_LAYER_SYSTEMINCLUDE
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.drm/drm_pub/drm_helper_api/inc
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.drm/inc
+LIBRARY         euser.lib
+LIBRARY         cone.lib
+LIBRARY         avkon.lib
+LIBRARY         apparc.lib

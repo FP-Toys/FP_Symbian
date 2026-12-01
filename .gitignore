@@ -6,3 +6,5 @@ release/*/run/workdir/*.bin
 release/*/run/log.txt
 .DS_Store
 probes/*/log.txt
+__pycache__/
+card/

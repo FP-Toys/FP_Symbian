@@ -1,0 +1,4 @@
+UID=0xE0FB0062
+NAME=PDF Reader
+EXE=fppdf.exe
+REG=fppdf_reg.rsc

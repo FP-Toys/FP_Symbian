@@ -1,0 +1,14 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// sendas2.mmp -- our stand-in sendas2.dll for old .sis apps (sendas2_fpsym.cpp says why). Exports: sendas2U.DEF beside this file
+// (the 2010 library's), through the "def" entry in components_neo.py. UID3: the one old apps name in their imports.
+#include <platform_paths.hrh>
+TARGET          sendas2.dll
+TARGETTYPE      dll
+UID             0x1000008D 0x10204285
+CAPABILITY      All -TCB
+VENDORID        0
+SOURCEPATH      .
+SOURCE          sendas2_fpsym.cpp
+MW_LAYER_SYSTEMINCLUDE
+LIBRARY         euser.lib
+LIBRARY         bafl.lib

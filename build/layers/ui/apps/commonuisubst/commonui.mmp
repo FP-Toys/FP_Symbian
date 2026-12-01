@@ -1,0 +1,15 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// commonui.mmp -- our stand-in commonui.dll for old .sis apps (commonui_fpsym.cpp says why). Exports: COMMONUIU.DEF
+// beside this file (the 2010 library's), through the "def" entry in components_ui.py. UID3: the one old apps name
+// in their imports (commonui{000a0000}[100058fd].dll).
+#include <platform_paths.hrh>
+TARGET          commonui.dll
+TARGETTYPE      dll
+UID             0x1000008D 0x100058FD
+CAPABILITY      All -TCB
+VENDORID        0
+SOURCEPATH      .
+SOURCE          commonui_fpsym.cpp
+MW_LAYER_SYSTEMINCLUDE
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+LIBRARY         euser.lib efsrv.lib apgrfx.lib apmime.lib servicehandler.lib

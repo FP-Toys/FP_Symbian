@@ -1,0 +1,13 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// sendui.mmp -- our stand-in sendui.dll for old .sis apps (sendui_fpsym.cpp says why). Exports: SENDUIU.DEF beside this file
+// (the 2010 library's), through the "def" entry in components_neo.py. UID3: the one old apps name in their imports.
+#include <platform_paths.hrh>
+TARGET          sendui.dll
+TARGETTYPE      dll
+UID             0x1000008D 0x100058F0
+CAPABILITY      All -TCB
+VENDORID        0
+SOURCEPATH      .
+SOURCE          sendui_fpsym.cpp
+MW_LAYER_SYSTEMINCLUDE
+LIBRARY         euser.lib

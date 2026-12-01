@@ -1,0 +1,39 @@
+From d87d1ec34b649aa0273fa0015eb14a78a6c9d76e Mon Sep 17 00:00:00 2001
+From: Vachagan <vachagan.grigoryan@outlook.com>
+Date: Sat, 14 Nov 2026 18:10:50 +0400
+Subject: [PATCH] View server: start in the after-boot state
+
+Staying in start-up mode (938105f) meant a client that never answered a view event was never panicked, so it could
+hold the event queue forever (review by Codex). Without a state manager the server now does what it did when the
+state manager could not be reached: start-up counts as finished.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ appfw/viewserver/server/VWSERVER.CPP | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/appfw/viewserver/server/VWSERVER.CPP b/appfw/viewserver/server/VWSERVER.CPP
+index d1ff661..801690f 100644
+--- a/appfw/viewserver/server/VWSERVER.CPP
++++ b/appfw/viewserver/server/VWSERVER.CPP
+@@ -9,7 +9,7 @@
+ // Nokia Corporation - initial contribution.
+ //
+ // Contributors:
+-// The NeoSymbian Authors (2026): no start-up awareness (NeoSymbian has no system state manager).
++// The NeoSymbian Authors (2026): no start-up awareness (no system state manager): start in the after-boot state.
+ // Description:
+ //
+ 
+@@ -208,8 +208,9 @@ void CVwsServer::ConstructL()
+ #endif
+ 	LOG3(CVwsLog::EQuiet,_L("CVwsServer::IsPriorityBoostBeforePanicEnabled(): iEnableBoostAppPriorityBeforePanic = [%d] "),iEnableBoostAppPriorityBeforePanic);
+ 		
+-	// NeoSymbian: no system state manager (ssmcmn) to report the end of start-up, so the server stays in start-up
+-	// mode: a client slow to switch views is boosted, not panicked (old apps run as guests, on slower paths).
++	// NeoSymbian: no system state manager (ssmcmn) to report the end of start-up: the view server starts in the
++	// after-boot state, as when that report fails (a client that never answers a view switch is panicked)
++	HandleInitializationFinished();
+  	}
+ 
+ CVwsStartupAware::CVwsStartupAware(CVwsServer& aServer)

@@ -1,0 +1,255 @@
+--- a/uigraphics/AknIcon/inc/AknBmpFormatHandler.h
++++ b/uigraphics/AknIcon/inc/AknBmpFormatHandler.h
+@@ -0,0 +1,46 @@
++// SPDX-License-Identifier: Apache-2.0
++// NeoSymbian: bitmap icons in MIF files (mifconvdefs.h EIconFormatBMP). The 2010 icon server renders only SVG, NVG
++// and NGA entries; NeoSymbian draws its own Avkon icons (the platform's are not in the open release) and stores them
++// as plain pixels, so the icons need no vector engine. Icon data (after the TMifIconHeader):
++//   "NBMP", width (u16), height (u16), then width*height pixels 0xAARRGGBB, little-endian, row by row
++// Rendering scales them (nearest neighbour, through CFbsBitGc) to the size the server asks for.
++
++#ifndef AKN_BMP_FORMAT_HANDLER_H
++#define AKN_BMP_FORMAT_HANDLER_H
++
++#include <e32base.h>
++#include "AknIconFormatHandler.h"
++
++class CFbsBitmap;
++
++NONSHARABLE_CLASS(CAknBmpFormatHandler) : public CBase, public MAknIconFormatHandler
++	{
++public:
++	static CAknBmpFormatHandler* NewL();
++	~CAknBmpFormatHandler();
++
++public: // from MAknIconFormatHandler
++	void SetScaleMode(TScaleMode aMode);
++	void SetRotation(TInt aAngle);
++	void GetContentDimensionsL(TAknContentDimensions& aContentDimensions);
++	void SetObserver(MAknIconChangeObserver* aObserver);
++	void SupportedDisplayMode(TDisplayMode& aMode, TDisplayMode aPreferredMode);
++	void PrepareIconL(const TDesC8& aIconData, TInt& aHandle);
++	void UsePreparedIconL(TInt aHandle);
++	void RenderPreparedIconL(CFbsBitmap* aBitmap, CFbsBitmap* aMask, TSize aBitmapSize = TSize(0, 0),
++		TDisplayMode aBitmapDepth = ENone, TDisplayMode aMaskDepth = ENone, TRgb aColor = TRgb(0, 0, 0),
++		TBool aMarginFlag = EFalse);
++	void UnprepareIcon(TInt aHandle);
++	void SetAnimated(TBool aAnimated);
++	TInt IconFormatType();
++
++private:
++	const TDesC8& IconL() const;
++	static void DrawScaledL(CFbsBitmap& aTarget, const TDesC8& aIcon, TBool aAlpha);
++
++private:
++	RPointerArray<HBufC8> iIcons;	// prepared icons; a handle is its index + 1
++	TInt iCurrent;					// the handle in use
++	};
++
++#endif // AKN_BMP_FORMAT_HANDLER_H
+--- a/uigraphics/AknIcon/group/AknIcon.mmp
++++ b/uigraphics/AknIcon/group/AknIcon.mmp
+@@ -5,19 +5,19 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): bitmap icons in MIF files (CAknBmpFormatHandler); SVG icons drawn, not NGA.
+ * Description: 
+ *    Project definition file
+ *
+ */
+ 
+ 
+-MACRO PRECACHE2 _NGATESTING
++MACRO PRECACHE2   // NeoSymbian: no _NGATESTING (it sends SVG icons to the NGA command renderer; ours draw pixels)
+ 
+ //Enable this macro only when you want to generate list of icons that need precaching
+ //MACRO PRECACHELOG
+@@ -64,6 +64,7 @@
+ SOURCE          AknIconLoader.cpp
+ SOURCE          AknIconUtils.cpp
+ SOURCE          AknNGAFormatHandler.cpp
++SOURCE          AknBmpFormatHandler.cpp   // NeoSymbian: bitmap icons in MIF files
+ 
+ SOURCEPATH      ../srvsrc
+ LANG            SC
+--- a/uigraphics/AknIcon/src/AknBmpFormatHandler.cpp
++++ b/uigraphics/AknIcon/src/AknBmpFormatHandler.cpp
+@@ -0,0 +1,135 @@
++// SPDX-License-Identifier: Apache-2.0
++// NeoSymbian: bitmap icons in MIF files -- see AknBmpFormatHandler.h.
++
++#include <fbs.h>
++#include <bitdev.h>
++#include <bitstd.h>
++#include <mifconvdefs.h>
++#include <AknIconUtils.h>
++#include "AknBmpFormatHandler.h"
++
++namespace
++	{
++	const TInt KHeader = 8;		// "NBMP", width, height
++	TInt Width(const TDesC8& aIcon) { return aIcon[4] | aIcon[5] << 8; }
++	TInt Height(const TDesC8& aIcon) { return aIcon[6] | aIcon[7] << 8; }
++	}
++
++CAknBmpFormatHandler* CAknBmpFormatHandler::NewL()
++	{
++	return new (ELeave) CAknBmpFormatHandler;
++	}
++
++CAknBmpFormatHandler::~CAknBmpFormatHandler()
++	{
++	iIcons.ResetAndDestroy();
++	}
++
++void CAknBmpFormatHandler::SetScaleMode(TScaleMode /*aMode*/) {}		// the server sizes the result
++void CAknBmpFormatHandler::SetRotation(TInt /*aAngle*/) {}			// shortcut: no rotated bitmap icons, add if a UI needs them
++void CAknBmpFormatHandler::SetObserver(MAknIconChangeObserver* /*aObserver*/) {}
++void CAknBmpFormatHandler::SetAnimated(TBool /*aAnimated*/) {}
++
++void CAknBmpFormatHandler::SupportedDisplayMode(TDisplayMode& aMode, TDisplayMode aPreferredMode)
++	{
++	aMode = aPreferredMode;
++	}
++
++void CAknBmpFormatHandler::PrepareIconL(const TDesC8& aIconData, TInt& aHandle)
++	{
++	if (aIconData.Length() < KHeader || aIconData.Left(4) != _L8("NBMP")
++		|| aIconData.Length() < KHeader + 4 * Width(aIconData) * Height(aIconData) || !Width(aIconData) || !Height(aIconData))
++		User::Leave(KErrCorrupt);
++	HBufC8* icon = aIconData.AllocLC();
++	iIcons.AppendL(icon);
++	CleanupStack::Pop(icon);
++	aHandle = iIcons.Count();
++	}
++
++void CAknBmpFormatHandler::UsePreparedIconL(TInt aHandle)
++	{
++	if (aHandle < 1 || aHandle > iIcons.Count() || !iIcons[aHandle - 1])
++		User::Leave(KErrNotFound);
++	iCurrent = aHandle;
++	}
++
++void CAknBmpFormatHandler::UnprepareIcon(TInt aHandle)
++	{
++	if (aHandle >= 1 && aHandle <= iIcons.Count())
++		{
++		delete iIcons[aHandle - 1];
++		iIcons[aHandle - 1] = NULL;		// handles stay stable
++		}
++	}
++
++const TDesC8& CAknBmpFormatHandler::IconL() const
++	{
++	if (iCurrent < 1 || iCurrent > iIcons.Count() || !iIcons[iCurrent - 1])
++		User::Leave(KErrNotReady);
++	return *iIcons[iCurrent - 1];
++	}
++
++void CAknBmpFormatHandler::GetContentDimensionsL(TAknContentDimensions& aContentDimensions)
++	{
++	const TDesC8& icon = IconL();
++	aContentDimensions.iWidth = Width(icon);
++	aContentDimensions.iHeight = Height(icon);
++	}
++
++// the icon (or, for a mask, its alpha) into aTarget, scaled to aTarget's size
++void CAknBmpFormatHandler::DrawScaledL(CFbsBitmap& aTarget, const TDesC8& aIcon, TBool aAlpha)
++	{
++	const TSize size(Width(aIcon), Height(aIcon));
++	CFbsBitmap* source = new (ELeave) CFbsBitmap;
++	CleanupStack::PushL(source);
++	User::LeaveIfError(source->Create(size, aAlpha ? EGray256 : EColor16MU));
++	HBufC8* line = HBufC8::NewLC(size.iWidth * 4);
++	TPtr8 l = line->Des();
++	const TUint8* p = aIcon.Ptr() + KHeader;
++	for (TInt y = 0; y < size.iHeight; ++y)
++		{
++		l.Zero();
++		for (TInt x = 0; x < size.iWidth; ++x, p += 4)		// p: B, G, R, A (0xAARRGGBB little-endian)
++			{
++			if (aAlpha)
++				l.Append(p[3]);
++			else
++				{
++				l.Append(p[0]);
++				l.Append(p[1]);
++				l.Append(p[2]);
++				l.Append(0xff);
++				}
++			}
++		source->SetScanLine(l, y);
++		}
++	CleanupStack::PopAndDestroy(line);
++	CFbsBitmapDevice* device = CFbsBitmapDevice::NewL(&aTarget);
++	CleanupStack::PushL(device);
++	CFbsBitGc* gc = NULL;
++	User::LeaveIfError(device->CreateContext(gc));
++	gc->DrawBitmap(TRect(aTarget.SizeInPixels()), source);
++	delete gc;
++	CleanupStack::PopAndDestroy(2, source);		// device, source
++	}
++
++void CAknBmpFormatHandler::RenderPreparedIconL(CFbsBitmap* aBitmap, CFbsBitmap* aMask, TSize aBitmapSize,
++	TDisplayMode aBitmapDepth, TDisplayMode aMaskDepth, TRgb /*aColor*/, TBool /*aMarginFlag*/)
++	{
++	const TDesC8& icon = IconL();
++	TSize size = aBitmapSize;
++	if (!size.iWidth || !size.iHeight)
++		size = TSize(Width(icon), Height(icon));
++	User::LeaveIfError(aBitmap->Create(size, aBitmapDepth == ENone ? EColor16MU : aBitmapDepth));
++	DrawScaledL(*aBitmap, icon, EFalse);
++	if (aMask)
++		{
++		User::LeaveIfError(aMask->Create(size, aMaskDepth == ENone ? EGray256 : aMaskDepth));
++		DrawScaledL(*aMask, icon, ETrue);
++		}
++	}
++
++TInt CAknBmpFormatHandler::IconFormatType()
++	{
++	return EIconFormatBMP;
++	}
+--- a/uigraphics/AknIcon/src/AknIconFormatHandlerFactory.cpp
++++ b/uigraphics/AknIcon/src/AknIconFormatHandlerFactory.cpp
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): bitmap icons in MIF files (CAknBmpFormatHandler).
+ * Description: 
+ *
+ */
+@@ -27,6 +27,7 @@
+ #include "AknSvgFormatHandler.h"
+ #endif // __SVGT
+ #include "AknNGAFormatHandler.h"
++#include "AknBmpFormatHandler.h"     // NeoSymbian: bitmap icons in MIF files
+ 
+ #ifdef __NVG
+ #include "AknNvgFormatHandler.h"
+@@ -59,6 +60,9 @@
+             break;
+ #endif 
+ #endif // __SVGT
++        case EIconFormatBMP:     // NeoSymbian
++            handler = CAknBmpFormatHandler::NewL();
++            break;
+         case EIconFormatNGA:
+             handler = CAknNGAFormatHandler::NewL(EIconFormatNGA, aBitmapSize, aBitmapDspMode, aMaskDspMode);
+             break;

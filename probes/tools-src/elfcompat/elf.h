@@ -1,3 +1,4 @@
+/* FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE. */
 /* elf.h -- the part of <elf.h> that FPDoom's pack_reloc.c uses, for hosts without one (macOS).
  * Written for FP_Symbian from the ELF specification (System V ABI, ARM ELF), not copied from any libc.
  * probes/build.sh adds this directory to pack_reloc's include path only on the Mac. */

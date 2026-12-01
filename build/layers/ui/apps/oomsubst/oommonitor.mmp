@@ -1,0 +1,14 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// oommonitor.mmp -- our stand-in oommonitor.dll (oommonitor_fpsym.cpp says why). Exports: appsupport's
+// oommonitor eabi/oommonitorU.DEF, through the "def" entry in components_ui.py.
+#include <platform_paths.hrh>
+TARGET          oommonitor.dll
+TARGETTYPE      dll
+UID             0x1000008D 0xE0FB0013
+CAPABILITY      All -TCB
+VENDORID        0
+SOURCEPATH      .
+SOURCE          oommonitor_fpsym.cpp
+MW_LAYER_SYSTEMINCLUDE
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.appsupport/appsupport_plat/oom_monitor_api/inc
+LIBRARY         euser.lib

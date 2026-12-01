@@ -1,0 +1,4 @@
+UID=0xE0FB0079
+NAME=Hangman
+EXE=fphangman.exe
+REG=fphangman_reg.rsc

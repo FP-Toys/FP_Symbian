@@ -1,0 +1,4 @@
+UID=0xE0FB0075
+NAME=Dice
+EXE=fpdice.exe
+REG=fpdice_reg.rsc

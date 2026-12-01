@@ -1,0 +1,32 @@
+--- a/sensorservices/sensorserver/src/client/sensrvchannelfinderimpl.cpp
++++ b/sensorservices/sensorserver/src/client/sensrvchannelfinderimpl.cpp
+@@ -44,7 +44,16 @@
+     {
+     COMPONENT_TRACE( ( _L( "Sensrv Client - CSensrvChannelFinderImpl::ConstructL() - Start" ) ) );
+ 
+-    User::LeaveIfError( iSensrvClient.Connect() );
++    // FP_Symbian (2026-11-30): no sensor server in this build: without it the finder finds no channel, rather than
++    // leaving (applications create it at start, and a leave through an old GCCE application's frames is not caught
++    // yet under FP_Symbian, docs/work-plan.md task 2)
++    const TInt connected = iSensrvClient.Connect();
++    if ( connected == KErrNotFound )
++        {
++        COMPONENT_TRACE( ( _L( "Sensrv Client - CSensrvChannelFinderImpl::ConstructL() - no sensor server" ) ) );
++        return;
++        }
++    User::LeaveIfError( connected );
+ 
+     iChannelChangeHandler = CSensrvChannelChangeHandler::NewL( iSensrvClient );
+     
+@@ -72,6 +81,11 @@
+                 const TSensrvChannelInfo& aSearchConditions )
+     {
+     COMPONENT_TRACE( ( _L( "Sensrv Client - CSensrvChannelFinderImpl::FindChannelsL() - Start" ) ) );
++
++    if ( !iSensrvClient.Handle() )
++        {
++        return;     // FP_Symbian: no sensor server, no channels (ConstructL)
++        }
+ 
+     // Create condition buffer
+     TSensrvChannelInfoPckgBuf searchConditionsBuf( aSearchConditions );

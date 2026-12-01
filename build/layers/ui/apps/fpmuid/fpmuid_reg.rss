@@ -1,0 +1,9 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpmuid_reg.rss -- Machine UID viewer's application registration
+#include <appinfo.rh>
+UID2 KUidAppRegistrationResourceFile
+UID3 0xE0FB007B
+RESOURCE APP_REGISTRATION_INFO
+	{
+	app_file = "fpmuid";
+	}

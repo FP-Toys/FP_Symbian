@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
 # build-in-container.sh -- runs inside ghcr.io/phorepoc/base, started by build/build.sh.
 #   /work   ~/symbian-2010, read-only
 #   /fpsym  FP_Symbian/build, read-only

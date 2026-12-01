@@ -1,0 +1,87 @@
+From 7812769f43561ac03ec126a015c4f77c65ef5bc9 Mon Sep 17 00:00:00 2001
+From: Vachagan <vachagan.grigoryan@outlook.com>
+Date: Sat, 14 Nov 2026 11:23:38 +0400
+Subject: [PATCH] AknCapServer: no OOM watcher thread and no ALF on NeoSymbian
+
+NeoSymbian runs Avkon apps as guests inside neoui, which composes the screen: there is no ALF (the UI accelerator's
+compositor) and no sysresmonitoring OOM monitor. AknCapServer started both at start-up, through libraries that are
+not built, so it panicked (EUSRNIMP). It now skips them, and iAlfClient is a do-nothing stand-in (BlankScreen was
+ALF's screen blanking).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../AknCapServer/inc/AknCapServerEntry.h           |  9 ++++++---
+ .../AknCapServer/src/AknCapServerEntry.cpp         | 14 ++++++--------
+ 2 files changed, 12 insertions(+), 11 deletions(-)
+
+diff --git a/uifw/AknGlobalUI/AknCapServer/inc/AknCapServerEntry.h b/uifw/AknGlobalUI/AknCapServer/inc/AknCapServerEntry.h
+index f20630dc..00dacb77 100644
+--- a/uifw/AknGlobalUI/AknCapServer/inc/AknCapServerEntry.h
++++ b/uifw/AknGlobalUI/AknCapServer/inc/AknCapServerEntry.h
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no ALF client (neoui composes the screen).
+ * Description:  
+ *
+ */
+@@ -275,7 +275,10 @@ class CAknCapAppServerAppUi :
+     RProperty iTelephonyIdleUidProperty;
+     CPropertySubscriber* iTelephonyIdleUidSubscriber;
+     TBool iIdleActive;
+-    RAlfDirectClient iAlfClient;
++    // NeoSymbian: no ALF (the UI accelerator's compositor): neoui composes the screen. A do-nothing stand-in for
++    // its direct client, whose BlankScreen() was only ALF's screen blanking.
++    class TNoAlfClient { public: void BlankScreen(TBool) {} void Close() {} };
++    TNoAlfClient iAlfClient;
+     CPeriodic* iRemoveBlankCallBack;   
+     };
+ 
+diff --git a/uifw/AknGlobalUI/AknCapServer/src/AknCapServerEntry.cpp b/uifw/AknGlobalUI/AknCapServer/src/AknCapServerEntry.cpp
+index 08d5693f..fab8fe4c 100644
+--- a/uifw/AknGlobalUI/AknCapServer/src/AknCapServerEntry.cpp
++++ b/uifw/AknGlobalUI/AknCapServer/src/AknCapServerEntry.cpp
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no OOM watcher thread or ALF start-up (neither runs on NeoSymbian).
+ * Description:  
+ *
+ */
+@@ -225,16 +225,14 @@ TInt StartOOM(TAny* aThis)
+     me->iIdler = 0;
+     
+     // do the actual startup
+-    TRAPD( err, CreateOOMWatcherThreadL());
+-    // we panic here if something goes wrong as startup will fail anyway.
+-    __ASSERT_ALWAYS(err==KErrNone, User::Invariant());
++    // NeoSymbian: no out-of-memory watcher thread (sysresmonitoring's OOM monitor is not built: neoui and the kernel
++    // manage memory)
++    TInt err = KErrNone;
+ 
+     me->iEikSrv.AllowNotifierAppServersToLoad();
+     me->iEikSrv.Close(); // currently there is no use to keep this session alive.
+     
+-#ifdef SYMBIAN_BUILD_GCE
+-    TRAP(err, CAlfAsynchStartup::StartL());
+-#endif     
++    // NeoSymbian: no ALF server to start (neoui composes the screen)
+     
+     return err;
+     }

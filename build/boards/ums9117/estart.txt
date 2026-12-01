@@ -3,7 +3,8 @@
 #
 # C: is the kernel's internal RAM drive (local drive 0, drivers/medint): FAT16, filled at boot by the kernel from an
 # image with the bitmap font (kernel/mkcdrive.py), so not formatted at a cold start, only if corrupt.
-# The SD card is not mounted.
+# E: is the memory card (local drive 1, specific/sdcard.cpp: FPDoom's SDIO), FAT; absent cards leave it not ready.
 #
 
 C:  0  ELOCAL  FAT   0       FS_FORMAT_CORRUPT,FS_SYNC_DRIVE    # IRAM
+E:  1  ELOCAL  FAT   0       FS_DISMNT_CORRUPT,FS_NOT_RUGGED     # SD: never formatted by the phone

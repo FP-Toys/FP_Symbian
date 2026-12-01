@@ -23,6 +23,11 @@ TInt InitExtension_locmedia();
 TInt InitExtension_medint();
 DLogicalDevice* CreateLogicalDevice_locmedia();
 DPhysicalDevice* CreatePhysicalDevice_medint();
+TInt InitExtension_sdcard();
+TInt ProbeCardImage();						// QB/specific/sdcard.cpp: C: in \FPSYM\C.IMG on the card
+DPhysicalDevice* CreatePhysicalDevice_sdimage();
+TInt InitExtension_sdimage();				// local drive 0 (C:) on that file					// QB/specific/sdcard.cpp: the memory card, local drive 1
+DPhysicalDevice* CreatePhysicalDevice_sdcard();
 
 static void Report(const char* aWhat, TInt aResult)
 	{
@@ -62,7 +67,12 @@ static TInt FillRamDrive()
 
 extern "C" void ekseam_load_media_drivers()
 	{
-	Report("[med] RAM drive filled, size", FillRamDrive());
+	// C: is the memory card's \FPSYM\C.IMG when it has one (sdcard.cpp; the "Memory" application makes it), so that
+	// what is installed to C: stays (2026-11-30); else the RAM drive, emptied at every start, as before
+	const TInt image = ProbeCardImage();
+	Report("[med] C: on the card's image", image);
+	if (image != KErrNone)
+		Report("[med] RAM drive filled, size", FillRamDrive());
 	Report("[med] locmedia init", InitExtension_locmedia());
 
 	DLogicalDevice* ld = CreateLogicalDevice_locmedia();
@@ -71,5 +81,18 @@ extern "C" void ekseam_load_media_drivers()
 	DPhysicalDevice* pd = CreatePhysicalDevice_medint();
 	Report("[med] PDD Media.IRam", pd ? Kern::InstallPhysicalDevice(pd) : KErrNoMemory);
 
-	Report("[med] IRam drive 0", InitExtension_medint());
+	if (image == KErrNone)
+		{
+		DPhysicalDevice* ip = CreatePhysicalDevice_sdimage();
+		Report("[med] PDD Media.SdImg", ip ? Kern::InstallPhysicalDevice(ip) : KErrNoMemory);
+		Report("[med] SdImg drive 0", InitExtension_sdimage());
+		}
+	else
+		Report("[med] IRam drive 0", InitExtension_medint());
+
+	// the memory card (sdcard.cpp): its PDD and local drive 1, which estart.txt mounts as E:. The card itself is set
+	// up when E: is first opened; without one the drive is "not ready"
+	DPhysicalDevice* sd = CreatePhysicalDevice_sdcard();
+	Report("[med] PDD Media.Sd", sd ? Kern::InstallPhysicalDevice(sd) : KErrNoMemory);
+	Report("[med] SD drive 1", InitExtension_sdcard());
 	}

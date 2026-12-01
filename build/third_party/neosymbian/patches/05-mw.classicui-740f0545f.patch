@@ -1,0 +1,43 @@
+From 740f0545f9d46c90e9cbb4b147daedcda1b31086 Mon Sep 17 00:00:00 2001
+From: Vachagan <vachagan.grigoryan@outlook.com>
+Date: Sat, 14 Nov 2026 17:13:59 +0400
+Subject: [PATCH] Avkon key-sound anim: no light client
+
+CAknAnimKeySound made a CHWRMLight, the hardware resource manager's light client, to check whether the display
+light is off. NeoSymbian has no HWRM server (neoui owns the display light), and the light client is not built, so
+the window server panicked (EUSRNIMP) when the Uikon server loaded the anim. iLight now stays NULL, which the anim
+already handles.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ uifw/AvKon/animdllsrc/AknAnimKeySound.cpp | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/uifw/AvKon/animdllsrc/AknAnimKeySound.cpp b/uifw/AvKon/animdllsrc/AknAnimKeySound.cpp
+index fb420a8d..b87985a2 100644
+--- a/uifw/AvKon/animdllsrc/AknAnimKeySound.cpp
++++ b/uifw/AvKon/animdllsrc/AknAnimKeySound.cpp
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no light client (the display light is neoui's).
+ * Description:  Avkon keysound animation dll.
+ *
+ */
+@@ -268,7 +268,7 @@ void CAknAnimKeySound::ConstructL( TAny* /*aArgs*/, TBool /*aHasFocus*/ )
+     iExt = reinterpret_cast<MAnimGeneralFunctionsWindowExtension*>(iFunctions->ExtendedInterface(
+         MAnimGeneralFunctions::EWindowExtensionInterface)); 
+             
+-    iLight = CHWRMLight::NewL();
++    // NeoSymbian: no light client (no HWRM server; the display light is neoui's): iLight stays NULL
+     }
+ 
+ // -----------------------------------------------------------------------------

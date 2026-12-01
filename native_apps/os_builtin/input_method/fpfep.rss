@@ -1,0 +1,26 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpfep.rss -- fpfep.dll's ECom registration: one implementation of CONE's FEP plug-in interface
+#include <ecom/registryinfo.rh>
+
+RESOURCE REGISTRY_INFO theInfo
+	{
+	dll_uid = 0xE0FB0020;
+	interfaces =
+		{
+		INTERFACE_INFO
+			{
+			interface_uid = 0x1020233F;		// KUidFepPluginInterface (CONE, FEPPLUGIN.H)
+			implementations =
+				{
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = 0xE0FB0021;
+					version_no = 1;
+					display_name = "FP_Symbian FEP";
+					default_data = "";
+					opaque_data = "";
+					}
+				};
+			}
+		};
+	}

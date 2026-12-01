@@ -1,4 +1,5 @@
 @echo off
+rem FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
 chcp 65001 >nul
 rem run_symboot.bat : FP_Symbian stage S3b. Loads workdir\ums9117.rom (the Symbian ROM with our bootstrap) to 0x83000000 and jumps to it.
 rem The phone does not come back to FPDoom: afterwards take out the USB cable and the battery.

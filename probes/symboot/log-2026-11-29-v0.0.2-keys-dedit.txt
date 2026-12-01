@@ -1,0 +1,1494 @@
+FDL1: t117_fdl1.bin @ 0x6200   program: symboot.bin (34956 bytes) @ 0x80100000
+workdir: /Users/user/Desktop/FP_Symbian/probes/run/workdir   args: --bright 50 --rotate 0 --spi_mode 1 --bl_extra rgbw=0x14 --lcd 0x8888b6 symboot
+Waiting up to 300 s for a device in download mode (1782:4d00)…
+Found USB 0-1.3
+  usb: Opened interface 0: IN 0x85, OUT 0x6
+  Connected: "SPRD3" (BootROM, crc16)
+  Loading t117_fdl1.bin (7380 bytes) to 0x6200
+  FDL1 started
+  FDL1: "Custom FDL1: CHIP ID = 0x98180001" (sum)
+  Chip ID 0x98180001 (UMS9117)
+  Loading symboot.bin (34956 bytes) to 0x80100000
+  symboot.bin started
+phone> entry
+    Program connected
+phone> malloc heap: 66012084 bytes
+    open pinmap.bin (rb) → 3
+    open keymap.bin (rb) → 3
+phone> keymap loaded from file
+phone> eic9_key = 0x38
+phone> chip_id: num = 0x98180001
+phone> LCD: pins = 0x0, 0x0, 0x0, 0x0, 0x0
+phone> symboot: FP_Symbian stage S3b
+phone> main 80102a45 fb 8010d680
+    open ums9117.rom (rb) → 3
+phone> read 11714560 bytes in 617 ms
+phone> word sum 00000000 (want 0)
+phone> word 0 ea00007e (want b)
+phone> iRomBase 80000000 iRomSize 00b2c000
+phone> ums9117 bootstrap (HWVD at 1d30)
+phone> Jumping to 83000000 ...
+phone> symboot: jumping
+phone> [EKERN] HwInit0: Symbian kernel
+phone> running on the Nokia 215
+phone> [ums9117] Init1: GIC-400
+phone> [proc] create ekern.exe
+phone> [ums9117] Init3: tick on pike2
+phone> [ums9117] Init3 done
+phone> [lcd] user mapping at 0xce700000
+phone> [lcd] framebuffer 240x320x16 r=0x00000000
+phone> [kpd] keypad polling 0x00000000
+phone> [med] RAM drive filled, size r=0x00400000
+phone> [med] locmedia init r=0x00000000
+phone> [med] LDD LocDrv r=0xfffffff5
+phone> [med] PDD Media.IRam r=0x00000000
+phone> [med] IRam drive 0 r=0x00000000
+phone> [EKERN] starting the file server
+phone> [proc] create efile.exe
+phone> [proc] create ESTART.EXE
+phone> [EKERN] exit (kill) 'efile.exe[100039e3]0001::StartupThread' reason=0x00000000
+phone> [EKERN] exit (kill) 'efile.exe[100039e3]0001::InitCompleteThread' reason=0x00000000
+phone> [proc] create sysagt2svr.exe
+phone> [EKERN] exit (kill) 'sysagt2svr.exe[10204fc5]0001::!SystemAgent2' reason=0x00000000
+phone> [proc] create EWSRV.EXE
+phone> [proc] create ecomserver.exe
+phone> [EKERN] exit (kill) 'ESTART.EXE[10272c04]0001::Main' reason=0x00000000
+phone> [proc] create fbserv.exe
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000002
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'fbserv.exe[10003a16]0001::!Fontbitmapserver'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'fbserv.exe[10003a16]0001::!Fontbitmapserver'
+phone> [proc] create bootui.exe
+phone> [bootui] list from Z:\sys\data\bootui.txt
+phone> [bootui] property 101f75b6:102047b7 = 0 -> -46
+phone> [bootui] property 101f8766:00000042 = 100 -> 0
+phone> [bootui] property 101f8766:00000041 = 109 -> 0
+phone> [bootui] property 101f8766:00000043 = 101 -> 0
+phone> [bootui] property 101f8766:00000044 = 101 -> 0
+phone> [bootui] property 101f8766:00000046 = 104 -> 0
+phone> [bootui] property 101f8773:00000006 = 1 -> 0
+phone> [bootui] property 101f8773:00000008 = 0 -> 0
+phone> [proc] create sysagt2svr.exe
+phone> [EKERN] exit (kill) 'sysagt2svr.exe[10204fc5]0001::!SystemAgent2' reason=0x00000000
+phone> [bootui] sysagt2svr: rendezvous 0 (exit type 0)
+phone> [proc] create domainsrv.exe
+phone> [bootui] domainsrv: started
+phone> [bootui] domain hierarchy 2: add -> 0
+phone> [bootui] domain hierarchy 2: connect -> 0
+phone> [bootui] domain hierarchy 2 -> state 00010000: 0
+phone> [proc] create baksrvs.exe
+phone> [bootui] baksrvs: rendezvous 0 (exit type 3)
+phone> [proc] create featmgrserver.exe
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client '!FeatMgrServer[10205054]0001::!FeatMgrServer'
+phone> [bootui] featmgrserver: rendezvous 0 (exit type 3)
+phone> [proc] create cdlserver.exe
+phone> [bootui] cdlserver: rendezvous 0 (exit type 3)
+phone> [proc] create apsexe.exe
+phone> [proc] create centralrepositorysrv.exe
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0065, client: bootui.exe[e7015704]0001::Main
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0065, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0024, client: bootui.exe[e7015704]0001::Main
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0024, completeMessage: 1
+phone> [proc] create akncapserver.exe
+phone> eikenv: TApaCommand command = aCommandLine.Command();
+phone> eikenv: RApaLsSession apparcServer;
+phone> eikenv: CleanupClosePushL(apparcServer);
+phone> eikenv: TInt err = apparcServer.Connect();
+phone> eikenv: StoreAppLanguageL(apparcServer);
+phone> [Apparc] CApaAppListServSession::ServiceL(0x007022d8) - START - op code: 0055, client: akncapserver.exe[10207218]0001::akncapserver
+phone> [Apparc] CApaAppListServSession::ServiceL(0x007022d8) - END - op code: 0055, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x007022d8) - START - op code: 0064, client: akncapserver.exe[10207218]0001::akncapserver
+phone> [Apparc] CApaAppListServSession::ServiceL(0x007022d8) - END - op code: 0064, completeMessage: 1
+phone> eikenv: CleanupStack::PopAndDestroy(&apparcServer);
+phone> eikenv: const TBool startAppInForeground = (command!=EApaCommandBackground && 
+phone> eikenv: ConstructL(startAppInForeground, aCommandLine.ParentWindowGroupID());
+phone> eikenv: LafEnv::HandleExtensionEventL(*this, LafEnv::ELafEnvPreCoeEnvConstruct
+phone> eikenv: CCoeEnv::ConstructL(aInitialFocusState, iEikEnvExtra->iDefaultScreenNu
+phone> eikenv: InitSystemResourceFileL();
+phone> eikenv: InitPrivateResourceFileL();
+phone> eikenv: ASSERT(!iFontArray);
+phone> eikenv: iFontArray = new(ELeave) CArrayPtrFlat<CLafSystemFont>(2);
+phone> eikenv: const TLogicalFont lf( TUid::Uid(KLafUidNormalFontVal) );
+phone> eikenv: iNormalFont = LafEnv::MatchFont(*iFontArray, lf);
+phone> eikenv: RApaLsSession::SetFsSessionL(FsSession());
+phone> eikenv: LafEnv::HandleExtensionEventL(*this, LafEnv::ELafEnvPostCoeEnvConstruc
+phone> aknenv: TName threadName=RThread().Name();
+phone> aknenv: TBool isEiksrvThread=(threadName.CompareC(EIKAPPUI_SERVER_THREAD_NAME)
+phone> aknenv: User::LeaveIfError( RAknIconSrvClient::Connect() );
+phone> [proc] create akniconsrv.exe
+phone> aknenv: iCdlEngRef = CdlEngine::CreateCdlEngineL();
+phone> aknenv: iSettingCache = CAknSettingCache::NewL();
+phone> aknenv: iTransitionManager = CTransitionManager::NewL( *iCoeEnv );
+phone> aknenv: iStateArray = new(ELeave) CArrayPtrFlat<MAknIntermediateState>(1);
+phone> aknenv: CAknSgcClient::CreateL();
+phone> aknenv: TAknPopupFader::CreateStaticL();
+phone> aknenv: iRunInfoArrayLength = KInitialRunInfoArraySize;
+phone> aknenv: SetLayoutRequirementsL();
+phone> aknenv: LoadAknLayoutL();
+phone> aknenv: RPointerArray<LayoutPack::CInstance>* bestPacks = new(ELeave) RPointer
+phone> aknenv: CleanupStack::PushL(TCleanupItem(CleanupLayoutPacks, bestPacks));
+phone> aknenv: CCdlRefs* refs = CdlEngine::FindInstancesLC(LayoutPack::KCdlInterfaceU
+phone> aknenv: TInt count = refs->CountRefs();
+phone> aknenv: layout: 18 instances; want id 0 size 240x320 zoom 0 style -1720747354
+phone> aknenv: TBool styleMatchAlreadyFound = EFalse;
+phone> aknenv: layout:   pack id 0 size 240x320 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 0 size 240x320 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 0 size 240x320 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 1 size 240x320 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 1 size 240x320 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 1 size 240x320 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 2 size 240x320 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 2 size 240x320 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 2 size 240x320 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 0 size 320x240 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 0 size 320x240 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 0 size 320x240 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 1 size 320x240 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 1 size 320x240 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 1 size 320x240 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 2 size 320x240 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 2 size 320x240 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 2 size 320x240 zoom 2 style -1720747354
+phone> aknenv: CleanupStack::PopAndDestroy(refs);
+phone> aknenv: TLinearOrder<LayoutPack::CInstance> order( CompareLayoutPacks );
+phone> aknenv: bestPacks->Sort(order);
+phone> aknenv: count = bestPacks->Count();
+phone> aknenv: load: TSecureId thisProcessId = process.SecureId();
+phone> aknenv: load: TCdlRef cdlFontRef = CDL_Font::CustomisationInstance().Ref()
+phone> aknenv: load: CCdlRefs* allRefs = CCdlRefs::NewLC();
+phone> aknenv: load: CCdlRefs* packRefs = CdlExplorerUtils::CreateRefsLC(*pack, p
+phone> aknenv: load: allRefs->AppendL(*packRefs);
+phone> aknenv: load: CdlEngine::SetLocalStateL(*allRefs);
+phone> cdldiag: set local state: 8 interfaces
+phone> cdldiag:  interface 1020384e
+phone> cdldiag:   load 1020384e/1
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 10285822
+phone> cdldiag:   load 10285822/4
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 10204fc6
+phone> cdldiag:   load 10204fc6/5
+phone> cdldiag:   loaded
+phone> cdldiag:   load 10204fc6/6
+phone> cdldiag:   loaded
+phone> cdldiag:   load 10204fc6/12
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 101fe1dd
+phone> cdldiag:   load 101fe1dd/0
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 101ff6c7
+phone> cdldiag:   load 101ff6c7/2
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 102045dc
+phone> cdldiag:   load 102045dc/3
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 1020384f
+phone> cdldiag:   load 1020384f/2
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 01005c19
+phone> cdldiag:   load 01005c19/4
+phone> cdldiag:   loaded
+phone> cdldiag: local state set (err 0), notifying observers
+phone> cdldiag: observers done
+phone> aknenv: load: iEikonEnv->ScreenDevice()->SetScreenSizeAndRotation(aScreenM
+phone> aknenv: load: SetConeFontSizeArrayL();
+phone> aknenv: load: iEikonEnv->UpdateSystemFontsL();
+phone> aknenv: CleanupStack::PopAndDestroy();
+phone> aknenv: load: CleanupStack::PopAndDestroy();?// CleanupLayoutPacks
+phone> aknenv: AssertLayoutLoaded();
+phone> aknenv: iLayout = &AknLayout::CustomisationInstance();
+phone> eikenv: const TBool isEiksrv = IsEiksrvThread();
+phone> eikenv: InitColorSchemeL();
+phone> eikenv: LoadParserListL();
+phone> eikenv: iLafEnv = new(ELeave) CEikLafEnv();
+phone> eikenv: iEditableControlStandardHeight = LafEnv::EditableControlStandardHeight
+phone> eikenv: InitSystemBitmapsL();
+phone> eikenv: iWgName = CApaWindowGroupName::NewL(iWsSession);
+phone> eikenv: ReadResourceL(iNudgeChars,R_EIK_TBUF_NUDGE_CHARS);
+phone> eikenv: iVirtualCursor.SetCursorStateL(TEikVirtualCursor::EOff, *this);
+phone> eikenv: LoadLibrariesL();
+phone> eikenv: iLogicalBorderProxy = new(ELeave) CEikLogicalBorderProxy();
+phone> eikenv: GulTls::SetLogicalBorder(iLogicalBorderProxy);
+phone> eikenv: iOOMErrorText = AllocReadResourceL(iSystemResourceFileOffset+1-KErrNoM
+phone> eikenv: InitInfoMsgL();
+phone> eikenv: SetAppStartupInstrumentationEventIdBaseL(aCommandLine.AppStartupInstru
+phone> eikenv: iProcess = CEikProcess::NewL(iFsSession, aCommandLine.ParentProcessId(
+phone> eikenv: const TUint serverDifferentiator = aCommandLine.ServerRequired();
+phone> eikenv: CEikDocument& doc = *static_cast<CEikDocument*>(iProcess->AddNewDocume
+phone> [Apparc] CApaAppListServSession::ServiceL(0x007026a0) - START - op code: 0006, client: akncapserver.exe[10207218]0001::akncapserver
+phone> [Apparc] CApaAppListServSession::ServiceL(0x007026a0) - END - op code: 0006, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x007026a0) - START - op code: 0007, client: akncapserver.exe[10207218]0001::akncapserver
+phone> [Apparc] CApaAppListServSession::ServiceL(0x007026a0) - END - op code: 0007, completeMessage: 1
+phone> eikenv: iProcess->SetMainDocument(&doc);
+phone> eikenv: UpdateTaskNameL();
+phone> eikenv: doc.PrepareToEditL();
+phone> akncapsrv: User::SetCritical(User::ESystemCritical);
+phone> akncapsrv: InitiateOFNStatus();
+phone> akncapsrv: PublishInstalledLanguagesL();
+phone> akncapsrv: TInt value = 1;
+phone> akncapsrv: CRepository* repository = CRepository::NewL(KCRUidAknFep);
+phone> akncapsrv: repository->Set(KAknFepHashKeySelection, value);
+phone> akncapsrv: repository->Set(KAknFepEditTextSubmenu, value);
+phone> akncapsrv: delete repository;
+phone> akncapsrv: repository = NULL;
+phone> akncapsrv: TInt error = iEikSrv.Connect();
+phone> [proc] create eiksrvs.exe
+phone> eikenv: LafEnv::HandleExtensionEventL(*this, LafEnv::ELafEnvPreCoeEnvConstruct
+phone> eikenv: CCoeEnv::ConstructL(aInitialFocusState, iEikEnvExtra->iDefaultScreenNu
+phone> eikenv: InitSystemResourceFileL();
+phone> eikenv: InitPrivateResourceFileL();
+phone> eikenv: ASSERT(!iFontArray);
+phone> eikenv: iFontArray = new(ELeave) CArrayPtrFlat<CLafSystemFont>(2);
+phone> eikenv: const TLogicalFont lf( TUid::Uid(KLafUidNormalFontVal) );
+phone> eikenv: iNormalFont = LafEnv::MatchFont(*iFontArray, lf);
+phone> eikenv: RApaLsSession::SetFsSessionL(FsSession());
+phone> eikenv: LafEnv::HandleExtensionEventL(*this, LafEnv::ELafEnvPostCoeEnvConstruc
+phone> aknenv: TName threadName=RThread().Name();
+phone> aknenv: TBool isEiksrvThread=(threadName.CompareC(EIKAPPUI_SERVER_THREAD_NAME)
+phone> aknenv: User::LeaveIfError( RAknIconSrvClient::Connect() );
+phone> aknenv: iCdlEngRef = CdlEngine::CreateCdlEngineL();
+phone> aknenv: iSettingCache = CAknSettingCache::NewL();
+phone> aknenv: iTransitionManager = CTransitionManager::NewL( *iCoeEnv );
+phone> aknenv: iStateArray = new(ELeave) CArrayPtrFlat<MAknIntermediateState>(1);
+phone> aknenv: CAknSgcClient::CreateL();
+phone> aknenv: TAknPopupFader::CreateStaticL();
+phone> aknenv: iRunInfoArrayLength = KInitialRunInfoArraySize;
+phone> aknenv: SetLayoutRequirementsL();
+phone> aknenv: LoadAknLayoutL();
+phone> aknenv: RPointerArray<LayoutPack::CInstance>* bestPacks = new(ELeave) RPointer
+phone> aknenv: CleanupStack::PushL(TCleanupItem(CleanupLayoutPacks, bestPacks));
+phone> aknenv: CCdlRefs* refs = CdlEngine::FindInstancesLC(LayoutPack::KCdlInterfaceU
+phone> aknenv: TInt count = refs->CountRefs();
+phone> aknenv: layout: 18 instances; want id 0 size 240x320 zoom 0 style -1720747354
+phone> aknenv: TBool styleMatchAlreadyFound = EFalse;
+phone> aknenv: layout:   pack id 0 size 240x320 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 0 size 240x320 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 0 size 240x320 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 1 size 240x320 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 1 size 240x320 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 1 size 240x320 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 2 size 240x320 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 2 size 240x320 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 2 size 240x320 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 0 size 320x240 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 0 size 320x240 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 0 size 320x240 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 1 size 320x240 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 1 size 320x240 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 1 size 320x240 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 2 size 320x240 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 2 size 320x240 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 2 size 320x240 zoom 2 style -1720747354
+phone> aknenv: CleanupStack::PopAndDestroy(refs);
+phone> aknenv: TLinearOrder<LayoutPack::CInstance> order( CompareLayoutPacks );
+phone> aknenv: bestPacks->Sort(order);
+phone> aknenv: count = bestPacks->Count();
+phone> aknenv: load: TSecureId thisProcessId = process.SecureId();
+phone> aknenv: load: TCdlRef cdlFontRef = CDL_Font::CustomisationInstance().Ref()
+phone> aknenv: load: CCdlRefs* allRefs = CCdlRefs::NewLC();
+phone> aknenv: load: CCdlRefs* packRefs = CdlExplorerUtils::CreateRefsLC(*pack, p
+phone> aknenv: load: allRefs->AppendL(*packRefs);
+phone> aknenv: load: CdlEngine::SetLocalStateL(*allRefs);
+phone> cdldiag: set local state: 8 interfaces
+phone> cdldiag:  interface 1020384e
+phone> cdldiag:   load 1020384e/1
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 10285822
+phone> cdldiag:   load 10285822/4
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 10204fc6
+phone> cdldiag:   load 10204fc6/5
+phone> cdldiag:   loaded
+phone> cdldiag:   load 10204fc6/6
+phone> cdldiag:   loaded
+phone> cdldiag:   load 10204fc6/12
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 101fe1dd
+phone> cdldiag:   load 101fe1dd/0
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 101ff6c7
+phone> cdldiag:   load 101ff6c7/2
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 102045dc
+phone> cdldiag:   load 102045dc/3
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 1020384f
+phone> cdldiag:   load 1020384f/2
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 01005c19
+phone> cdldiag:   load 01005c19/4
+phone> cdldiag:   loaded
+phone> cdldiag: local state set (err 0), notifying observers
+phone> cdldiag: observers done
+phone> aknenv: load: iEikonEnv->ScreenDevice()->SetScreenSizeAndRotation(aScreenM
+phone> aknenv: load: SetConeFontSizeArrayL();
+phone> aknenv: load: iEikonEnv->UpdateSystemFontsL();
+phone> aknenv: CleanupStack::PopAndDestroy();
+phone> aknenv: load: CleanupStack::PopAndDestroy();?// CleanupLayoutPacks
+phone> aknenv: AssertLayoutLoaded();
+phone> aknenv: iLayout = &AknLayout::CustomisationInstance();
+phone> eikenv: const TBool isEiksrv = IsEiksrvThread();
+phone> eikenv: InitColorSchemeL();
+phone> eikenv: LoadParserListL();
+phone> eikenv: iLafEnv = new(ELeave) CEikLafEnv();
+phone> eikenv: iEditableControlStandardHeight = LafEnv::EditableControlStandardHeight
+phone> eikenv: InitSystemBitmapsL();
+phone> eikenv: iWgName = CApaWindowGroupName::NewL(iWsSession);
+phone> eikenv: ReadResourceL(iNudgeChars,R_EIK_TBUF_NUDGE_CHARS);
+phone> eikenv: iVirtualCursor.SetCursorStateL(TEikVirtualCursor::EOff, *this);
+phone> eikenv: LoadLibrariesL();
+phone> eikenv: iLogicalBorderProxy = new(ELeave) CEikLogicalBorderProxy();
+phone> eikenv: GulTls::SetLogicalBorder(iLogicalBorderProxy);
+phone> eikenv: iOOMErrorText = AllocReadResourceL(iSystemResourceFileOffset+1-KErrNoM
+phone> eikenv: InitInfoMsgL();
+phone> eiksrvui: iNotifierDialogController = CNotifierDialogController::NewL(0);
+phone> eiksrvui: AknsUtils::InitSkinSupportL();
+phone> [proc] create aknskinsrv.exe
+phone> eiksrvui: CEikServAppUiBase::ConstructL();
+phone> aknappui: iEikonEnv->RootWin().EnableScreenChangeEvents();
+phone> aknappui: iAppUiBaseExtension->iApplicationRect = iCoeEnv->ScreenDevice()->SizeI
+phone> aknappui: CRepository* repository = NULL;
+phone> aknappui: TRAPD(ret, repository = CRepository::NewL(KCRUidAvkon));
+phone> aknappui: TInt orientationFlags = aAppUiFlags;
+phone> aknappui: CRepository* defaultOrientationCr = NULL;
+phone> aknappui: TRAPD( err, defaultOrientationCr = CRepository::NewL( KCRUidDefaultApp
+phone> aknappui: iAknFlags.Assign(EOrientationSpecified, orientationFlags&EAppOrientati
+phone> aknappui: iAknFlags.Assign(EOrientationLandscape, orientationFlags&EAppOrientati
+phone> aknappui: iAknFlags.Assign(EOrientationAutomatic, orientationFlags&EAppOrientati
+phone> aknappui: iAknFlags.Assign(EMSKEnabled, aAppUiFlags&EAknEnableMSKflag);
+phone> aknappui: TInt compaScreenMode = KErrNotFound;
+phone> aknappui: TBool screenModeChanged = EFalse;
+phone> aknappui: delete repository; repository = NULL;
+phone> aknappui: CEikAppUi::BaseConstructL( aAppUiFlags );
+phone> eikappui: TWsEvent event;
+phone> eikappui: event.SetType(EEventNull);
+phone> eikappui: MEikAppUiFactory* appUiFactory = iEikonEnv->AppUiFactory(*this);
+phone> eikappui: ASSERT(appUiFactory);
+phone> eikappui: iContainerAppUi = static_cast<CEikAppUi*>(iCoeEnv->SetAppUi(this));
+phone> eikappui: iAppUiExtra = new (ELeave) CEikAppUiExtra(*this);
+phone> eikappui: CCoeAppUi::ConstructL(iContainerAppUi);
+phone> eikappui: HandleApplicationSpecificEventL( KEikPostCoeAppUiConstructL, event );
+phone> eikappui: iCoeEnv->AddMessageObserverL(*this);
+phone> eikappui: iEikonEnv->PostAppUiInitializeL();
+phone> eikappui: iCoeEnv->RootWin().EnableScreenChangeEvents();
+phone> aknappui: iAvkonEnv->TransitionEvent(KAknTransitionEventFlags);
+phone> aknappui: iEventMonitor = CAknWsEventMonitor::NewL();
+phone> eiksrvui: AknsUtils::SetAvkonSkinEnabledL( ETrue );
+phone> eiksrvui: AknsUtils::SetAvkonSkinEnabledL( ETrue );
+phone> eiksrvui: TFileName fileName(KResFileName);
+phone> eiksrvui: BaflUtils::NearestLanguageFile(iEikonEnv->FsSession(), fileName);
+phone> eiksrvui: iResourceFileOffset = iCoeEnv->AddResourceFileL(fileName);
+phone> eiksrvui: iNotifierController = CAknNotifierController::NewL();
+phone> eiksrvui: CEikServNotifyAlert* alert=new(ELeave) CEikServNotifyAlert;
+phone> eiksrvui: CleanupStack::PushL(alert);
+phone> eiksrvui: alert->ConstructL();
+phone> eikdialg: iDialogFlags|=EEikDialogFlagSleeping;
+phone> eikdialg: BaseConstructL();
+phone> eikdialg: CreateWindowL();
+phone> eikdialg: Window().SetBackgroundColor(iEikonEnv->ControlColor(EColorDialogBackgr
+phone> eikdialg: EnableDragEvents();
+phone> eikdialg: Window().SetPointerGrab(ETrue);
+phone> eikdialg: iContext=this;
+phone> eikdialg: Window().SetBackgroundColor(iEikonEnv->ControlColor(EColorDialogBackgr
+phone> eikdialg: iButtonCommandObserver=CEikDialogButtonCommandObserver::NewL(*this);
+phone> eikdialg: StaticConstructL(aResourceId);
+phone> eikdialg: TResourceReader reader;
+phone> eikdialg: iCoeEnv->CreateResourceReaderLC(reader,aResourceId);
+phone> eikdialg: ConstructFromResourceL(reader);
+phone> eikdialg: iDialogFlags |=aReader.ReadInt32();
+phone> eikdialg: CreateTitleBarL();
+phone> eikdialg: iTitleBar->ConstructFromResourceL(aReader);
+phone> eikdialg: TInt PageSelectorResourceId=aReader.ReadInt32();
+phone> eikdialg: TInt ButtonGroupContainerResourceId=aReader.ReadInt32();
+phone> eikdialg: CreateButtonGroupContainerL(ButtonGroupContainerResourceId);
+phone> eikdialg: TBool isEmbedded = CbaEmbeddedInDialog( iDialogFlags );
+phone> eikcba: BaseConstructL();
+phone> eikcba: iExtension = CEikCbaExtension::NewL( *this );
+phone> eikcba: iExtension->UpdateSoftkeyFrameL( EFalse );
+phone> eikcba: CRepository* cenRep = NULL;
+phone> eikcba: TRAPD(err, cenRep = CRepository::NewL( KCRUidAvkon ));
+phone> eikcba: RWindow& window = Window();
+phone> eikcba: window.SetPointerGrab(ETrue);
+phone> eikcba: EnableDragEvents();
+phone> eikcba: window.SetShadowDisabled(ETrue);
+phone> eikcba: CEikControlGroup::ConstructL(CEikControlGroup::EFromBottomLeft, CEikCo
+phone> eikcba: SetLengthInPixels(iAvkonAppUi->ApplicationRect().Width());
+phone> eikcba: SetNumberOfLines(1, ETrue);
+phone> eikcba: iBrushAndPenContext = CCoeBrushAndPenContext::NewL();
+phone> eikcba: CheckSkinAndUpdateContext();
+phone> eikcba: iBrushAndPenContext->SetBrushColor(iEikonEnv->ControlColor(EColorToolb
+phone> eikcba: iBrushAndPenContext->SetPenColor(iEikonEnv->ControlColor(EColorToolbar
+phone> eikcba: SetControlContext(iBrushAndPenContext);
+phone> eikcba: iEikonEnv->EikAppUi()->AddToStackL(this, ECoeStackPriorityCba, ECoeSta
+phone> eikcba: UpdateFonts();
+phone> eikcba: SetMSKVisibility( MskAllowed() );
+phone> eikcba: CreateScrollBarFrameL();
+phone> eikcba: TGulAlignmentValue anAlignment[3] = {EHLeftVCenter, EHRightVCenter, EH
+phone> eikcba: iCbaFlags = aReader.ReadInt32();
+phone> eikcba: iSize.iWidth = aReader.ReadInt16();
+phone> eikcba: aReader.ReadInt32();
+phone> eikcba: TInt count = Min(aReader.ReadInt16(), MaxCommands());
+phone> eikcba: __ASSERT_DEBUG(iControlArray->Count() <= count + 2, Panic(EEikPanicCBA
+phone> eikcba: InsertScrollBarL();
+phone> eikcba: iMSKset = ETrue;
+phone> eikcba: SetBoundingRect(TRect());
+phone> eikcba: SetFadeState();
+phone> eikcba: SetFadeState();
+phone> eikdialg: EnableContentObserver( ETrue );
+phone> eikdialg: AknGlobalPopupPriorityController::AddSubPopupL(*this, *iButtonGroupCon
+phone> eikdialg: AknGlobalPopupPriorityController::AddPopupToControlStackL(*iButtonGrou
+phone> eikdialg: CreatePageSelectorL(PageSelectorResourceId);
+phone> eikdpage: iFormControl = aFormControl ;
+phone> eikdpage: const TInt lineCount=aReader.ReadInt16();
+phone> eikdpage: CEikCaptionedControl* line=new(ELeave) CEikCaptionedControl;
+phone> eikdpage: CleanupStack::PushL(line);
+phone> eikdpage: line->iIsFormControl=iFormControl;
+phone> eikdpage: line->SetComponentsToInheritVisibility();
+phone> eikdpage: TInt controlType=aReader.ReadInt16();
+phone> eikdpage: TResourceReader* reader=(&aReader);
+phone> eikdpage: TInt indirectRid=0;
+phone> eikdpage: ConstructByTypeL(controlType,line,this);
+phone> eikdpage: line->ConstructFromResourceL(*reader);
+phone> eikcapc: TPtrC capTextTPtrC = aReader.ReadTPtrC();
+phone> eikcapc: iCaptionText = capTextTPtrC.AllocL();
+phone> eikcapc: SetCaptionL(capTextTPtrC);
+phone> eikcapc: iId=aReader.ReadInt16();
+phone> eikcapc: TInt itemFlags=aReader.ReadInt32();
+phone> eikcapc: TInt divider=itemFlags&EEikDlgItemSeparatorMask;
+phone> eikcapc: iControl->CopyControlContextFrom(this);
+phone> eikcapc: iControl->ConstructFromResourceL(aReader);
+phone> aknheading: SetTextL(aReader.ReadTPtrC());
+phone> aknheading: HBufC* bitmapFile = aReader.ReadHBufCL();
+phone> aknheading: TInt bitmapId = aReader.ReadInt16();
+phone> aknheading: TInt maskId = aReader.ReadInt16();
+phone> aknheading: TInt animationId = aReader.ReadUint32();
+phone> aknheading: iHeadingLayoutRef = aReader.ReadUint32();
+phone> aknheading: iExtension->iFrameId = KAknsIIDQsnFrPopupHeading;
+phone> aknheading: iExtension->iFrameCenterId = KAknsIIDQsnFrPopupHeadingCenter;
+phone> aknheading: SetNonFocusing();
+phone> eikcapc: SetTrailerL(aReader.ReadTPtrC());
+phone> eikcapc: TPtrC16 bitmapFileName = aReader.ReadTPtrC() ;
+phone> eikcapc: TInt16 bitmapId = TInt16(aReader.ReadInt16()) ;
+phone> eikcapc: TInt16 bitmapMaskId = TInt16(aReader.ReadInt16()) ;
+phone> eikcapc: TPtrC16 toolTip = aReader.ReadTPtrC() ;
+phone> eikcapc: SetToolTipTextL( toolTip ) ;
+phone> eikcapc: SetVertEdgeSpacing( KCapCDefaultVertEdgeSpacing ) ;
+phone> eikcapc: SetHorzEdgeSpacing( KCapCDefaultHorzEdgeSpacing ) ;
+phone> eikcapc: ConstructExtensionL() ;
+phone> eikdpage: CleanupStack::Pop();
+phone> eikdpage: CEikCaptionedControl* line=new(ELeave) CEikCaptionedControl;
+phone> eikdpage: CleanupStack::PushL(line);
+phone> eikdpage: line->iIsFormControl=iFormControl;
+phone> eikdpage: line->SetComponentsToInheritVisibility();
+phone> eikdpage: TInt controlType=aReader.ReadInt16();
+phone> eikdpage: TResourceReader* reader=(&aReader);
+phone> eikdpage: TInt indirectRid=0;
+phone> eikdpage: ConstructByTypeL(controlType,line,this);
+phone> eikdpage: line->ConstructFromResourceL(*reader);
+phone> eikcapc: TPtrC capTextTPtrC = aReader.ReadTPtrC();
+phone> eikcapc: iCaptionText = capTextTPtrC.AllocL();
+phone> eikcapc: SetCaptionL(capTextTPtrC);
+phone> eikcapc: iId=aReader.ReadInt16();
+phone> eikcapc: TInt itemFlags=aReader.ReadInt32();
+phone> eikcapc: TInt divider=itemFlags&EEikDlgItemSeparatorMask;
+phone> eikcapc: iControl->CopyControlContextFrom(this);
+phone> eikcapc: iControl->ConstructFromResourceL(aReader);
+phone> aknmsgquery: TPtrC messageLabel = aReader.ReadTPtrC();
+phone> aknmsgquery: SetMessageTextL( &messageLabel );
+phone> aknmsgquery: delete iEdwin;
+phone> aknmsgquery: iEdwin = NULL;
+phone> aknmsgquery: iEdwin = new ( ELeave ) CEikRichTextEditor( TGulBorder::ENone );
+phone> eikedwin: iEdwin = aEdwin;
+phone> eikedwin: iFormAccessor = new (ELeave) CAknEdwinFormAccessor(aEdwin);
+phone> eikedwin: iFormCursorModifier = CFormCursorModifier::NewL(aEdwin->TextView(), aE
+phone> eikedwin: iPictographInterface = CAknPictographInterface::NewL( *aEdwin, iPictog
+phone> eikedwin: iExtendedInputCapabilities = CAknExtendedInputCapabilities::NewL();
+phone> eikedwin: iPtSuppressor = CAknPointerEventSuppressor::NewL();
+phone> eikedwin: TRAPD(err, iCenRep = CRepository::NewL(KCRUidAknFep));
+phone> eikedwin: iSmileyWrap = new ( ELeave ) CSmileyCustomWrap;
+phone> aknmsgquery: iEdwin->SetContainerWindowL( *this );
+phone> aknmsgquery: AknEditUtils::ConstructEditingL( iEdwin, R_AVKON_MESSAGE_QUERY_EDITOR 
+phone> eikedwin: iEdwinUserFlags |= aEdwinFlags;
+phone> eikedwin: CalculateWidth(aWidthInChars);
+phone> eikedwin: iTextLimit=aTextLimit;
+phone> eikedwin: iNumberOfLines=aNumberOfLines;
+phone> eikedwin: BaseConstructL();
+phone> eikedwin: CancelFepTransaction();
+phone> eikedwin: iText=globalText;
+phone> eikedwin: CreateLayoutL(globalText);
+phone> eikedwin: SetHeightForNumOfLinesL();
+phone> eikedwin: DoCreateCustomDrawL();
+phone> eikedwin: EnableCcpuSupportL(ETrue);
+phone> eikedwin: SetVKBStatus();
+phone> aknmsgquery: iEdwin->SetEdwinObserver( iExtension );
+phone> aknmsgquery: iEdwin->SetAvkonWrap( ETrue );
+phone> aknmsgquery: iEdwin->SetFocus( EFalse );
+phone> aknmsgquery: iEdwin->SetNonFocusing();
+phone> eikcapc: SetTrailerL(aReader.ReadTPtrC());
+phone> eikcapc: TPtrC16 bitmapFileName = aReader.ReadTPtrC() ;
+phone> eikcapc: TInt16 bitmapId = TInt16(aReader.ReadInt16()) ;
+phone> eikcapc: TInt16 bitmapMaskId = TInt16(aReader.ReadInt16()) ;
+phone> eikcapc: TPtrC16 toolTip = aReader.ReadTPtrC() ;
+phone> eikcapc: SetToolTipTextL( toolTip ) ;
+phone> eikcapc: SetVertEdgeSpacing( KCapCDefaultVertEdgeSpacing ) ;
+phone> eikcapc: SetHorzEdgeSpacing( KCapCDefaultHorzEdgeSpacing ) ;
+phone> eikcapc: ConstructExtensionL() ;
+phone> eikdpage: CleanupStack::Pop();
+phone> eikdpage: SetDensePacking( !iFormControl ) ;
+phone> eikdpage: iScroll->SetLines(iLines);
+phone> eikdialg: SetBorderStyle();
+phone> eikdialg: CleanupStack::PopAndDestroy();
+phone> eikdialg: MakeVisible(EFalse);
+phone> eiksrvui: alert->ConstructL -> 0
+phone> eiksrvui: TEikServCtrlFactories fctry;
+phone> eiksrvui: fctry.iAlert = alert;
+phone> eiksrvui: fctry.iAlarmAlert = this;
+phone> eiksrvui: CleanupStack::Pop();
+phone> eiksrvui: CEikServAppUiBase::InitializeL(fctry);
+phone> eiksrvui: RWsSession& wsSession = iCoeEnv->WsSession();
+phone> eiksrvui: TRAP_IGNORE(EnsureExternalKeyHandlerAppStreamExistsL());
+phone> eiksrvui: iOffScreenGroupWin = RWindowGroup(wsSession);
+phone> eiksrvui: iOffScreenGroupWin.SetOrdinalPosition(0,ECoeWinPriorityHigh);
+phone> eiksrvui: User::LeaveIfError(CEikKeySoundServer::LaunchServer(iKeySoundThreadId)
+phone> eiksrvui: iAknAnimDll = new(ELeave)RAnimDll(wsSession);
+phone> eiksrvui: iAknAnimDll->Load(KAnimDllFileName);
+phone> eiksrvui: iAknAnimKeySound = new(ELeave)RAknAnimKeySound(*iAknAnimDll);
+phone> eiksrvui: iAknAnimKeySound->ConstructL(&iOffScreenGroupWin);
+phone> eiksrvui: ReplaceKeySoundsL(0x100053D0);
+phone> eiksrvui: RWsSession &ws = iEikonEnv->WsSession();
+phone> eiksrvui: TInt bufSize = 6400;
+phone> eiksrvui: ws.SetMaxBufferSizeL(bufSize);
+phone> eiksrvui: LoadBitmapCursorsL();
+phone> [ipc] 'fbserv.exe[10003a16]0001::!Fontbitmapserver' fn=0x00000038
+phone> [ipc]   r=0xfffffffd
+phone> [ipc]   client 'eiksrvs.exe[10003a4a]0001::EikAppUiServerThread'
+phone> [ipc] 'fbserv.exe[10003a16]0001::!Fontbitmapserver' fn=0x00000038
+phone> [ipc]   r=0xfffffffd
+phone> [ipc]   client 'eiksrvs.exe[10003a4a]0001::EikAppUiServerThread'
+phone> [ipc] 'fbserv.exe[10003a16]0001::!Fontbitmapserver' fn=0x00000038
+phone> [ipc]   r=0xfffffffd
+phone> [ipc]   client 'eiksrvs.exe[10003a4a]0001::EikAppUiServerThread'
+phone> [ipc] 'fbserv.exe[10003a16]0001::!Fontbitmapserver' fn=0x00000038
+phone> [ipc]   r=0xfffffffd
+phone> [ipc]   client 'eiksrvs.exe[10003a4a]0001::EikAppUiServerThread'
+phone> eiksrvui: STATIC_CAST(CEikServEnv*,CEikonEnv::Static())->SetEikServAppUiSessionF
+phone> akncapsrv: __ASSERT_ALWAYS(error == KErrNone, User::Invariant());
+phone> akncapsrv: CAknNotifierAppServerAppUi::ConstructL();
+phone> aknappui: TInt skinParamErr = KErrNone;
+phone> aknappui: TRAPD( skinErr, AknsUtils::InitSkinSupportL() );
+phone> aknappui: TRAPD( allocErr, DecideWsClientBufferSizesL() );
+phone> aknappui: CAknAppUiBase::BaseConstructL(aAppUiFlags);
+phone> aknappui: iEikonEnv->RootWin().EnableScreenChangeEvents();
+phone> aknappui: iAppUiBaseExtension->iApplicationRect = iCoeEnv->ScreenDevice()->SizeI
+phone> aknappui: CRepository* repository = NULL;
+phone> aknappui: TRAPD(ret, repository = CRepository::NewL(KCRUidAvkon));
+phone> aknappui: TInt orientationFlags = aAppUiFlags;
+phone> aknappui: CRepository* defaultOrientationCr = NULL;
+phone> aknappui: TRAPD( err, defaultOrientationCr = CRepository::NewL( KCRUidDefaultApp
+phone> aknappui: iAknFlags.Assign(EOrientationSpecified, orientationFlags&EAppOrientati
+phone> aknappui: iAknFlags.Assign(EOrientationLandscape, orientationFlags&EAppOrientati
+phone> aknappui: iAknFlags.Assign(EOrientationAutomatic, orientationFlags&EAppOrientati
+phone> aknappui: iAknFlags.Assign(EMSKEnabled, aAppUiFlags&EAknEnableMSKflag);
+phone> aknappui: TInt compaScreenMode = KErrNotFound;
+phone> aknappui: TBool screenModeChanged = EFalse;
+phone> aknappui: delete repository; repository = NULL;
+phone> aknappui: CEikAppUi::BaseConstructL( aAppUiFlags );
+phone> eikappui: TWsEvent event;
+phone> eikappui: event.SetType(EEventNull);
+phone> eikappui: MEikAppUiFactory* appUiFactory = iEikonEnv->AppUiFactory(*this);
+phone> eikappui: ASSERT(appUiFactory);
+phone> eikappui: iContainerAppUi = static_cast<CEikAppUi*>(iCoeEnv->SetAppUi(this));
+phone> eikappui: iAppUiExtra = new (ELeave) CEikAppUiExtra(*this);
+phone> eikappui: CCoeAppUi::ConstructL(iContainerAppUi);
+phone> eikappui: HandleApplicationSpecificEventL( KEikPostCoeAppUiConstructL, event );
+phone> eikdialg: iDialogFlags|=EEikDialogFlagSleeping;
+phone> eikdialg: BaseConstructL();
+phone> eikdialg: CreateWindowL();
+phone> eikdialg: Window().SetBackgroundColor(iEikonEnv->ControlColor(EColorDialogBackgr
+phone> eikdialg: EnableDragEvents();
+phone> eikdialg: Window().SetPointerGrab(ETrue);
+phone> eikdialg: iContext=this;
+phone> eikdialg: Window().SetBackgroundColor(iEikonEnv->ControlColor(EColorDialogBackgr
+phone> eikdialg: iButtonCommandObserver=CEikDialogButtonCommandObserver::NewL(*this);
+phone> eikdialg: StaticConstructL(aResourceId);
+phone> eikdialg: TResourceReader reader;
+phone> eikdialg: iCoeEnv->CreateResourceReaderLC(reader,aResourceId);
+phone> eikdialg: ConstructFromResourceL(reader);
+phone> eikdialg: iDialogFlags |=aReader.ReadInt32();
+phone> eikdialg: CreateTitleBarL();
+phone> eikdialg: iTitleBar->ConstructFromResourceL(aReader);
+phone> eikdialg: TInt PageSelectorResourceId=aReader.ReadInt32();
+phone> eikdialg: TInt ButtonGroupContainerResourceId=aReader.ReadInt32();
+phone> eikdialg: CreateButtonGroupContainerL(ButtonGroupContainerResourceId);
+phone> eikdialg: TBool isEmbedded = CbaEmbeddedInDialog( iDialogFlags );
+phone> eikcba: BaseConstructL();
+phone> eikcba: iExtension = CEikCbaExtension::NewL( *this );
+phone> eikcba: iExtension->UpdateSoftkeyFrameL( EFalse );
+phone> eikcba: CRepository* cenRep = NULL;
+phone> eikcba: TRAPD(err, cenRep = CRepository::NewL( KCRUidAvkon ));
+phone> eikcba: RWindow& window = Window();
+phone> eikcba: window.SetPointerGrab(ETrue);
+phone> eikcba: EnableDragEvents();
+phone> eikcba: window.SetShadowDisabled(ETrue);
+phone> eikcba: CEikControlGroup::ConstructL(CEikControlGroup::EFromBottomLeft, CEikCo
+phone> eikcba: SetLengthInPixels(iAvkonAppUi->ApplicationRect().Width());
+phone> eikcba: SetNumberOfLines(1, ETrue);
+phone> eikcba: iBrushAndPenContext = CCoeBrushAndPenContext::NewL();
+phone> eikcba: CheckSkinAndUpdateContext();
+phone> eikcba: iBrushAndPenContext->SetBrushColor(iEikonEnv->ControlColor(EColorToolb
+phone> eikcba: iBrushAndPenContext->SetPenColor(iEikonEnv->ControlColor(EColorToolbar
+phone> eikcba: SetControlContext(iBrushAndPenContext);
+phone> eikcba: iEikonEnv->EikAppUi()->AddToStackL(this, ECoeStackPriorityCba, ECoeSta
+phone> eikcba: UpdateFonts();
+phone> eikcba: SetMSKVisibility( MskAllowed() );
+phone> eikcba: CreateScrollBarFrameL();
+phone> eikcba: TGulAlignmentValue anAlignment[3] = {EHLeftVCenter, EHRightVCenter, EH
+phone> eikcba: iCbaFlags = aReader.ReadInt32();
+phone> eikcba: iSize.iWidth = aReader.ReadInt16();
+phone> eikcba: aReader.ReadInt32();
+phone> eikcba: TInt count = Min(aReader.ReadInt16(), MaxCommands());
+phone> eikcba: __ASSERT_DEBUG(iControlArray->Count() <= count + 2, Panic(EEikPanicCBA
+phone> eikcba: InsertScrollBarL();
+phone> eikcba: iMSKset = ETrue;
+phone> eikcba: SetBoundingRect(TRect());
+phone> eikcba: SetFadeState();
+phone> eikcba: SetFadeState();
+phone> eikdialg: EnableContentObserver( ETrue );
+phone> eikdialg: AknGlobalPopupPriorityController::AddSubPopupL(*this, *iButtonGroupCon
+phone> eikdialg: AknGlobalPopupPriorityController::AddPopupToControlStackL(*iButtonGrou
+phone> eikdialg: CreatePageSelectorL(PageSelectorResourceId);
+phone> eikdpage: iFormControl = aFormControl ;
+phone> eikdpage: const TInt lineCount=aReader.ReadInt16();
+phone> eikdpage: CEikCaptionedControl* line=new(ELeave) CEikCaptionedControl;
+phone> eikdpage: CleanupStack::PushL(line);
+phone> eikdpage: line->iIsFormControl=iFormControl;
+phone> eikdpage: line->SetComponentsToInheritVisibility();
+phone> eikdpage: TInt controlType=aReader.ReadInt16();
+phone> eikdpage: TResourceReader* reader=(&aReader);
+phone> eikdpage: TInt indirectRid=0;
+phone> eikdpage: ConstructByTypeL(controlType,line,this);
+phone> eikdpage: line->ConstructFromResourceL(*reader);
+phone> eikcapc: TPtrC capTextTPtrC = aReader.ReadTPtrC();
+phone> eikcapc: iCaptionText = capTextTPtrC.AllocL();
+phone> eikcapc: SetCaptionL(capTextTPtrC);
+phone> eikcapc: iId=aReader.ReadInt16();
+phone> eikcapc: TInt itemFlags=aReader.ReadInt32();
+phone> eikcapc: TInt divider=itemFlags&EEikDlgItemSeparatorMask;
+phone> eikcapc: iControl->CopyControlContextFrom(this);
+phone> eikcapc: iControl->ConstructFromResourceL(aReader);
+phone> eikcapc: SetTrailerL(aReader.ReadTPtrC());
+phone> eikcapc: TPtrC16 bitmapFileName = aReader.ReadTPtrC() ;
+phone> eikcapc: TInt16 bitmapId = TInt16(aReader.ReadInt16()) ;
+phone> eikcapc: TInt16 bitmapMaskId = TInt16(aReader.ReadInt16()) ;
+phone> eikcapc: TPtrC16 toolTip = aReader.ReadTPtrC() ;
+phone> eikcapc: SetToolTipTextL( toolTip ) ;
+phone> eikcapc: SetVertEdgeSpacing( KCapCDefaultVertEdgeSpacing ) ;
+phone> eikcapc: SetHorzEdgeSpacing( KCapCDefaultHorzEdgeSpacing ) ;
+phone> eikcapc: ConstructExtensionL() ;
+phone> eikdpage: CleanupStack::Pop();
+phone> eikdpage: SetDensePacking( !iFormControl ) ;
+phone> eikdpage: iScroll->SetLines(iLines);
+phone> eikdialg: SetBorderStyle();
+phone> eikdialg: CleanupStack::PopAndDestroy();
+phone> eikdialg: MakeVisible(EFalse);
+phone> eikappui: iCoeEnv->AddMessageObserverL(*this);
+phone> eikappui: iEikonEnv->PostAppUiInitializeL();
+phone> eikappui: iCoeEnv->RootWin().EnableScreenChangeEvents();
+phone> aknappui: iAvkonEnv->TransitionEvent(KAknTransitionEventFlags);
+phone> aknappui: iEventMonitor = CAknWsEventMonitor::NewL();
+phone> aknappui: User::LeaveIfError( allocErr );
+phone> aknappui: User::LeaveIfError( skinParamErr );
+phone> aknappui: User::LeaveIfError( skinErr );
+phone> aknappui: TInt uid = KErrNotFound;
+phone> aknappui: ReplaceKeySoundsL(uid);
+phone> aknappui: AddViewDeactivationObserverL(this);
+phone> aknappui: iAppShutter = CAknAppShutter::NewL(*iEikonEnv, this, &iAppShutter);
+phone> aknappui: AddViewActivationObserverL(iExtension);
+phone> akncapsrv: RWsSession& wsSession=iEikonEnv->WsSession();
+phone> akncapsrv: iBackdropWindowGroup=RWindowGroup(wsSession);
+phone> akncapsrv: User::LeaveIfError(iBackdropWindowGroup.Construct((TUint32)&iBackdropW
+phone> akncapsrv: iBackdropWindowGroup.AutoForeground(EFalse);
+phone> akncapsrv: apaName->SetHidden(ETrue);
+phone> akncapsrv: apaName->SetSystem(ETrue);
+phone> akncapsrv: apaName->SetCaptionL(EIKON_SERVER_BACKDROP_WINDOW_GROUP_NAME);
+phone> akncapsrv: User::LeaveIfError(apaName->SetWindowGroupName(iBackdropWindowGroup));
+phone> akncapsrv: CleanupStack::PopAndDestroy();
+phone> akncapsrv: iBackdropWindowGroup.SetOrdinalPosition(1, ECoeWinPriorityNormal);
+phone> akncapsrv: wsSession.ComputeMode(RWsSession::EPriorityControlDisabled);
+phone> akncapsrv: wsSession.SetDoubleClick(KTimeBetweenClicks,KDoubleClickDistance);
+phone> akncapsrv: wsSession.SetKeyboardRepeatRate(KAknKeyboardRepeatInitialDelay, KAknSt
+phone> akncapsrv: iSgcs = CEikSgcServer::NewL();
+phone> akncapsrv: iSgcs->SetStatusPane(iStatusPane);
+phone> akncapsrv: iSgcs->SetAknCapAppServerAppUi(this);
+phone> akncapsrv: RWindowGroup& rootWin = iCoeEnv->RootWin();
+phone> akncapsrv: rootWin.EnableGroupListChangeEvents();
+phone> akncapsrv: rootWin.EnableScreenChangeEvents();
+phone> akncapsrv: rootWin.EnableFocusChangeEvents ();
+phone> akncapsrv: iSgcs->HandleWindowGroupParamChangeL(rootWin.Identifier(), EFalse, 0, 
+phone> akncapsrv: iKeyCaptureControl=new(ELeave) CAknServKeyFilter();
+phone> akncapsrv: iKeyCaptureControl->ConstructL(*this);
+phone> akncapsrv: TFileName fileName(KEikSrvUIResFileName);
+phone> akncapsrv: BaflUtils::NearestLanguageFile(iEikonEnv->FsSession(),fileName);
+phone> akncapsrv: iResourceFileOffset=iCoeEnv->AddResourceFileL(fileName);
+phone> akncapsrv: iFSControl= new (ELeave) CAknFastSwapWindowControl(*this);
+phone> akncapsrv: iFSControl->ConstructL();
+phone> eikcba: BaseConstructL();
+phone> eikcba: iExtension = CEikCbaExtension::NewL( *this );
+phone> eikcba: iExtension->UpdateSoftkeyFrameL( EFalse );
+phone> eikcba: CRepository* cenRep = NULL;
+phone> eikcba: TRAPD(err, cenRep = CRepository::NewL( KCRUidAvkon ));
+phone> eikcba: RWindow& window = Window();
+phone> eikcba: window.SetPointerGrab(ETrue);
+phone> eikcba: EnableDragEvents();
+phone> eikcba: window.SetShadowDisabled(ETrue);
+phone> eikcba: CEikControlGroup::ConstructL(CEikControlGroup::EFromBottomLeft, CEikCo
+phone> eikcba: SetLengthInPixels(iAvkonAppUi->ApplicationRect().Width());
+phone> eikcba: SetNumberOfLines(1, ETrue);
+phone> eikcba: iBrushAndPenContext = CCoeBrushAndPenContext::NewL();
+phone> eikcba: CheckSkinAndUpdateContext();
+phone> eikcba: iBrushAndPenContext->SetBrushColor(iEikonEnv->ControlColor(EColorToolb
+phone> eikcba: iBrushAndPenContext->SetPenColor(iEikonEnv->ControlColor(EColorToolbar
+phone> eikcba: SetControlContext(iBrushAndPenContext);
+phone> eikcba: iEikonEnv->EikAppUi()->AddToStackL(this, ECoeStackPriorityCba, ECoeSta
+phone> eikcba: UpdateFonts();
+phone> eikcba: SetMSKVisibility( MskAllowed() );
+phone> eikcba: CreateScrollBarFrameL();
+phone> eikcba: TGulAlignmentValue anAlignment[3] = {EHLeftVCenter, EHRightVCenter, EH
+phone> eikcba: iCbaFlags = aReader.ReadInt32();
+phone> eikcba: iSize.iWidth = aReader.ReadInt16();
+phone> eikcba: aReader.ReadInt32();
+phone> eikcba: TInt count = Min(aReader.ReadInt16(), MaxCommands());
+phone> eikcba: __ASSERT_DEBUG(iControlArray->Count() <= count + 2, Panic(EEikPanicCBA
+phone> eikcba: InsertScrollBarL();
+phone> eikcba: iMSKset = ETrue;
+phone> eikcba: SetBoundingRect(TRect());
+phone> eikcba: SetFadeState();
+phone> eikcba: SetFadeState();
+phone> akncapsrv: iMMCUnlock = CAknMMCPasswordRequester::NewL();
+phone> akncapsrv: RThread thread;
+phone> akncapsrv: thread.SetProcessPriority(EPriorityHigh);
+phone> akncapsrv: iIdler = CIdle::NewL(CActive::EPriorityIdle);
+phone> akncapsrv: iIdler->Start(TCallBack(StartOOM, this));
+phone> akncapsrv: SetAliasKeyCodeResolverL(this);
+phone> akncapsrv: iGlobalNotesAllowedSubscriber->Subscribe();
+phone> akncapsrv: TInt err1 = 0;
+phone> akncapsrv: err1 |= RProperty::Set(KPtiEnginePSUid, EKeyMapPropertyCount, 0);
+phone> akncapsrv: err1 |= RProperty::Set(KPtiEnginePSUid, EKeyMapPropertyCount2, 0);
+phone> akncapsrv: err1 |= RProperty::Set(KPtiEnginePSUid, EKeyMapPropertyCount3, 0);
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000002
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'akncapserver[10207218]0001::akncapserver'
+phone> akncapsrv: CAknCapServerDiscreetPopupHandler::CreateDiscreetPopupHandlerL();
+phone> akncapsrv: LoadAlternateFsPlugin();
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000002
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'akncapserver[10207218]0001::akncapserver'
+phone> akncapsrv: ProcessInitFlipStatus();
+phone> eikenv: CEikAppUi& appUi = *EikAppUi();
+phone> eikenv: const TBool runAppWithoutViews = (command==EApaCommandRunWithoutViews 
+phone> eikenv: const TBool doOpen = appUi.ProcessCommandParametersL(const_cast<CApaCo
+phone> eikenv: TUnlimitedFileName* const modifiedDocumentName = TUnlimitedFileName::N
+phone> eikenv: iProcess->SetMainDocFileNameL(*modifiedDocumentName);
+phone> eikenv: UpdateTaskNameL();
+phone> eikenv: TBool openByFileName = (modifiedDocumentName->Length());
+phone> eikenv: CFileStore* docStore = NULL;
+phone> eikenv: CleanupStack::PushL(TCleanupItem(DeletePointerToPointer, &docStore));
+phone> eikenv: RFile file;
+phone> eikenv: CleanupClosePushL(file);
+phone> eikenv: aCommandLine.GetFileByHandleL(file);
+phone> eikenv: TBool receivedFileHandle=EFalse;
+phone> eikenv: CleanupStack::PopAndDestroy(&file);
+phone> eikenv: User::LeaveIfError(err);
+phone> eikenv: CleanupStack::PopAndDestroy(modifiedDocumentName);
+phone> [bootui] StartAknCapserverL: 0
+phone> [bootui] display light on: 0
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702ec0) - START - op code: 0056, client: bootui.exe[e7015704]0001::Main
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702ec0) - END - op code: 0056, completeMessage: 1
+phone> [bootui] app list populated -> 0
+phone> [proc] create fphome.exe
+phone> [bootui] fphome: started
+phone> [bootui] done
+phone> eikenv: TApaCommand command = aCommandLine.Command();
+phone> eikenv: RApaLsSession apparcServer;
+phone> eikenv: CleanupClosePushL(apparcServer);
+phone> eikenv: TInt err = apparcServer.Connect();
+phone> eikenv: StoreAppLanguageL(apparcServer);
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702ec0) - START - op code: 0055, client: fphome.exe[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702ec0) - END - op code: 0055, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702ec0) - START - op code: 0064, client: fphome.exe[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702ec0) - END - op code: 0064, completeMessage: 1
+phone> eikenv: CleanupStack::PopAndDestroy(&apparcServer);
+phone> eikenv: const TBool startAppInForeground = (command!=EApaCommandBackground && 
+phone> eikenv: ConstructL(startAppInForeground, aCommandLine.ParentWindowGroupID());
+phone> eikenv: LafEnv::HandleExtensionEventL(*this, LafEnv::ELafEnvPreCoeEnvConstruct
+phone> eikenv: CCoeEnv::ConstructL(aInitialFocusState, iEikEnvExtra->iDefaultScreenNu
+phone> eikenv: InitSystemResourceFileL();
+phone> eikenv: InitPrivateResourceFileL();
+phone> eikenv: ASSERT(!iFontArray);
+phone> eikenv: iFontArray = new(ELeave) CArrayPtrFlat<CLafSystemFont>(2);
+phone> eikenv: const TLogicalFont lf( TUid::Uid(KLafUidNormalFontVal) );
+phone> eikenv: iNormalFont = LafEnv::MatchFont(*iFontArray, lf);
+phone> eikenv: RApaLsSession::SetFsSessionL(FsSession());
+phone> eikenv: LafEnv::HandleExtensionEventL(*this, LafEnv::ELafEnvPostCoeEnvConstruc
+phone> aknenv: TName threadName=RThread().Name();
+phone> aknenv: TBool isEiksrvThread=(threadName.CompareC(EIKAPPUI_SERVER_THREAD_NAME)
+phone> aknenv: User::LeaveIfError( RAknIconSrvClient::Connect() );
+phone> aknenv: iCdlEngRef = CdlEngine::CreateCdlEngineL();
+phone> aknenv: iSettingCache = CAknSettingCache::NewL();
+phone> aknenv: iTransitionManager = CTransitionManager::NewL( *iCoeEnv );
+phone> aknenv: iStateArray = new(ELeave) CArrayPtrFlat<MAknIntermediateState>(1);
+phone> aknenv: CAknSgcClient::CreateL();
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> aknenv: TAknPopupFader::CreateStaticL();
+phone> aknenv: iRunInfoArrayLength = KInitialRunInfoArraySize;
+phone> aknenv: SetLayoutRequirementsL();
+phone> aknenv: LoadAknLayoutL();
+phone> aknenv: RPointerArray<LayoutPack::CInstance>* bestPacks = new(ELeave) RPointer
+phone> aknenv: CleanupStack::PushL(TCleanupItem(CleanupLayoutPacks, bestPacks));
+phone> aknenv: CCdlRefs* refs = CdlEngine::FindInstancesLC(LayoutPack::KCdlInterfaceU
+phone> aknenv: TInt count = refs->CountRefs();
+phone> aknenv: layout: 18 instances; want id 0 size 240x320 zoom 0 style -1720747354
+phone> aknenv: TBool styleMatchAlreadyFound = EFalse;
+phone> aknenv: layout:   pack id 0 size 240x320 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 0 size 240x320 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 0 size 240x320 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 1 size 240x320 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 1 size 240x320 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 1 size 240x320 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 2 size 240x320 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 2 size 240x320 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 2 size 240x320 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 0 size 320x240 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 0 size 320x240 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 0 size 320x240 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 1 size 320x240 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 1 size 320x240 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 1 size 320x240 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 2 size 320x240 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 2 size 320x240 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 2 size 320x240 zoom 2 style -1720747354
+phone> aknenv: CleanupStack::PopAndDestroy(refs);
+phone> aknenv: TLinearOrder<LayoutPack::CInstance> order( CompareLayoutPacks );
+phone> aknenv: bestPacks->Sort(order);
+phone> aknenv: count = bestPacks->Count();
+phone> aknenv: load: TSecureId thisProcessId = process.SecureId();
+phone> aknenv: load: TCdlRef cdlFontRef = CDL_Font::CustomisationInstance().Ref()
+phone> aknenv: load: CCdlRefs* allRefs = CCdlRefs::NewLC();
+phone> aknenv: load: CCdlRefs* packRefs = CdlExplorerUtils::CreateRefsLC(*pack, p
+phone> aknenv: load: allRefs->AppendL(*packRefs);
+phone> aknenv: load: CdlEngine::SetLocalStateL(*allRefs);
+phone> cdldiag: set local state: 8 interfaces
+phone> cdldiag:  interface 1020384e
+phone> cdldiag:   load 1020384e/1
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 10285822
+phone> cdldiag:   load 10285822/4
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 10204fc6
+phone> cdldiag:   load 10204fc6/5
+phone> cdldiag:   loaded
+phone> cdldiag:   load 10204fc6/6
+phone> cdldiag:   loaded
+phone> cdldiag:   load 10204fc6/12
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 101fe1dd
+phone> cdldiag:   load 101fe1dd/0
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 101ff6c7
+phone> cdldiag:   load 101ff6c7/2
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 102045dc
+phone> cdldiag:   load 102045dc/3
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 1020384f
+phone> cdldiag:   load 1020384f/2
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 01005c19
+phone> cdldiag:   load 01005c19/4
+phone> cdldiag:   loaded
+phone> cdldiag: local state set (err 0), notifying observers
+phone> cdldiag: observers done
+phone> aknenv: load: iEikonEnv->ScreenDevice()->SetScreenSizeAndRotation(aScreenM
+phone> aknenv: load: SetConeFontSizeArrayL();
+phone> aknenv: load: iEikonEnv->UpdateSystemFontsL();
+phone> aknenv: CleanupStack::PopAndDestroy();
+phone> aknenv: load: CleanupStack::PopAndDestroy();?// CleanupLayoutPacks
+phone> aknenv: AssertLayoutLoaded();
+phone> aknenv: iLayout = &AknLayout::CustomisationInstance();
+phone> eikenv: const TBool isEiksrv = IsEiksrvThread();
+phone> eikenv: InitColorSchemeL();
+phone> eikenv: LoadParserListL();
+phone> eikenv: iLafEnv = new(ELeave) CEikLafEnv();
+phone> eikenv: iEditableControlStandardHeight = LafEnv::EditableControlStandardHeight
+phone> eikenv: InitSystemBitmapsL();
+phone> eikenv: iWgName = CApaWindowGroupName::NewL(iWsSession);
+phone> eikenv: ReadResourceL(iNudgeChars,R_EIK_TBUF_NUDGE_CHARS);
+phone> eikenv: iVirtualCursor.SetCursorStateL(TEikVirtualCursor::EOff, *this);
+phone> eikenv: LoadLibrariesL();
+phone> eikenv: iLogicalBorderProxy = new(ELeave) CEikLogicalBorderProxy();
+phone> eikenv: GulTls::SetLogicalBorder(iLogicalBorderProxy);
+phone> eikenv: iOOMErrorText = AllocReadResourceL(iSystemResourceFileOffset+1-KErrNoM
+phone> eikenv: InitInfoMsgL();
+phone> eikenv: SetAppStartupInstrumentationEventIdBaseL(aCommandLine.AppStartupInstru
+phone> eikenv: iProcess = CEikProcess::NewL(iFsSession, aCommandLine.ParentProcessId(
+phone> eikenv: const TUint serverDifferentiator = aCommandLine.ServerRequired();
+phone> eikenv: CEikDocument& doc = *static_cast<CEikDocument*>(iProcess->AddNewDocume
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702ec0) - START - op code: 0006, client: fphome.exe[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702ec0) - END - op code: 0006, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702ec0) - START - op code: 0007, client: fphome.exe[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702ec0) - END - op code: 0007, completeMessage: 1
+phone> eikenv: iProcess->SetMainDocument(&doc);
+phone> eikenv: UpdateTaskNameL();
+phone> eikenv: doc.PrepareToEditL();
+phone> aknappui: TInt skinParamErr = KErrNone;
+phone> aknappui: TRAPD( skinErr, AknsUtils::InitSkinSupportL() );
+phone> aknappui: TRAPD( allocErr, DecideWsClientBufferSizesL() );
+phone> aknappui: CAknAppUiBase::BaseConstructL(aAppUiFlags);
+phone> aknappui: iEikonEnv->RootWin().EnableScreenChangeEvents();
+phone> aknappui: iAppUiBaseExtension->iApplicationRect = iCoeEnv->ScreenDevice()->SizeI
+phone> aknappui: CRepository* repository = NULL;
+phone> aknappui: TRAPD(ret, repository = CRepository::NewL(KCRUidAvkon));
+phone> aknappui: TInt orientationFlags = aAppUiFlags;
+phone> aknappui: CRepository* defaultOrientationCr = NULL;
+phone> aknappui: TRAPD( err, defaultOrientationCr = CRepository::NewL( KCRUidDefaultApp
+phone> aknappui: iAknFlags.Assign(EOrientationSpecified, orientationFlags&EAppOrientati
+phone> aknappui: iAknFlags.Assign(EOrientationLandscape, orientationFlags&EAppOrientati
+phone> aknappui: iAknFlags.Assign(EOrientationAutomatic, orientationFlags&EAppOrientati
+phone> aknappui: iAknFlags.Assign(EMSKEnabled, aAppUiFlags&EAknEnableMSKflag);
+phone> aknappui: TInt compaScreenMode = KErrNotFound;
+phone> aknappui: TBool screenModeChanged = EFalse;
+phone> aknappui: delete repository; repository = NULL;
+phone> aknappui: CEikAppUi::BaseConstructL( aAppUiFlags );
+phone> eikappui: TWsEvent event;
+phone> eikappui: event.SetType(EEventNull);
+phone> eikappui: MEikAppUiFactory* appUiFactory = iEikonEnv->AppUiFactory(*this);
+phone> eikappui: ASSERT(appUiFactory);
+phone> eikappui: iContainerAppUi = static_cast<CEikAppUi*>(iCoeEnv->SetAppUi(this));
+phone> eikappui: iAppUiExtra = new (ELeave) CEikAppUiExtra(*this);
+phone> eikappui: CCoeAppUi::ConstructL(iContainerAppUi);
+phone> eikappui: HandleApplicationSpecificEventL( KEikPostCoeAppUiConstructL, event );
+phone> eikappui: iCoeEnv->AddMessageObserverL(*this);
+phone> eikappui: iEikonEnv->PostAppUiInitializeL();
+phone> eikappui: iCoeEnv->RootWin().EnableScreenChangeEvents();
+phone> aknappui: iAvkonEnv->TransitionEvent(KAknTransitionEventFlags);
+phone> aknappui: iEventMonitor = CAknWsEventMonitor::NewL();
+phone> aknappui: User::LeaveIfError( allocErr );
+phone> aknappui: User::LeaveIfError( skinParamErr );
+phone> aknappui: User::LeaveIfError( skinErr );
+phone> aknappui: TInt uid = KErrNotFound;
+phone> aknappui: ReplaceKeySoundsL(uid);
+phone> aknappui: AddViewDeactivationObserverL(this);
+phone> aknappui: iAppShutter = CAknAppShutter::NewL(*iEikonEnv, this, &iAppShutter);
+phone> aknappui: AddViewActivationObserverL(iExtension);
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702d30) - START - op code: 0033, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702d30) - END - op code: 0033, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - START - op code: 0043, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - END - op code: 0043, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - START - op code: 0003, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - END - op code: 0003, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - START - op code: 0007, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - END - op code: 0007, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - START - op code: 0003, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - END - op code: 0003, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - START - op code: 0007, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - END - op code: 0007, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - START - op code: 0003, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - END - op code: 0003, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - START - op code: 0003, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - END - op code: 0003, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - START - op code: 0007, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - END - op code: 0007, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - START - op code: 0003, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - END - op code: 0003, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - START - op code: 0007, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - END - op code: 0007, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - START - op code: 0003, client: fphome[e0fb0015]0001::fphome
+phone> fphome: 3 applications
+phone> fphome: up
+phone> eikenv: CEikAppUi& appUi = *EikAppUi();
+phone> eikenv: const TBool runAppWithoutViews = (command==EApaCommandRunWithoutViews 
+phone> eikenv: const TBool doOpen = appUi.ProcessCommandParametersL(const_cast<CApaCo
+phone> eikenv: TUnlimitedFileName* const modifiedDocumentName = TUnlimitedFileName::N
+phone> eikenv: iProcess->SetMainDocFileNameL(*modifiedDocumentName);
+phone> eikenv: UpdateTaskNameL();
+phone> eikenv: TBool openByFileName = (modifiedDocumentName->Length());
+phone> eikenv: CFileStore* docStore = NULL;
+phone> eikenv: CleanupStack::PushL(TCleanupItem(DeletePointerToPointer, &docStore));
+phone> eikenv: RFile file;
+phone> eikenv: CleanupClosePushL(file);
+phone> eikenv: aCommandLine.GetFileByHandleL(file);
+phone> eikenv: TBool receivedFileHandle=EFalse;
+phone> eikenv: CleanupStack::PopAndDestroy(&file);
+phone> eikenv: User::LeaveIfError(err);
+phone> eikenv: CleanupStack::PopAndDestroy(modifiedDocumentName);
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0043, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0043, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0003, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0003, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0007, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0007, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0003, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0003, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0007, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0007, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0003, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0003, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0003, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0003, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0007, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0007, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0003, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0003, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0007, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0007, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0003, client: fphome[e0fb0015]0001::fphome
+phone> fphome: 3 applications
+phone> [kpd] key 0x00030001
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - START - op code: 0065, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - END - op code: 0065, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - START - op code: 0024, client: fphome[e0fb0015]0001::fphome
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00703110) - END - op code: 0024, completeMessage: 1
+phone> [proc] create DEdit.exe
+phone> eikenv: TApaCommand command = aCommandLine.Command();
+phone> eikenv: RApaLsSession apparcServer;
+phone> eikenv: CleanupClosePushL(apparcServer);
+phone> eikenv: TInt err = apparcServer.Connect();
+phone> fphome: start DEd (0xa0004641) -> 0
+phone> eikenv: StoreAppLanguageL(apparcServer);
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701f38) - START - op code: 0055, client: DEdit.exe[a0004641]0001::DEdit
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701f38) - END - op code: 0055, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701f38) - START - op code: 0064, client: DEdit.exe[a0004641]0001::DEdit
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701f38) - END - op code: 0064, completeMessage: 1
+phone> eikenv: CleanupStack::PopAndDestroy(&apparcServer);
+phone> eikenv: const TBool startAppInForeground = (command!=EApaCommandBackground && 
+phone> eikenv: ConstructL(startAppInForeground, aCommandLine.ParentWindowGroupID());
+phone> eikenv: LafEnv::HandleExtensionEventL(*this, LafEnv::ELafEnvPreCoeEnvConstruct
+phone> eikenv: CCoeEnv::ConstructL(aInitialFocusState, iEikEnvExtra->iDefaultScreenNu
+phone> eikenv: InitSystemResourceFileL();
+phone> eikenv: InitPrivateResourceFileL();
+phone> eikenv: ASSERT(!iFontArray);
+phone> eikenv: iFontArray = new(ELeave) CArrayPtrFlat<CLafSystemFont>(2);
+phone> eikenv: const TLogicalFont lf( TUid::Uid(KLafUidNormalFontVal) );
+phone> eikenv: iNormalFont = LafEnv::MatchFont(*iFontArray, lf);
+phone> eikenv: RApaLsSession::SetFsSessionL(FsSession());
+phone> eikenv: LafEnv::HandleExtensionEventL(*this, LafEnv::ELafEnvPostCoeEnvConstruc
+phone> aknenv: TName threadName=RThread().Name();
+phone> aknenv: TBool isEiksrvThread=(threadName.CompareC(EIKAPPUI_SERVER_THREAD_NAME)
+phone> aknenv: User::LeaveIfError( RAknIconSrvClient::Connect() );
+phone> aknenv: iCdlEngRef = CdlEngine::CreateCdlEngineL();
+phone> aknenv: iSettingCache = CAknSettingCache::NewL();
+phone> aknenv: iTransitionManager = CTransitionManager::NewL( *iCoeEnv );
+phone> aknenv: iStateArray = new(ELeave) CArrayPtrFlat<MAknIntermediateState>(1);
+phone> aknenv: CAknSgcClient::CreateL();
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> aknenv: TAknPopupFader::CreateStaticL();
+phone> aknenv: iRunInfoArrayLength = KInitialRunInfoArraySize;
+phone> aknenv: SetLayoutRequirementsL();
+phone> aknenv: LoadAknLayoutL();
+phone> aknenv: RPointerArray<LayoutPack::CInstance>* bestPacks = new(ELeave) RPointer
+phone> aknenv: CleanupStack::PushL(TCleanupItem(CleanupLayoutPacks, bestPacks));
+phone> aknenv: CCdlRefs* refs = CdlEngine::FindInstancesLC(LayoutPack::KCdlInterfaceU
+phone> aknenv: TInt count = refs->CountRefs();
+phone> aknenv: layout: 18 instances; want id 0 size 240x320 zoom 0 style -1720747354
+phone> aknenv: TBool styleMatchAlreadyFound = EFalse;
+phone> aknenv: layout:   pack id 0 size 240x320 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 0 size 240x320 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 0 size 240x320 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 1 size 240x320 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 1 size 240x320 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 1 size 240x320 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 2 size 240x320 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 2 size 240x320 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 2 size 240x320 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 0 size 320x240 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 0 size 320x240 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 0 size 320x240 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 1 size 320x240 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 1 size 320x240 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 1 size 320x240 zoom 2 style -1720747354
+phone> aknenv: layout:   pack id 2 size 320x240 zoom 0 style -1720747354
+phone> aknenv: layout:   pack id 2 size 320x240 zoom 1 style -1720747354
+phone> aknenv: layout:   pack id 2 size 320x240 zoom 2 style -1720747354
+phone> aknenv: CleanupStack::PopAndDestroy(refs);
+phone> aknenv: TLinearOrder<LayoutPack::CInstance> order( CompareLayoutPacks );
+phone> aknenv: bestPacks->Sort(order);
+phone> aknenv: count = bestPacks->Count();
+phone> aknenv: load: TSecureId thisProcessId = process.SecureId();
+phone> aknenv: load: TCdlRef cdlFontRef = CDL_Font::CustomisationInstance().Ref()
+phone> aknenv: load: CCdlRefs* allRefs = CCdlRefs::NewLC();
+phone> aknenv: load: CCdlRefs* packRefs = CdlExplorerUtils::CreateRefsLC(*pack, p
+phone> aknenv: load: allRefs->AppendL(*packRefs);
+phone> aknenv: load: CdlEngine::SetLocalStateL(*allRefs);
+phone> cdldiag: set local state: 8 interfaces
+phone> cdldiag:  interface 1020384e
+phone> cdldiag:   load 1020384e/1
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 10285822
+phone> cdldiag:   load 10285822/4
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 10204fc6
+phone> cdldiag:   load 10204fc6/5
+phone> cdldiag:   loaded
+phone> cdldiag:   load 10204fc6/6
+phone> cdldiag:   loaded
+phone> cdldiag:   load 10204fc6/12
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 101fe1dd
+phone> cdldiag:   load 101fe1dd/0
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 101ff6c7
+phone> cdldiag:   load 101ff6c7/2
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 102045dc
+phone> cdldiag:   load 102045dc/3
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 1020384f
+phone> cdldiag:   load 1020384f/2
+phone> cdldiag:   loaded
+phone> cdldiag:  interface 01005c19
+phone> cdldiag:   load 01005c19/4
+phone> cdldiag:   loaded
+phone> cdldiag: local state set (err 0), notifying observers
+phone> cdldiag: observers done
+phone> aknenv: load: iEikonEnv->ScreenDevice()->SetScreenSizeAndRotation(aScreenM
+phone> aknenv: load: SetConeFontSizeArrayL();
+phone> aknenv: load: iEikonEnv->UpdateSystemFontsL();
+phone> aknenv: CleanupStack::PopAndDestroy();
+phone> aknenv: load: CleanupStack::PopAndDestroy();?// CleanupLayoutPacks
+phone> aknenv: AssertLayoutLoaded();
+phone> aknenv: iLayout = &AknLayout::CustomisationInstance();
+phone> eikenv: const TBool isEiksrv = IsEiksrvThread();
+phone> eikenv: InitColorSchemeL();
+phone> eikenv: LoadParserListL();
+phone> eikenv: iLafEnv = new(ELeave) CEikLafEnv();
+phone> eikenv: iEditableControlStandardHeight = LafEnv::EditableControlStandardHeight
+phone> eikenv: InitSystemBitmapsL();
+phone> eikenv: iWgName = CApaWindowGroupName::NewL(iWsSession);
+phone> eikenv: ReadResourceL(iNudgeChars,R_EIK_TBUF_NUDGE_CHARS);
+phone> eikenv: iVirtualCursor.SetCursorStateL(TEikVirtualCursor::EOff, *this);
+phone> eikenv: LoadLibrariesL();
+phone> eikenv: iLogicalBorderProxy = new(ELeave) CEikLogicalBorderProxy();
+phone> eikenv: GulTls::SetLogicalBorder(iLogicalBorderProxy);
+phone> eikenv: iOOMErrorText = AllocReadResourceL(iSystemResourceFileOffset+1-KErrNoM
+phone> eikenv: InitInfoMsgL();
+phone> eikenv: SetAppStartupInstrumentationEventIdBaseL(aCommandLine.AppStartupInstru
+phone> eikenv: iProcess = CEikProcess::NewL(iFsSession, aCommandLine.ParentProcessId(
+phone> eikenv: const TUint serverDifferentiator = aCommandLine.ServerRequired();
+phone> eikenv: CEikDocument& doc = *static_cast<CEikDocument*>(iProcess->AddNewDocume
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702fb0) - START - op code: 0006, client: DEdit.exe[a0004641]0001::DEdit
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702fb0) - END - op code: 0006, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702fb0) - START - op code: 0007, client: DEdit.exe[a0004641]0001::DEdit
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702fb0) - END - op code: 0007, completeMessage: 1
+phone> eikenv: iProcess->SetMainDocument(&doc);
+phone> eikenv: UpdateTaskNameL();
+phone> eikenv: doc.PrepareToEditL();
+phone> aknappui: TInt skinParamErr = KErrNone;
+phone> aknappui: TRAPD( skinErr, AknsUtils::InitSkinSupportL() );
+phone> aknappui: TRAPD( allocErr, DecideWsClientBufferSizesL() );
+phone> aknappui: CAknAppUiBase::BaseConstructL(aAppUiFlags);
+phone> aknappui: iEikonEnv->RootWin().EnableScreenChangeEvents();
+phone> aknappui: iAppUiBaseExtension->iApplicationRect = iCoeEnv->ScreenDevice()->SizeI
+phone> aknappui: CRepository* repository = NULL;
+phone> aknappui: TRAPD(ret, repository = CRepository::NewL(KCRUidAvkon));
+phone> aknappui: TInt orientationFlags = aAppUiFlags;
+phone> aknappui: CRepository* defaultOrientationCr = NULL;
+phone> aknappui: TRAPD( err, defaultOrientationCr = CRepository::NewL( KCRUidDefaultApp
+phone> aknappui: iAknFlags.Assign(EOrientationSpecified, orientationFlags&EAppOrientati
+phone> aknappui: iAknFlags.Assign(EOrientationLandscape, orientationFlags&EAppOrientati
+phone> aknappui: iAknFlags.Assign(EOrientationAutomatic, orientationFlags&EAppOrientati
+phone> aknappui: iAknFlags.Assign(EMSKEnabled, aAppUiFlags&EAknEnableMSKflag);
+phone> aknappui: TInt compaScreenMode = KErrNotFound;
+phone> aknappui: TBool screenModeChanged = EFalse;
+phone> aknappui: delete repository; repository = NULL;
+phone> aknappui: CEikAppUi::BaseConstructL( aAppUiFlags );
+phone> eikappui: TWsEvent event;
+phone> eikappui: event.SetType(EEventNull);
+phone> eikappui: MEikAppUiFactory* appUiFactory = iEikonEnv->AppUiFactory(*this);
+phone> eikappui: ASSERT(appUiFactory);
+phone> eikappui: iContainerAppUi = static_cast<CEikAppUi*>(iCoeEnv->SetAppUi(this));
+phone> eikappui: iAppUiExtra = new (ELeave) CEikAppUiExtra(*this);
+phone> eikappui: CCoeAppUi::ConstructL(iContainerAppUi);
+phone> eikappui: HandleApplicationSpecificEventL( KEikPostCoeAppUiConstructL, event );
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0044, client: DEd[a0004641]0001::DEd
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0044, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - START - op code: 0006, client: DEd[a0004641]0001::DEd
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00701e08) - END - op code: 0006, completeMessage: 1
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702fb0) - START - op code: 0006, client: DEd[a0004641]0001::DEd
+phone> [Apparc] CApaAppListServSession::ServiceL(0x00702fb0) - END - op code: 0006, completeMessage: 1
+phone> eikcba: BaseConstructL();
+phone> eikcba: iExtension = CEikCbaExtension::NewL( *this );
+phone> eikcba: iExtension->UpdateSoftkeyFrameL( EFalse );
+phone> eikcba: CRepository* cenRep = NULL;
+phone> eikcba: TRAPD(err, cenRep = CRepository::NewL( KCRUidAvkon ));
+phone> eikcba: RWindow& window = Window();
+phone> eikcba: window.SetPointerGrab(ETrue);
+phone> eikcba: EnableDragEvents();
+phone> eikcba: window.SetShadowDisabled(ETrue);
+phone> eikcba: CEikControlGroup::ConstructL(CEikControlGroup::EFromBottomLeft, CEikCo
+phone> eikcba: SetLengthInPixels(iAvkonAppUi->ApplicationRect().Width());
+phone> eikcba: SetNumberOfLines(1, ETrue);
+phone> eikcba: iBrushAndPenContext = CCoeBrushAndPenContext::NewL();
+phone> eikcba: CheckSkinAndUpdateContext();
+phone> eikcba: iBrushAndPenContext->SetBrushColor(iEikonEnv->ControlColor(EColorToolb
+phone> eikcba: iBrushAndPenContext->SetPenColor(iEikonEnv->ControlColor(EColorToolbar
+phone> eikcba: SetControlContext(iBrushAndPenContext);
+phone> eikcba: iEikonEnv->EikAppUi()->AddToStackL(this, ECoeStackPriorityCba, ECoeSta
+phone> eikcba: UpdateFonts();
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> eikcba: SetMSKVisibility( MskAllowed() );
+phone> eikcba: CreateScrollBarFrameL();
+phone> eikcba: TGulAlignmentValue anAlignment[3] = {EHLeftVCenter, EHRightVCenter, EH
+phone> eikcba: iCbaFlags = aReader.ReadInt32();
+phone> eikcba: iSize.iWidth = aReader.ReadInt16();
+phone> eikcba: aReader.ReadInt32();
+phone> eikcba: TInt count = Min(aReader.ReadInt16(), MaxCommands());
+phone> eikcba: __ASSERT_DEBUG(iControlArray->Count() <= count + 2, Panic(EEikPanicCBA
+phone> eikcba: InsertScrollBarL();
+phone> eikcba: iMSKset = ETrue;
+phone> eikcba: SetBoundingRect(TRect());
+phone> eikcba: SetFadeState();
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> eikcba: SetFadeState();
+phone> eikappui: iCoeEnv->AddMessageObserverL(*this);
+phone> eikappui: iEikonEnv->PostAppUiInitializeL();
+phone> eikappui: iCoeEnv->RootWin().EnableScreenChangeEvents();
+phone> aknappui: iAvkonEnv->TransitionEvent(KAknTransitionEventFlags);
+phone> aknappui: iEventMonitor = CAknWsEventMonitor::NewL();
+phone> aknappui: User::LeaveIfError( allocErr );
+phone> aknappui: User::LeaveIfError( skinParamErr );
+phone> aknappui: User::LeaveIfError( skinErr );
+phone> aknappui: TInt uid = KErrNotFound;
+phone> aknappui: ReplaceKeySoundsL(uid);
+phone> aknappui: AddViewDeactivationObserverL(this);
+phone> aknappui: iAppShutter = CAknAppShutter::NewL(*iEikonEnv, this, &iAppShutter);
+phone> aknappui: AddViewActivationObserverL(iExtension);
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'aknskinsrv.exe[10207114]0001::!AknSkinServer'
+phone> eikenv: CEikAppUi& appUi = *EikAppUi();
+phone> eikenv: const TBool runAppWithoutViews = (command==EApaCommandRunWithoutViews 
+phone> eikenv: const TBool doOpen = appUi.ProcessCommandParametersL(const_cast<CApaCo
+phone> eikedwin: iEdwin = aEdwin;
+phone> eikedwin: iFormAccessor = new (ELeave) CAknEdwinFormAccessor(aEdwin);
+phone> eikedwin: iFormCursorModifier = CFormCursorModifier::NewL(aEdwin->TextView(), aE
+phone> eikedwin: iPictographInterface = CAknPictographInterface::NewL( *aEdwin, iPictog
+phone> eikedwin: iExtendedInputCapabilities = CAknExtendedInputCapabilities::NewL();
+phone> eikedwin: iPtSuppressor = CAknPointerEventSuppressor::NewL();
+phone> eikedwin: TRAPD(err, iCenRep = CRepository::NewL(KCRUidAknFep));
+phone> eikedwin: iSmileyWrap = new ( ELeave ) CSmileyCustomWrap;
+phone> eikedwin: iEdwinUserFlags |= aEdwinFlags;
+phone> eikedwin: CalculateWidth(aWidthInChars);
+phone> eikedwin: iTextLimit=aTextLimit;
+phone> eikedwin: iNumberOfLines=aNumberOfLines;
+phone> eikedwin: BaseConstructL();
+phone> eikedwin: CancelFepTransaction();
+phone> eikedwin: iText=globalText;
+phone> eikedwin: CreateLayoutL(globalText);
+phone> eikedwin: SetHeightForNumOfLinesL();
+phone> eikedwin: DoCreateCustomDrawL();
+phone> eikedwin: EnableCcpuSupportL(ETrue);
+phone> eikedwin: SetVKBStatus();
+phone> [lcd] ticks 0x00000064
+phone> [lcd] frames 0x00000032
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0xffffffff
+phone> 0x00000000
+phone> [kpd] key 0x00021032
+phone> [kpd] key 0x00021032
+phone> [lcd] ticks 0x000000c8
+phone> [lcd] frames 0x00000064
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0xffffffff
+phone> 0x00000000
+phone> [kpd] key 0x00011033
+phone> [lcd] ticks 0x0000012c
+phone> [lcd] frames 0x00000096
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0xffffffff
+phone> 0x00000000
+phone> [kpd] key 0x00001030
+phone> [kpd] key 0x0000002a
+phone> [kpd] key 0x00003023
+phone> [lcd] ticks 0x00000190
+phone> [lcd] frames 0x000000c8
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0xffffffff
+phone> 0x00000000
+phone> [kpd] key 0x00002008
+phone> [lcd] ticks 0x000001f4
+phone> [lcd] frames 0x000000fa
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0xffffffff
+phone> 0x00000000
+phone> [kpd] key 0x00043009
+phone> [kpd] key 0x0003200d
+phone> [kpd] key 0x00042004
+phone> [lcd] ticks 0x00000258
+phone> [lcd] frames 0x0000012c
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0xffffffff
+phone> 0x00000000
+phone> [kpd] key 0x00031005
+phone> [kpd] key 0x00033007
+phone> [lcd] ticks 0x000002bc
+phone> [lcd] frames 0x0000015e
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0xffffffff
+phone> 0x00000000
+phone> [lcd] ticks 0x00000320
+phone> [lcd] frames 0x00000190
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0xffffffff
+phone> 0x00000000
+  usb: USB read error 0xe00002ed — pipe reset, continuing
+error: USB error: USB read could not be restarted (Unable to allocate IOData Buffer.); device disconnected?

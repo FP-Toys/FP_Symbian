@@ -1,3 +1,4 @@
+/* FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE. */
 /* symprobe: what does a Symbian (EKA2) baseport need to know about the UMS9117?
  *   libc_server -- [phone options] symprobe
  * Stage S2 of FP_Symbian. Read-only, except for one temporary MMU section entry

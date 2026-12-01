@@ -1,0 +1,22 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpedit.mmp -- FP_Symbian's text editor, around CEikEdwin (fpedit.cpp says what it does)
+#include <platform_paths.hrh>
+TARGET          fpedit.exe
+TARGETTYPE      exe
+UID             0x100039CE 0xE0FB0035
+VENDORID        0
+CAPABILITY      None
+EPOCSTACKSIZE   0x5000
+EPOCHEAPSIZE    0x10000 0x800000
+SOURCEPATH      .
+SOURCE          fpedit.cpp
+USERINCLUDE     . ../common
+APP_LAYER_SYSTEMINCLUDE
+MW_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.appsupport/appfw/apparchitecture/inc
+LIBRARY         euser.lib efsrv.lib apparc.lib cone.lib eikcore.lib eikcoctl.lib avkon.lib ws32.lib gdi.lib
+LIBRARY         charconv.lib
+START RESOURCE  fpedit_reg.rss
+TARGETPATH      \private\10003a3f\apps
+END

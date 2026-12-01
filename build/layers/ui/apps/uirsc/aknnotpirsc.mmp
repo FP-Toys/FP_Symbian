@@ -1,0 +1,20 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// aknnotpirsc.mmp -- resources only: z:\resource\aknnotpi.rsc and aknnotpi.rsg (akncapserver includes it).
+// Replaces the rsc_only use of AknNotifyPlugin2.mmp: that mmp is a PLUGIN, so the build also wrote an ECOM
+// registration (resource\plugins\rsc_aknnotpi.rsc) for a DLL that is not in the ROM. Include paths as there.
+#include <platform_paths.hrh>
+TARGET          aknnotpirsc.dll
+TARGETTYPE      dll
+UID             0x1000008D 0x10000000
+SOURCEPATH      ../../oss.FCL.sf.mw.classicui/uifw/AknGlobalUI/notpisrc
+USERINCLUDE     ../../oss.FCL.sf.mw.classicui/inc
+USERINCLUDE     ../../oss.FCL.sf.mw.classicui/uifw/inc
+USERINCLUDE     ../../oss.FCL.sf.mw.classicui/uifw/AknGlobalUI/CommonInc
+USERINCLUDE     ../../oss.FCL.sf.mw.classicui/uifw/AknGlobalUI/notpiinc
+USERINCLUDE     /sf/mw/classicui/classicui_plat/extended_notifiers_api/inc
+USERINCLUDE     /sf/mw/classicui/classicui_plat/notifiers_api/inc
+MW_LAYER_SYSTEMINCLUDE
+START RESOURCE  aknnotpi.rss
+HEADER
+TARGETPATH      resource
+END

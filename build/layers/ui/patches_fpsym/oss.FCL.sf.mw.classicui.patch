@@ -1,0 +1,25 @@
+--- a/uifw/AknGlobalUI/AknCapServer/src/AknCapServerEntry.cpp
++++ b/uifw/AknGlobalUI/AknCapServer/src/AknCapServerEntry.cpp
+@@ -283,7 +283,10 @@
+     // install default FEP if none set before
+     if (iEikonEnv->FepUid() == KNullUid)
+         {
+-        iEikonEnv->InstallFepL(TUid::Uid(0x101FD65A));
++        // FP_Symbian (2026-11-30): FP_Symbian's FEP (apps/fpfep, implementation 0xE0FB0021) in place of AknFep
++        // (0x101FD65A), which this build does not have: CONE loads the installed FEP into every application, and
++        // with AknFep named here none was loaded (no multi-tap, the right soft key never deleted)
++        iEikonEnv->InstallFepL(TUid::Uid(0xE0FB0021));
+         }
+     
+     // define and set the PS key listing installed languages
+--- a/uifw/uiklaf/resource/EIKPRIV.RSS
++++ b/uifw/uiklaf/resource/EIKPRIV.RSS
+@@ -48,7 +48,7 @@
+ 
+ RESOURCE FEP_DEFAULT_DATA r_eik_fep_default_data
+ 	{
+-	filenameofdll=""; // NeoSymbian: no FEP (was "::101FD65A", AknFep, not built: loading it failed every app)
++	filenameofdll="::E0FB0021"; // FP_Symbian (2026-11-30): apps/fpfep (NeoSymbian had none; the release: AknFep, ::101FD65A)
+ 
+ 	onkeydata=FEP_ON_OR_OFF_KEY_DATA
+ 		{

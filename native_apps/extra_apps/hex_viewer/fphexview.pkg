@@ -1,0 +1,4 @@
+UID=0xE0FB0070
+NAME=HexView
+EXE=fphexview.exe
+REG=fphexview_reg.rsc

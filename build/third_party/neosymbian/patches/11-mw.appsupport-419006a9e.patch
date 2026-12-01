@@ -1,0 +1,43 @@
+From 419006a9ecea125e949fb3802eb3795521e7b58d Mon Sep 17 00:00:00 2001
+From: Vachagan <vachagan.grigoryan@outlook.com>
+Date: Sat, 14 Nov 2026 16:48:36 +0400
+Subject: [PATCH] AppArc: the installation monitor consumes its cancelled
+ subscription
+
+When the software installer's property (KUidSoftwareInstallKey) is not defined, DoStart subscribed, failed to Get,
+and cancelled without waiting: the cancel completed iStatus (KErrCancel) with no active object set active for it, so
+the AppArc server's scheduler panicked with a stray signal (E32USER-CBase 46) at start-up. NeoSymbian has no
+software installer to define that property. DoStart now waits for the cancelled request.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ appfw/apparchitecture/apfile/apinstallationmonitor.cpp | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/appfw/apparchitecture/apfile/apinstallationmonitor.cpp b/appfw/apparchitecture/apfile/apinstallationmonitor.cpp
+index 0ff04f4..560c893 100644
+--- a/appfw/apparchitecture/apfile/apinstallationmonitor.cpp
++++ b/appfw/apparchitecture/apfile/apinstallationmonitor.cpp
+@@ -4,12 +4,12 @@
+ // under the terms of "Eclipse Public License v1.0"
+ // which accompanies this distribution, and is available
+ // at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-//
++// SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ // Initial Contributors:
+ // Nokia Corporation - initial contribution.
+ //
+ // Contributors:
+-//
++// The NeoSymbian Authors (2026): DoStart consumes the cancelled subscription (no stray signal).
+ // Description:
+ // apinstallationmonitor.cpp
+ //
+@@ -98,6 +98,7 @@ void CApaAppInstallationMonitor::DoStart()
+ 	else
+ 		{
+ 		iSwisProperty.Cancel();
++		User::WaitForRequest(iStatus);	// the cancel completes iStatus, and no active object owns that signal
+ 		}
+ 	}
+ 

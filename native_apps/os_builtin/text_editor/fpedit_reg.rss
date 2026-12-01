@@ -1,0 +1,13 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpedit_reg.rss -- the text editor's application registration: it opens text/plain documents
+#include <appinfo.rh>
+UID2 KUidAppRegistrationResourceFile
+UID3 0xE0FB0035
+RESOURCE APP_REGISTRATION_INFO
+	{
+	app_file = "fpedit";
+	datatype_list =
+		{
+		DATATYPE { priority = EDataTypePriorityHigh; type = "text/plain"; }
+		};
+	}

@@ -1,3 +1,4 @@
+/* FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE. */
 /* no_usif.h -- FP_Symbian ui layer: build the application architecture without USIF.
  *
  * The product variant (Symbian_OS_tb102sf.hrh) defines SYMBIAN_UNIVERSAL_INSTALL_FRAMEWORK, and with it apparc's

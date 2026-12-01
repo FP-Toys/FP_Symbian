@@ -1,0 +1,41 @@
+From 3bc924619fcc7ed40559b632077a529ce5233844 Mon Sep 17 00:00:00 2001
+From: Vachagan <vachagan.grigoryan@outlook.com>
+Date: Sun, 15 Nov 2026 13:00:31 +0400
+Subject: [PATCH] loader: old apps (RAM-loaded EXEs) get a 64 KB stack at least
+
+RVCT's default main-thread stack is 8 KB, enough for Nokia's RVCT-built
+Avkon but not for ours, built with GCC (CEikStatusPaneLayoutTree::
+AknLayoutRect alone takes a 4.8 KB frame). Frozen Bubble (8 KB)
+overflowed into KERN-EXEC 3 while laying out its status pane. ROM
+images keep their own sizes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ userlibandfileserver/fileserver/sfile/sf_lepoc.cpp | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/userlibandfileserver/fileserver/sfile/sf_lepoc.cpp b/userlibandfileserver/fileserver/sfile/sf_lepoc.cpp
+index f5005d05..187d27f9 100644
+--- a/userlibandfileserver/fileserver/sfile/sf_lepoc.cpp
++++ b/userlibandfileserver/fileserver/sfile/sf_lepoc.cpp
+@@ -9,7 +9,7 @@
+ // Nokia Corporation - initial contribution.
+ //
+ // Contributors:
+-// The NeoSymbian Authors (2026): ELF-format import words carry an addend in their top half; the import checks use the ordinal.
++// The NeoSymbian Authors (2026): ELF-format import words carry an addend in their top half; the import checks use the ordinal; old apps get a 64 KB stack at least.
+ // Description:
+ // f32\sfile\sf_lepoc.cpp
+ // 
+@@ -1313,6 +1313,11 @@ TInt E32Image::LoadProcess(const RLdrReq& aReq)
+ 	
+ 	if(iStackSize < aReq.iMinStackSize)
+ 		iStackSize=aReq.iMinStackSize;		// If the process required larger stack than the default.
++	// NeoSymbian: a RAM-loaded EXE (an old .sis app) gets 64 KB of stack at least. RVCT's default is 8 KB, enough for
++	// Nokia's RVCT-built Avkon but not for ours (GCC): Frozen Bubble overflowed in CEikStatusPaneLayoutTree.
++	const TInt KNeoMinStackSize = 0x10000;
++	if (!iRomImageHeader && iStackSize < KNeoMinStackSize)
++		iStackSize = KNeoMinStackSize;
+ 
+ 	//initialise to zero
+ #ifdef _DEBUG

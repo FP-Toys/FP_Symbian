@@ -1,0 +1,272 @@
+commit f464fbdd3fddfd434d59d737e8324d1e1a81cc2c
+Author: Vachagan <vachagan.grigoryan@outlook.com>
+Date:   Sat Nov 14 00:38:33 2026 +0400
+
+    WIP: runtime for RVCT-built binaries (drtaeabi, dfpaeabi, scppnwdl), unwind tables in our images, SIS files on Z:
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/emitter/build_euser_device.py b/emitter/build_euser_device.py
+index ed17ec4..4e85654 100644
+--- a/emitter/build_euser_device.py
++++ b/emitter/build_euser_device.py
+@@ -65,6 +65,7 @@ DEVICE_EXTRA_SOURCES = [
+     os.path.join(_EU, "us_ref.cpp"),          # RRefBase (Alloc/Copy/Free)
+     os.path.join(_EU, "locmapping.cpp"),      # LocaleMapping: the distinct-locale-model language -> 3-DLL table
+     os.path.join(BE.ED, "cxx_rt_dev.cpp"),    # sized operator delete + __cxa_pure_virtual
++    os.path.join(BE.REPO, "toolchain", "dll_rt", "unwind_markers.cpp"),   # unwind tables' personality markers
+     # the graphical stack's euser needs: CPolicyServer (fbserv + wserv are policy servers), RMsgQueueBase (ws32/wserv
+     # event queues), Power (wserv's power-event handling)
+     os.path.join(_EU, "cbase", "ub_polsvr.cpp"),
+@@ -133,6 +134,8 @@ def main() -> int:
+     workdir = BE.workdir("euser")
+ 
+     defmap = parse_def(BE.DEF_PATH)
++    # unwind tables: an old RVCT binary's TRAP (a C++ catch) unwinds a leave through euser's frames (User::Leave)
++    os.environ["SYMCC_UNWIND"] = "1"
+     elf_blob, exportable, stubbed = BE.compile_and_link(
+         workdir, sources=DEVICE_SOURCES, fillin=DEVICE_FILLIN,
+         extra_flags=_extra_flags)
+@@ -185,7 +188,8 @@ def main() -> int:
+                     data=ext.data, data_base=ext.data_base, bss_size=ext.bss_size,
+                     data_relocs=ext.data_relocs,
+                     code_reloc_types=ext.code_reloc_types,
+-                    data_reloc_types=ext.data_reloc_types)
++                    data_reloc_types=ext.data_reloc_types,
++                    exception_desc=ext.exception_desc)
+     with open(out_path, "wb") as fh:
+         fh.write(img)
+     print(f"\nWrote {out_path} ({len(img)} bytes)")
+diff --git a/emitter/build_mmp.py b/emitter/build_mmp.py
+index 3c82d12..55b69cc 100644
+--- a/emitter/build_mmp.py
++++ b/emitter/build_mmp.py
+@@ -278,11 +278,14 @@ def build(key: str, rsc_only: bool = False) -> int:
+     rtti = comp.get("rtti", False)
+     if rtti:
+         flags.append("-frtti")
+-    env = dict(os.environ, SYMCC_ARM="1")
++    env = dict(os.environ, SYMCC_ARM="1", SYMCC_UNWIND="1")
+     drop = {d.lower() for d in comp.get("drop", [])}
+     srcs = [] if comp.get("nosrc") else [s for s in m.sources if os.path.basename(s).lower() not in drop]
+     srcs += [os.path.join(REPO, e) for e in comp.get("extra", [])]
+-    rt = [GCCHELP, os.path.join(RT, "dll_crt.cpp"), os.path.join(BE.ED, "unimpl_export.cpp")]
++    rt = [*([] if comp.get("no_gcchelp") else [GCCHELP]), os.path.join(RT, "dll_crt.cpp"),
++          os.path.join(BE.ED, "unimpl_export.cpp")]
++    if not comp.get("unwinder"):     # drtaeabi exports libgcc's real personality routines
++        rt.append(os.path.join(RT, "unwind_markers.cpp"))
+     if not m.is_exe:
+         # edllstub.lib (every DLL links it): the REAL Dll::Tls/SetTls/FreeTls + Dll::FileName
+         rt += [os.path.join(BE.B, "euser", "epoc", "up_dll_tls.cpp"),
+@@ -369,6 +372,8 @@ def build(key: str, rsc_only: bool = False) -> int:
+         print("  ! no .def found -- DLL would export nothing")
+         return 1
+     defined = BE._nm("--defined-only", *objs)
++    if comp.get("export_archives"):     # drtaeabi/dfpaeabi: the runtime's exports live in the archives (-u pulls them)
++        defined |= BE._nm("--defined-only", *([_libsupcxx()] if rtti else []), BE._libgcc())
+     exportable = sorted(set(defmap.by_ordinal.values()) & defined) if defmap else []
+     # .def names in RVCT's spelling of an extern "C" function type: alias them to GCC's symbol (--defsym below)
+     y_alias = {n: gcc_mangled(n) for n in (defmap.by_ordinal.values() if defmap else [])
+@@ -497,7 +502,7 @@ def build(key: str, rsc_only: bool = False) -> int:
+                     imports=import_list, code_relocs=ext.code_relocs, code_base=ext.code_base,
+                     data=ext.data, data_base=ext.data_base, bss_size=ext.bss_size,
+                     data_relocs=ext.data_relocs, code_reloc_types=ext.code_reloc_types,
+-                    data_reloc_types=ext.data_reloc_types, **kw)
++                    data_reloc_types=ext.data_reloc_types, exception_desc=ext.exception_desc, **kw)
+     out_path = os.path.join(HERE, rom)
+     with open(out_path, "wb") as fh:
+         fh.write(img)
+diff --git a/emitter/e32image.py b/emitter/e32image.py
+index 5e1fefb..6929d1d 100644
+--- a/emitter/e32image.py
++++ b/emitter/e32image.py
+@@ -307,7 +307,8 @@ def build_dll(code: bytes, exports: list[int], *,
+               code_reloc_types=None, data_reloc_types=None,
+               exe: bool = False, stack_size: int | None = None,
+               heap_min: int | None = None, heap_max: int | None = None,
+-              priority: int | None = None, module_version: int = 0x000A0000) -> bytes:
++              priority: int | None = None, module_version: int = 0x000A0000,
++              exception_desc: int = 0) -> bytes:
+     """Assemble a DLL E32Image with an export table.
+ 
+       * uid1 = UID1_DLL (0x10000079); the UID checksum is recomputed from it.
+@@ -418,6 +419,8 @@ def build_dll(code: bytes, exports: list[int], *,
+     hdr.data_reloc_offset = data_reloc_offset
+     hdr.export_dir_offset = export_dir_offset if exports else 0
+     hdr.export_dir_count = len(exports)
++    # iExceptionDescriptor: the descriptor's code offset | 1 (elf.extract appends it after the unwind tables)
++    hdr.exception_des = (exception_desc | 1) if exception_desc else 0
+ 
+     body = bytearray()
+     body += hdr.pack()
+diff --git a/emitter/efile.ld b/emitter/efile.ld
+index 2607f6a..32e5828 100644
+--- a/emitter/efile.ld
++++ b/emitter/efile.ld
+@@ -8,7 +8,7 @@ ENTRY(_E32Startup)
+ SECTIONS {
+   . = 0x8000;
+   .text : {
+-    *(.text) *(.text.*) *(.rodata) *(.rodata.*)
++    *(.text) *(.text.*) *(.rodata) *(.rodata.*) *(.ARM.extab*)
+     . = ALIGN(4);
+     __init_array_start = .;
+     KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*)))
+@@ -24,9 +24,11 @@ SECTIONS {
+      link VMA were only 4-aligned the shift would 4-skew all 8-byte-aligned
+      objects and the euser atomics' alignment check (ldrexd) faults — seen live
+      as a DFSR=1 abort in __e32_atomic_cas_ord64 from RReadWriteLock::ReadLock. */
++  /* NeoSymbian: the unwind index, its own output section so ld sorts it (SHF_LINK_ORDER); elf.extract appends it
++     to the code with a TExceptionDescriptor (C++ exceptions of old RVCT binaries unwind through our frames) */
++  .ARM.exidx : { __exidx_start = .; *(.ARM.exidx*) __exidx_end = .; }
+   . = ALIGN(8);
+   .data : { *(.data) *(.data.*) }
+   .bss  : { *(.bss) *(.bss.*) *(COMMON) }
+-  /DISCARD/ : { *(.ARM.attributes) *(.comment) *(.note*)
+-                *(.ARM.exidx*) *(.ARM.extab*) }
++  /DISCARD/ : { *(.ARM.attributes) *(.comment) *(.note*) }
+ }
+diff --git a/emitter/elf.py b/emitter/elf.py
+index 5536a6f..050aaa4 100644
+--- a/emitter/elf.py
++++ b/emitter/elf.py
+@@ -100,6 +100,8 @@ class Extracted:
+     # word becomes an E32 import slot (ordinal | addend<<16), NOT a text reloc.
+     data_import_sites: dict[str, list] = field(default_factory=dict)
+     code_align: int = 4
++    # code offset of the TExceptionDescriptor appended after .ARM.exidx (0: the image has no unwind tables)
++    exception_desc: int = 0
+     data_align: int = 4
+ 
+ 
+@@ -196,6 +198,23 @@ def extract(blob: bytes, data_imports=frozenset()) -> Extracted:
+ 
+     code_base = text.addr
+     code_bytes = text.data
++    # The unwind tables (.ARM.exidx, its own output section right after .text so ld sorts it): appended to the code,
++    # then a TExceptionDescriptor (e32def_private.h: exidx base/limit, RO segment base/limit) -- four TEXT relocs, so
++    # the loader and rombuild relocate it like any pointer. The header's iExceptionDescriptor points at it; drtaeabi's
++    # unwinder finds a frame's table through UserSvr::ExceptionDescriptor (old RVCT binaries' TRAPs unwind through us).
++    exidx = elf.section(".ARM.exidx")
++    desc_words: list[int] = []
++    linked_code_end = code_base + len(code_bytes)
++    if exidx and exidx.size:
++        gap = exidx.addr - (code_base + len(code_bytes))
++        if not 0 <= gap < 64:
++            raise ValueError(f".ARM.exidx at 0x{exidx.addr:X} does not follow .text (gap {gap})")
++        code_bytes = code_bytes + bytes(gap) + exidx.data
++        code_bytes += bytes(-len(code_bytes) % 4)
++        linked_code_end = code_base + len(code_bytes)
++        desc_words = [len(code_bytes) + 4 * i for i in range(4)]
++        end = code_base + len(code_bytes) + 16
++        code_bytes += struct.pack("<4I", exidx.addr, exidx.addr + exidx.size, code_base, end)
+     data_bytes = data.data if data else b""
+     bss_size = bss.size if bss else 0
+     # The E32Image has only iDataSize + iBssSize: the loader zero-fills bss RIGHT AFTER the data. When
+@@ -215,8 +234,9 @@ def extract(blob: bytes, data_imports=frozenset()) -> Extracted:
+     else:
+         data_base = 0
+ 
+-    # Which VMA range is code vs data — to pick the delta selector per reloc.
+-    code_lo, code_hi = code_base, code_base + len(code_bytes)
++    # Which VMA range is code vs data — to pick the delta selector per reloc. Up to the linked code's end: the
++    # descriptor appended after the unwind tables has no ELF address (its bytes' VMAs are .data's)
++    code_lo, code_hi = code_base, linked_code_end
+     data_lo = data_base
+     data_hi = (bss.addr + bss.size) if bss else (data_base + (data.size if data else 0))
+ 
+@@ -226,6 +246,10 @@ def extract(blob: bytes, data_imports=frozenset()) -> Extracted:
+                     data_align=max(data.addralign if data else 1,
+                                    bss.addralign if bss else 1, 4))
+     ext.symbols = {s.name: s.value for s in elf.symbols if s.name}
++    if desc_words:
++        ext.exception_desc = desc_words[0]
++        ext.code_relocs += desc_words
++        ext.code_reloc_types.update(dict.fromkeys(desc_words, RELOC_TEXT))
+ 
+     def classify(value: int) -> int:
+         if code_lo <= value < code_hi:
+@@ -270,6 +294,9 @@ def extract(blob: bytes, data_imports=frozenset()) -> Extracted:
+             # S lives. Section symbols carry the section VMA, so they classify
+             # the same way. Fall back to the stored word only if S is 0.
+             s_val = elf.symbols[r.sym].value if r.sym < len(elf.symbols) else 0
++            if sym is not None and sym.name in ("__exidx_start", "__exidx_end"):
++                type_map[off] = RELOC_TEXT     # the unwind index's bounds: __exidx_end is the code's end exactly
++                continue
+             type_map[off] = classify(s_val or stored)
+ 
+     # A writable segment whose alignment (a page-aligned .bss) exceeds its start's offset: the loader places data at a
+diff --git a/emitter/euser.ld b/emitter/euser.ld
+index 96a04ef..b6cdae9 100644
+--- a/emitter/euser.ld
++++ b/emitter/euser.ld
+@@ -1,7 +1,10 @@
+ ENTRY(__unimpl_export)
+ SECTIONS {
+   . = 0x8000;
+-  .text : { *(.text) *(.text.*) *(.rodata) *(.rodata.*) *(.rodata) }
++  .text : { *(.text) *(.text.*) *(.rodata) *(.rodata.*) *(.rodata) *(.ARM.extab*) }
++  /* NeoSymbian: the unwind index, its own output section so ld sorts it (SHF_LINK_ORDER); elf.extract appends it
++     to the code with a TExceptionDescriptor (C++ exceptions of old RVCT binaries unwind through our frames) */
++  .ARM.exidx : { __exidx_start = .; *(.ARM.exidx*) __exidx_end = .; }
+   . = ALIGN(4);
+   .data : { *(.data) *(.data.*) }
+   .bss  : { *(.bss) *(.bss.*) *(COMMON) }
+diff --git a/emitter/mmp_dll.ld b/emitter/mmp_dll.ld
+index 436c6f2..abb8e22 100644
+--- a/emitter/mmp_dll.ld
++++ b/emitter/mmp_dll.ld
+@@ -7,7 +7,7 @@ SECTIONS {
+   . = 0x8000;
+   .text : {
+     *dll_entry.s.o(.text)
+-    *(.text) *(.text.*) *(.rodata) *(.rodata.*)
++    *(.text) *(.text.*) *(.rodata) *(.rodata.*) *(.ARM.extab*)
+     . = ALIGN(4);
+     __init_array_start = .;
+     KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*)))
+@@ -15,9 +15,11 @@ SECTIONS {
+     __init_array_end = .;
+     LONG(0)
+   }
++  /* NeoSymbian: the unwind index, its own output section so ld sorts it (SHF_LINK_ORDER); elf.extract appends it
++     to the code with a TExceptionDescriptor (C++ exceptions of old RVCT binaries unwind through our frames) */
++  .ARM.exidx : { __exidx_start = .; *(.ARM.exidx*) __exidx_end = .; }
+   . = ALIGN(8);
+   .data : { *(.data) *(.data.*) }
+   .bss  : { *(.bss) *(.bss.*) *(COMMON) }
+-  /DISCARD/ : { *(.ARM.attributes) *(.comment) *(.note*)
+-                *(.ARM.exidx*) *(.ARM.extab*) }
++  /DISCARD/ : { *(.ARM.attributes) *(.comment) *(.note*) }
+ }
+diff --git a/toolchain/dll_rt/unwind_markers.cpp b/toolchain/dll_rt/unwind_markers.cpp
+new file mode 100644
+index 0000000..3ecd10b
+--- /dev/null
++++ b/toolchain/dll_rt/unwind_markers.cpp
+@@ -0,0 +1,8 @@
++// SPDX-License-Identifier: Apache-2.0
++// The EHABI personality routines our unwind tables name. Each table entry carries an R_ARM_NONE dependency on
++// __aeabi_unwind_cpp_pr0/1/2 that is never called; these weak placeholders keep the link from pulling libgcc's
++// unwinder (and the C++ runtime it needs) into every image. The real routines are drtaeabi.dll's, which unwinds
++// old RVCT binaries' TRAPs through our frames (emitter/build_mmp.py leaves this file out of it).
++extern "C" __attribute__((weak)) void __aeabi_unwind_cpp_pr0() {}
++extern "C" __attribute__((weak)) void __aeabi_unwind_cpp_pr1() {}
++extern "C" __attribute__((weak)) void __aeabi_unwind_cpp_pr2() {}
+diff --git a/toolchain/symcc b/toolchain/symcc
+index 4e03d0d..121be14 100755
+--- a/toolchain/symcc
++++ b/toolchain/symcc
+@@ -16,8 +16,11 @@ KERNEL=0
+ if [ "${1:-}" = "-k" ]; then KERNEL=1; shift; fi
+ SRC="$1"; shift
+ # user side: -fstack-reuse=named_vars -- `TPckg<T> p(x.Id()); SendReceive(.., &p)` keeps the ADDRESS of a dead
+-# temporary; RVCT left such slots alone, GCC reuses them
++# temporary; RVCT left such slots alone, GCC reuses them.
+ USERFLAGS=(); [ "$KERNEL" = 1 ] || USERFLAGS=(-fstack-reuse=named_vars)
++# SYMCC_UNWIND=1 (euser, the mmp components): unwind tables (no exceptions of our own), so an old RVCT binary's TRAP
++# -- a C++ catch -- can unwind a leave through our frames; the image links toolchain/dll_rt/unwind_markers.cpp
++[ "$KERNEL" = 1 ] || [ -z "${SYMCC_UNWIND:-}" ] || USERFLAGS+=(-funwind-tables)
+ 
+ DEFS=(-D__SYMBIAN32__ -D__GCCE__ -D__EABI__ -D__MARM__ -D__MARM_ARMV5__ -D__EPOC32__ -D_UNICODE)
+ # Deliberately NO -D__GCC32__ (see toolchain/symbian_gcc_prefix.h).

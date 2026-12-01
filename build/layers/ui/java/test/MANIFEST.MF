@@ -1,0 +1,10 @@
+Manifest-Version: 1.0
+MIDlet-Name: FP Java Test
+MIDlet-Vendor: FP_Symbian
+MIDlet-Version: 1.2.3
+MIDlet-1: Nokia Test, , FpNokiaTest
+MIDlet-2: Game Test, , FpGameTest
+MicroEdition-Profile: MIDP-2.0
+MicroEdition-Configuration: CLDC-1.1
+Test-Key: hello from the
+  manifest

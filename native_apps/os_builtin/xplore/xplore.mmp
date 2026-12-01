@@ -1,0 +1,86 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// xplore.mmp -- X-plore (Lonely Cat Games' file manager for Symbian; the source: github.com/mice777/X-plore-Symbian,
+// Apache-2.0, "released to public domain in December 2015"), built as an ordinary S60 3rd edition EXE.
+//
+// Why (2026-11-30, docs/work-plan.md task 10, the user's request): X-plore in place of our file browser (fpfiles).
+// Its own S60 3rd build is not an mmp: Visual Studio rules link it into lcg32.bin, which Lcg32LoaderStub.exe loads
+// (Tools/Symbian/9.1/Link.bat). Its code has an ordinary E32Main for __SYMBIAN_3RD__ (SymbianAppStart.cpp), so here it
+// is an EXE: the sources of the Series 80 port's mmp (S80/xplore.mmp, a known working set), with the S60 3rd
+// edition's macros (S60, __SYMBIAN_3RD__, EXPLORER: LCG_rules.rules and X-plore.vcproj). The source tree is mounted at
+// /xplore (a checkout of the repository above, outside ours); src here is a copy of it that xplore-prep.py makes, with
+// its Windows #include lines fixed (an absolute SOURCEPATH would be taken from EPOCROOT anyway). E32Dll.cpp is left
+// out: a DLL's entry point, and this is an EXE. Socket.cpp (the network: commdb, SSL) and BtSend.cpp (Bluetooth
+// sending: OBEX) are left out too: neither is in this build, and what calls them gets link stubs.
+// The libraries: X-plore's own list (Link.bat) less those FP_Symbian has not (smcm, esock, commdb, btmanclient,
+// insock, alarmshared, ecam, apengine, profileeng, commonui, browserengine): what it imports from them becomes link
+// stubs (sending, the network, the camera), which panic only if called.
+#include <platform_paths.hrh>
+TARGET          Xplore.exe
+TARGETTYPE      exe
+UID             0x100039CE 0xA000B86E
+VENDORID        0
+CAPABILITY      None
+EPOCSTACKSIZE   0x8000
+EPOCHEAPSIZE    0x10000 0x1000000
+MACRO           S60
+MACRO           __SYMBIAN_3RD__
+MACRO           EXPLORER
+// FP_Symbian's (xplore-fpsym.patch): no messaging, contacts or calendar, profile engine, feature discovery
+MACRO           FPSYM_NO_MSG FPSYM_NO_PIM FPSYM_NO_PROFILE FPSYM_NO_FEATDISC
+// FP_Symbian's (xplore-fpsym.patch): packages (.sis .sisx .jar .jad) to fpinstall, text files to fpedit
+MACRO           FPSYM_INSTALLER
+
+// the platform library (LibSrc/Symbian + LibSrc/Common)
+SOURCEPATH      src/LibSrc/Common
+SOURCE          Base64.cpp Bits.cpp C_file_base.cpp C_math.cpp C_vector.cpp Cstr.cpp
+SOURCE          Fixed.cpp Md5.cpp Memory.cpp Network.cpp Profiler.cpp QuickSort.cpp RndGen.cpp
+SOURCE          SocketBase.cpp TextUtils.cpp Thread.cpp TimeDate.cpp TinyEncrypt.cpp Xml.cpp
+SOURCE          ZipCreate.cpp ZipRawFile.cpp ZipRead.cpp Graphics.cpp Image.cpp
+SOURCE          SoundBase.cpp SoundMixer.cpp Config.cpp Mode.cpp
+SOURCEPATH      src/LibSrc/Common/UserInterface
+SOURCE          About.cpp FatalError.cpp FormattedMessage.cpp InfoMessage.cpp MultiQuestion.cpp
+SOURCE          Question.cpp TextEdit.cpp TextEntry.cpp UserInterface.cpp
+SOURCEPATH      src/LibSrc/Symbian
+SOURCE          C_file.cpp Directory.cpp GlobalData.cpp Lang.cpp LogMan.cpp Panic.cpp
+SOURCE          SymbianAppStart.cpp System.cpp ThreadSymbian.cpp TickCount.cpp
+SOURCE          TimeDateSymbian.cpp Vibration.cpp IGraph.cpp Skins.cpp SndPlayer.cpp
+SOURCE          TextEditSymbian.cpp
+
+// the image loaders
+SOURCEPATH      src/LibSrc/ImgLib
+SOURCE          BMP/ImgLoadBMP.cpp GIF/ImgLoadGIF.cpp ICO/ImgLoadICO.cpp JPG/ImgLoadJPG.cpp
+SOURCE          PCX/ImgLoadPCX.cpp PNG/ImgLoadPNG.cpp PNG/Png.cpp PNG/PngError.cpp PNG/PngMem.cpp
+SOURCE          PNG/PngRead.cpp PNG/Pngrio.cpp PNG/Pngrtran.cpp PNG/Pngrutil.cpp PNG/PngSet.cpp
+SOURCE          PNG/PngTrans.cpp
+
+// the application
+SOURCEPATH      src/LcgApps/src
+SOURCE          AudioPreview.cpp FileBrowser.cpp Graphics.cpp ImageViewer.cpp Main.cpp
+SOURCE          Parser.cpp ScanDirs.cpp SimpleSoundPlayer.cpp Viewer.cpp
+SOURCE          Explorer/Explorer.cpp Explorer/Rar.cpp Explorer/VideoPreview.cpp
+
+USERINCLUDE     src/Include src/LibSrc/Symbian src/LibSrc/Common src/LcgApps/src
+USERINCLUDE     src/LcgApps/src/Explorer
+APP_LAYER_SYSTEMINCLUDE
+MW_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+
+LIBRARY         euser.lib drtaeabi.lib scppnwdl.lib eikcore.lib cone.lib apparc.lib ws32.lib efsrv.lib fbscli.lib
+LIBRARY         bitgdi.lib ezlib.lib bafl.lib gdi.lib dfpaeabi.lib mediaclientaudiostream.lib etel3rdparty.lib
+LIBRARY         ecom.lib scdv.lib apmime.lib apgrfx.lib hal.lib charconv.lib msgs.lib cntmodel.lib irobex.lib
+LIBRARY         eikcoctl.lib sdpdatabase.lib sdpagent.lib centralrepository.lib btextnotifiers.lib securesocket.lib
+LIBRARY         irda.lib fepbase.lib mediaclientaudio.lib bluetooth.lib eikctl.lib remconinterfacebase.lib
+LIBRARY         remconcoreapi.lib mmfdevsound.lib mmfserverbaseclasses.lib alarmclient.lib estlib.lib
+LIBRARY         mediaclientvideo.lib imageconversion.lib estor.lib calinterimapi.lib c32.lib egul.lib etext.lib
+LIBRARY         avkon.lib hwrmlightclient.lib aknswallpaperutils.lib featdiscovery.lib aknskins.lib ptiengine.lib
+LIBRARY         sendui.lib
+
+SOURCEPATH      .
+SOURCE          fpsym_xplore.cpp
+START RESOURCE  Xplore.rss
+TARGETPATH      \resource\apps
+END
+START RESOURCE  Xplore_reg.rss
+TARGETPATH      \private\10003a3f\apps
+END

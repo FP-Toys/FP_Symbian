@@ -1,0 +1,15 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpnonet.mmp -- FP_Symbian's socket server stand-in (fpnonet.cpp says what it is and why). ProtServ: its name
+// begins with '!', as the socket server's does.
+#include <platform_paths.hrh>
+TARGET          fpnonet.exe
+TARGETTYPE      exe
+UID             0 0xE0FB0038
+VENDORID        0
+CAPABILITY      ProtServ
+EPOCSTACKSIZE   0x2000
+EPOCHEAPSIZE    0x1000 0x10000
+SOURCEPATH      .
+SOURCE          fpnonet.cpp
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+LIBRARY         euser.lib

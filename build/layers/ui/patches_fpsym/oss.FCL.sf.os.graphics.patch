@@ -1,0 +1,166 @@
+--- a/windowing/windowserver/minigui/src/econswserv.cpp
++++ b/windowing/windowserver/minigui/src/econswserv.cpp
+@@ -112,7 +112,7 @@
+ private:	
+ 	// for CWsConsoleMux
+ 	TRequestStatus* ReadStatus();
+-	void SetKey(TUint aCode, TUint aModifier);
++	TBool SetKey(TUint aCode, TUint aModifier);
+ 
+ 	// internal
+ 	void ConstructL();
+@@ -152,6 +152,14 @@
+ 	// master console
+ 	CWsConsoleMux* iMux;
+ 	TRequestStatus* iReadStatus;
++
++	// FP_Symbian: multi-tap typing for eshell (SetKey says how)
++	TBuf8<8> iPending;			// characters still to give, one per Read (after the Backspace of a repeated tap, or "exit")
++	TInt iLineLen;				// characters typed on eshell's line since the last Enter (right soft key on an empty line = exit)
++	TInt iTapKey;				// the last tapped key (0..9, 10 = '*'), -1 none
++	TInt iTap;					// the character of that key
++	TTime iTapTime;
++	TBool iTapDigits;			// digits mode ('#')
+ 	};
+ 
+ //
+@@ -340,9 +348,8 @@
+ 			
+ 			iWs.GetEvent(event);
+ 			}
+-		while (event.Type() != EEventKey);
+-		
+-		aConsole->SetKey(event.Key()->iCode, event.Key()->iModifiers);
++		while (event.Type() != EEventKey || !aConsole->SetKey(event.Key()->iCode, event.Key()->iModifiers));
++
+ 		TRequestStatus* pS = aConsole->ReadStatus();
+ 		User::RequestComplete(pS, KErrNone);
+ 		}
+@@ -360,9 +367,8 @@
+ 	TWsEvent event;
+ 	iWs.GetEvent(event);
+ 
+-	if (event.Type() == EEventKey)
++	if (event.Type() == EEventKey && iConsole->SetKey(event.Key()->iCode, event.Key()->iModifiers))
+ 		{
+-		iConsole->SetKey(event.Key()->iCode, event.Key()->iModifiers);
+ 		TRequestStatus* pS = iConsole->ReadStatus();
+ 		User::RequestComplete(pS, KErrNone);
+ 		iConsole = NULL;
+@@ -389,6 +395,7 @@
+ //
+ //
+ CWsConsole::CWsConsole()
++	:	iTapKey(-1)	// FP_Symbian: no tap yet
+ 	{
+ 	}
+ 
+@@ -483,10 +490,90 @@
+ 	return iReadStatus;
+ 	}
+ 
+-void CWsConsole::SetKey(TUint aCode, TUint aModifier) 
+-	{
+-	iKeyCode = (TKeyCode)aCode;
++// FP_Symbian (2026-11-30): the Nokia 215's keypad in its S60 mode (FPSYM_S60_KEYS, build/boards/ums9117/specific/
++// keypad.cpp) gives the digits, '*' and '#' themselves, and the soft, selection and call keys as device keys
++// (S60 applications get letters from the FEP, build/layers/ui/apps/fpfep). eshell has no FEP, so its console does
++// both here, as the driver did for eshell before:
++//   left soft key = Escape, right soft key = Backspace, selection and call = Enter
++//   letters mode: 2..9 multi-tap a-z, the same key again within a second replaces the last character (a Backspace,
++//   then the next letter on the next Read); 0 = space, 0; 1 = . \ : - _ 1; '*' = / * ? + " (also in digits mode)
++//   '#' switches letters/digits and gives no key (-> EFalse: the caller waits for the next event)
++//   right soft key on an empty line (2026-12-01): types "exit" and Enter, so Back leaves eshell like any application
++static const char* const KConsoleTaps[11] =
++	{
++	" 0", ".\\:-_1", "abc2", "def3", "ghi4", "jkl5", "mno6", "pqrs7", "tuv8", "wxyz9", "/*?+\""
++	};
++
++TBool CWsConsole::SetKey(TUint aCode, TUint aModifier) 
++	{
+ 	iModifiers = aModifier;
++	switch (aCode)
++		{
++	case EKeyDevice0:	aCode = EKeyEscape; break;		// left soft key
++	case EKeyDevice1:									// right soft key
++		if (iLineLen == 0)
++			{
++			iTapKey = -1;
++			iKeyCode = (TKeyCode)'e';
++			iPending = _L8("xit\r");
++			return ETrue;
++			}
++		aCode = EKeyBackspace;
++		break;
++	case EKeyDevice3:									// selection (centre)
++	case EKeyYes:		aCode = EKeyEnter; break;		// call
++	default:			break;
++		}
++	if (aCode == '#')
++		{
++		iTapDigits = !iTapDigits;
++		iTapKey = -1;
++		return EFalse;
++		}
++	TInt key = -1;
++	if (aCode >= '0' && aCode <= '9')
++		key = aCode - '0';
++	else if (aCode == '*')
++		key = 10;
++	if (key < 0 || (iTapDigits && key != 10))
++		{
++		iTapKey = -1;
++		if (aCode == EKeyEnter || aCode == EKeyEscape)
++			iLineLen = 0;
++		else if (aCode == EKeyBackspace)
++			{
++			if (iLineLen > 0)
++				iLineLen--;
++			}
++		else if (aCode == EKeyUpArrow || aCode == EKeyDownArrow || aCode == EKeyPageUp || aCode == EKeyPageDown
++				|| aCode == EKeyTab)
++			iLineLen = 1000;	// a line from the history or a completion: its length is not known here
++		else if (aCode >= 0x20 && aCode < 0x7f)
++			iLineLen++;
++		iKeyCode = (TKeyCode)aCode;
++		return ETrue;
++		}
++	const char* taps = KConsoleTaps[key];
++	// not a loop: GCC turns a counting loop into a call to strlen, which no DLL here exports (a link stub)
++	const TInt n = User::StringLength(reinterpret_cast<const TUint8*>(taps));
++	TTime now;
++	now.UniversalTime();
++	const TBool again = key == iTapKey && now.MicroSecondsFrom(iTapTime).Int64() < 1000000;
++	iTap = again ? (iTap + 1) % n : 0;
++	iTapKey = key;
++	iTapTime = now;
++	if (again)
++		{
++		iKeyCode = EKeyBackspace;		// then the next character, on the next Read
++		iPending.SetLength(0);
++		iPending.Append((TUint8)taps[iTap]);
++		}
++	else
++		{
++		iKeyCode = (TKeyCode)(TUint8)taps[iTap];
++		iLineLen++;
++		}
++	return ETrue;
+ 	}
+ 
+ TPoint CWsConsole::WritePos()
+@@ -498,6 +585,14 @@
+ 	{
+ 	iReadStatus = &aStatus;
+ 	*iReadStatus = KRequestPending;
++	if (iPending.Length())	// FP_Symbian: the characters after a multi-tap Backspace, or "exit"
++		{
++		iKeyCode = (TKeyCode)iPending[0];
++		iPending.Delete(0, 1);
++		TRequestStatus* s = iReadStatus;
++		User::RequestComplete(s, KErrNone);
++		return;
++		}
+ 	iMux->MakeRequest(this);
+ 	}
+ 

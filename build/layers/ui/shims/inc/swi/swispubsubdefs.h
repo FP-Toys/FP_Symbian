@@ -1,3 +1,4 @@
+/* FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE. */
 /* swispubsubdefs.h -- FP_Symbian ui layer: the Software Install (SWI) publish & subscribe definitions apparc's
  * installation monitor (appfw/apparchitecture/apfile/apinstallationmonitor.*) reads.
  *

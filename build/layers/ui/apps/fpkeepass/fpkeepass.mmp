@@ -1,0 +1,19 @@
+#include <platform_paths.hrh>
+TARGET          fpkeepass.exe
+TARGETTYPE      exe
+UID             0x100039CE 0xE0FB0066
+VENDORID        0
+CAPABILITY      None
+EPOCSTACKSIZE   0x5000
+EPOCHEAPSIZE    0x1000 0x100000
+SOURCEPATH      .
+SOURCE          fpkeepass.cpp
+USERINCLUDE     . ../common
+APP_LAYER_SYSTEMINCLUDE
+MW_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.appsupport/appfw/apparchitecture/inc
+LIBRARY         euser.lib efsrv.lib apparc.lib cone.lib eikcore.lib avkon.lib ws32.lib gdi.lib bafl.lib fbscli.lib hal.lib
+START RESOURCE  fpkeepass_reg.rss
+TARGETPATH      \private\10003a3f\apps
+END

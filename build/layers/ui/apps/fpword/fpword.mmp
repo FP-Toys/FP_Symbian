@@ -1,0 +1,22 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpword.mmp -- FP_Symbian's Word editor: rich text, .docx, Hebrew RTL
+#include <platform_paths.hrh>
+TARGET          fpword.exe
+TARGETTYPE      exe
+UID             0x100039CE 0xE0FB0080
+VENDORID        0
+CAPABILITY      None
+EPOCSTACKSIZE   0x5000
+EPOCHEAPSIZE    0x10000 0x1000000
+SOURCEPATH      .
+SOURCE          fpword.cpp
+USERINCLUDE     . ../common
+APP_LAYER_SYSTEMINCLUDE
+MW_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.appsupport/appfw/apparchitecture/inc
+LIBRARY         euser.lib efsrv.lib apparc.lib cone.lib eikcore.lib eikcoctl.lib eikctl.lib avkon.lib ws32.lib gdi.lib
+LIBRARY         charconv.lib etext.lib field.lib form.lib ezip.lib estor.lib bafl.lib
+START RESOURCE  fpword_reg.rss
+TARGETPATH      \private\10003a3f\apps
+END

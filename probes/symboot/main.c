@@ -1,3 +1,4 @@
+/* FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE. */
 /* symboot: load a Symbian ROM image into RAM and jump to its bootstrap.
  *   libc_server -- [phone options] symboot          (workdir must hold ums9117.rom)
  * Stage S3b (next-steps.md, task 2.3) of FP_Symbian.

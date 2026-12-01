@@ -1,0 +1,181 @@
+FDL1: t117_fdl1.bin @ 0x6200   program: symboot.bin (34956 bytes) @ 0x80100000
+workdir: /Users/user/Desktop/FP_Symbian/probes/run/workdir   args: --bright 50 --rotate 0 --spi_mode 1 --bl_extra rgbw=0x14 --lcd 0x8888b6 symboot
+Waiting up to 300 s for a device in download mode (1782:4d00)…
+Found USB 0-1.4
+  usb: Opened interface 0: IN 0x85, OUT 0x6
+  Connected: "SPRD3" (BootROM, crc16)
+  Loading t117_fdl1.bin (7380 bytes) to 0x6200
+  FDL1 started
+  FDL1: "Custom FDL1: CHIP ID = 0x98180001" (sum)
+  Chip ID 0x98180001 (UMS9117)
+  Loading symboot.bin (34956 bytes) to 0x80100000
+  symboot.bin started
+phone> entry
+    Program connected
+phone> malloc heap: 66012084 bytes
+    open pinmap.bin (rb) → 3
+    open keymap.bin (rb) → 3
+phone> keymap loaded from file
+phone> eic9_key = 0x38
+phone> chip_id: num = 0x98180001
+phone> LCD: pins = 0x0, 0x0, 0x0, 0x0, 0x0
+phone> symboot: FP_Symbian stage S3b
+phone> main 80102a45 fb 8010d680
+    open ums9117.rom (rb) → 3
+phone> read 6778880 bytes in 319 ms
+phone> word sum 00000000 (want 0)
+phone> word 0 ea00007e (want b)
+phone> iRomBase 80000000 iRomSize 00677000
+phone> ums9117 bootstrap (HWVD at 1d30)
+phone> Jumping to 83000000 ...
+phone> symboot: jumping
+phone> [EKERN] HwInit0: Symbian kernel
+phone> running on the Nokia 215
+phone> [ums9117] Init1: GIC-400
+phone> [proc] create ekern.exe
+phone> [ums9117] Init3: tick on pike2
+phone> [ums9117] Init3 done
+phone> [lcd] user mapping at 0xce700000
+phone> [lcd] framebuffer 240x320x16 r=0x00000000
+phone> [kpd] keypad polling 0x00000000
+phone> [med] RAM drive filled, size r=0x00400000
+phone> [med] locmedia init r=0x00000000
+phone> [med] LDD LocDrv r=0xfffffff5
+phone> [med] PDD Media.IRam r=0x00000000
+phone> [med] IRam drive 0 r=0x00000000
+phone> [EKERN] starting the file server
+phone> [proc] create efile.exe
+phone> [proc] create ESTART.EXE
+phone> [EKERN] exit (kill) 'efile.exe[100039e3]0001::StartupThread' reason=0x00000000
+phone> [EKERN] exit (kill) 'efile.exe[100039e3]0001::InitCompleteThread' reason=0x00000000
+phone> [proc] create EWSRV.EXE
+phone> [proc] create ecomserver.exe
+phone> [EKERN] exit (kill) 'ESTART.EXE[10272c04]0001::Main' reason=0x00000000
+phone> [proc] create fbserv.exe
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000002
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'fbserv.exe[10003a16]0001::!Fontbitmapserver'
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'fbserv.exe[10003a16]0001::!Fontbitmapserver'
+phone> [proc] create ESHELL.EXE
+phone> [kpd] key 0x00040034
+phone> [kpd] key 0x00040034
+phone> [kpd] key 0x00011033
+phone> [kpd] key 0x00011033
+phone> [kpd] key 0x00041035
+phone> [kpd] key 0x00041035
+phone> [lcd] ticks 0x00000064
+phone> [lcd] frames 0x00000032
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x0000ffff
+phone> 0x0000ffff
+phone> [kpd] key 0x00041035
+phone> [kpd] key 0x00041035
+phone> [kpd] key 0x00041035
+phone> [kpd] key 0x00041035
+phone> [kpd] key 0x00023036
+phone> [kpd] key 0x00023036
+phone> [kpd] key 0x00023036
+phone> [lcd] ticks 0x000000c8
+phone> [lcd] frames 0x00000064
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x0000ffff
+phone> 0x0000ffff
+phone> [proc] create baksrvs.exe
+phone> [lcd] ticks 0x0000012c
+phone> [lcd] frames 0x00000096
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x0000ffff
+phone> 0x0000ffff
+phone> [kpd] key 0x00041035
+phone> [kpd] key 0x00041035
+phone> [kpd] key 0x00023036
+phone> [lcd] ticks 0x00000190
+phone> [lcd] frames 0x000000c8
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x0000ffff
+phone> 0x0000ffff
+phone> [lcd] ticks 0x000001f4
+phone> [lcd] frames 0x000000fa
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x0000ffff
+phone> 0x0000ffff
+phone> [lcd] ticks 0x00000258
+phone> [lcd] frames 0x0000012c
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x0000ffff
+phone> 0x0000ffff
+phone> [lcd] ticks 0x000002bc
+phone> [lcd] frames 0x0000015e
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x0000ffff
+phone> 0x0000ffff
+phone> [proc] create helloavkon.exe
+phone> helloavkon: start
+phone> [proc] create featmgrserver.exe
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000004
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client '!FeatMgrServer[10205054]0001::!FeatMgrServer'
+phone> helloavkon: probe FeatureManager::InitializeLibL -> 0
+phone> helloavkon: probe KFeatureIdPenSupport -> 0
+phone> eikenv: TApaCommand command = aCommandLine.Command();
+phone> eikenv: RApaLsSession apparcServer;
+phone> eikenv: CleanupClosePushL(apparcServer);
+phone> eikenv: TInt err = apparcServer.Connect();
+phone> eikenv: StoreAppLanguageL(apparcServer);
+phone> eikenv: CleanupStack::PopAndDestroy(&apparcServer);
+phone> eikenv: const TBool startAppInForeground = (command!=EApaCommandBackground && 
+phone> eikenv: ConstructL(startAppInForeground, aCommandLine.ParentWindowGroupID());
+phone> eikenv: LafEnv::HandleExtensionEventL(*this, LafEnv::ELafEnvPreCoeEnvConstruct
+phone> eikenv: InitSystemResourceFileL();
+phone> eikenv: InitPrivateResourceFileL();
+phone> eikenv: ASSERT(!iFontArray);
+phone> eikenv: iFontArray = new(ELeave) CArrayPtrFlat<CLafSystemFont>(2);
+phone> eikenv: const TLogicalFont lf( TUid::Uid(KLafUidNormalFontVal) );
+phone> eikenv: iNormalFont = LafEnv::MatchFont(*iFontArray, lf);
+phone> [proc] create centralrepositorysrv.exe
+phone> eikenv: RApaLsSession::SetFsSessionL(FsSession());
+phone> eikenv: LafEnv::HandleExtensionEventL(*this, LafEnv::ELafEnvPostCoeEnvConstruc
+phone> aknenv: TName threadName=RThread().Name();
+phone> aknenv: TBool isEiksrvThread=(threadName.CompareC(EIKAPPUI_SERVER_THREAD_NAME)
+phone> aknenv: User::LeaveIfError( RAknIconSrvClient::Connect() );
+phone> [proc] create akniconsrv.exe
+phone> aknenv: iCdlEngRef = CdlEngine::CreateCdlEngineL();
+phone> [proc] create cdlserver.exe
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000002
+phone> [ipc]   r=0xffffbd94
+phone> [ipc]   client 'cdlserver.exe[1027287a]0001::CdlServer'
+phone> aknenv: iSettingCache = CAknSettingCache::NewL();
+phone> aknenv: iTransitionManager = CTransitionManager::NewL( *iCoeEnv );
+phone> aknenv: iStateArray = new(ELeave) CArrayPtrFlat<MAknIntermediateState>(1);
+phone> [EKERN] exit (kill) 'helloavkon.exe[e0fb0002]0001::helloavkon' reason=0xffffffff
+phone> [lcd] ticks 0x00000320
+phone> [lcd] frames 0x00000190
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x0000ffff
+phone> 0x0000ffff
+phone> [ipc] 'ecomserver.exe[10009d8f]0001::!ecomserver' fn=0x00000000
+phone> [ipc]   r=0xfffffffd
+phone> [ipc]   client 'cdlserver.exe[1027287a]0001::CdlServer'
+phone> [EKERN] exit (kill) 'cdlserver.exe[1027287a]0001::CdlServer' reason=0x00000000
+phone> [lcd] ticks 0x00000384
+phone> [lcd] frames 0x000001c2
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x0000ffff
+phone> 0x0000ffff
+phone> [lcd] ticks 0x000003e8
+phone> [lcd] frames 0x000001f4
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x0000ffff
+phone> 0x0000ffff
+phone> [lcd] ticks 0x0000044c
+phone> [lcd] frames 0x00000226
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x0000ffff
+phone> 0x0000ffff
+phone> [lcd] ticks 0x000004b0
+phone> [lcd] frames 0x00000258
+phone> [lcd] on 0x00000001
+phone> [lcd] pixels tl/mid/br 0x0000ffff
+phone> 0x0000ffff

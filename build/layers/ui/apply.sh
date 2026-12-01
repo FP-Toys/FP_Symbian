@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
 # apply.sh -- the "ui" layer: the UI packages (Avkon and what is under it) on top of symbian-2010's minigui.
 # Run by build-in-container.sh in /build, after the board. /uisrc = ~/fpsym-src (read-only), the packages of
 # build/sources-ui.lock (docs/avkon-plan.md).
@@ -55,6 +56,150 @@ open(p, "w").write(t.replace(old, new))
 print(f"ui layer: {p}: + -I .casefix (last)")
 PY
 
+# NeoSymbian's runtime for RVCT-built binaries (old .sis apps), in the build tools: unwind tables in every image
+# (SYMCC_UNWIND), .ARM.exidx kept and appended with a TExceptionDescriptor, `export_archives` for drtaeabi/dfpaeabi.
+# NeoSymbian/build commit f464fbd (emitter/ and toolchain/ only), on the fresh copy every build brings from /work
+rm -f toolchain/dll_rt/unwind_markers.cpp   # a file the patch adds: /work's copy does not remove it between builds
+patch -p1 -s -N < "$HERE/patches_neosymbian/build-emitter-toolchain.patch" || { echo "ui layer: the build-tools patch does not apply" >&2; exit 1; }
+echo "ui layer: emitter/toolchain: NeoSymbian's old-binary runtime support (f464fbd)"
+# emitter/e32image.py: the exception descriptor into the header's V section (2026-11-30). The patch above sets
+# hdr.exception_des on the base header object, which is never written; the V section (SSecurityInfo,
+# iExceptionDescriptor @0x90) was packed without it, so every image of ours had iExceptionDescriptor 0, rombuild.py
+# gave every ROM image 0, and drtaeabi's unwinder found no .ARM.exidx for any of our frames: the C++ leave of an old
+# GCCE/RVCT application's TRAP (euser's NeoCppTrapThrow) ended in std::terminate at its first frame (__cxa_throw).
+python3 - emitter/e32image.py <<'PYXD'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = "vendor_id=vendor_id, cap1=cap1, cap2=cap2).pack()"
+if t.count(old) != 1:
+    sys.exit(f"ui layer: {p}: no VSection(...) as expected")
+t = t.replace(old, "vendor_id=vendor_id, cap1=cap1, cap2=cap2,\n                     exception_des=hdr.exception_des).pack()")
+open(p, "w").write(t)
+print(f"ui layer: {p}: iExceptionDescriptor written to the V section")
+PYXD
+# emitter/e32image.py: an EXE's import format is ELF (2026-12-01). The import blocks list a code offset for every
+# call site (ordinal | addend << 16), the ELF form, but the header said PE: the file server's loader (sf_lepoc.cpp
+# GetCurrentImportList) then reads a PE import address table at iCodeLoadAddress + iTextSize, where there is none,
+# and fixes up nothing. ROM images never read it (rombuild.py resolves the sites itself), so only an EXE loaded from
+# C: or E: (every .sis we built) failed: it closed as soon as it started. An image with exports keeps PE: with ELF
+# the loader leaves the export table to the code relocations, which do not cover it here.
+python3 - emitter/e32image.py <<'PYELF'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = "hdr.flags = FLAG_ABI_EABI | FLAG_EPT_EKA2 | FLAG_HDRFMT_V | (0 if exe else FLAG_DLL)"
+if t.count(old) != 1:
+    sys.exit(f"ui layer: {p}: no hdr.flags line as expected")
+t = t.replace(old, old + "\n    if exe and not exports:\n        hdr.flags |= FLAG_IMPFMT_ELF")
+open(p, "w").write(t)
+print(f"ui layer: {p}: EXE import format ELF")
+PYELF
+# emitter/build_mmp.py: an EXE imports versioned DLL names, euser{000a0000}.dll (2026-12-01). With a bare name the
+# requested version is 0, every DLL is "major bigger", and the loader takes the EAction_CheckImports path
+# (sf_ldr.cpp DetailedCompareVersions): CheckRequiredImports then compares the highest ELF import word, ordinal |
+# addend << 16, with the export count, so a DATA import with an addend (avkon's, 0x80e30) fails it: KErrNotSupported.
+# An exact version skips the check, as with SDK-built images. The version is the exporter's own header's; rombuild.py
+# drops the braces, so the ROM is unchanged.
+python3 - emitter/build_mmp.py <<'PYVER'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = "    n_imp = sum(len(e) for _, e in import_list)\n"
+if t.count(old) != 1:
+    sys.exit(f"ui layer: {p}: no n_imp line as expected")
+new = ("    if m.is_exe and \"{\" not in \"\".join(d for d, _ in import_list):   # FP_Symbian ui layer: versioned names\n"
+       "        def _ver(d):\n"
+       "            import struct\n"
+       "            try:\n"
+       "                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), d), \"rb\") as fh:\n"
+       "                    h = fh.read(0x1c)\n"
+       "                if h[16:20] == b\"EPOC\":\n"
+       "                    return struct.unpack_from(\"<I\", h, 0x18)[0]\n"
+       "            except OSError:\n"
+       "                pass\n"
+       "            return 0x000A0000\n"
+       "        import_list = [(\"%s{%08x}%s\" % (os.path.splitext(d)[0], _ver(d), os.path.splitext(d)[1]), e)\n"
+       "                       for d, e in import_list]\n")
+t = t.replace(old, new + old)
+open(p, "w").write(t)
+print(f"ui layer: {p}: EXE imports versioned DLL names")
+PYVER
+# emitter/build_mmp.py: an image with no resources any more loses its ROM manifest (2026-12-01). The volume keeps
+# emitter/ between builds, and a <rom>.romfiles an earlier build wrote stayed: fpmem, without its registration file
+# since v0.2, was still in the menu
+python3 - emitter/build_mmp.py <<'PYRF'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = "    blocks = [b for b in m.resource_blocks if not _is_registration(m, b)]\n    if not blocks:\n        return 0\n"
+if t.count(old) != 1:
+    sys.exit(f"ui layer: {p}: no build_resources as expected")
+t = t.replace(old, "    blocks = [b for b in m.resource_blocks if not _is_registration(m, b)]\n    if not blocks:\n"
+                   "        if os.path.exists(os.path.join(HERE, rom + \".romfiles\")):    # FP_Symbian ui layer\n"
+                   "            os.remove(os.path.join(HERE, rom + \".romfiles\"))\n        return 0\n")
+open(p, "w").write(t)
+print(f"ui layer: {p}: a stale ROM manifest removed")
+PYRF
+# tools/rombuild.py: a versioned import name loses only its version (euser{000a0000}.dll -> euser.dll); the split at
+# '{' took the extension with it, and no file in the ROM is called "euser"
+python3 - tools/rombuild.py <<'PYRV'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = '            key = dll.split("{")[0].lower()\n'
+if t.count(old) != 1:
+    sys.exit(f"ui layer: {p}: no import-name key as expected")
+t = t.replace(old, '            key = (dll.split("{")[0] + dll.split("}")[-1] if "{" in dll else dll).lower()\n')
+open(p, "w").write(t)
+print(f"ui layer: {p}: versioned import names")
+PYRV
+# tools/rombuild.py: the ROM's exception search table (TRomHeader::iRomExceptionSearchTable @188; e32def_private.h
+# TRomExceptionSearchTable: a count, then the code address of every image with an exception descriptor, sorted, and
+# a fencepost), 2026-11-30. drtaeabi's unwinder asks the kernel for a frame's descriptor (UserSvr::ExceptionDescriptor,
+# by code segment); where the kernel has no code segment for a ROM image (euser, which every process has from the
+# start) it now looks here, as Symbian's own unwinder does (symaehabi/symbian_support.cpp SearchEST)
+python3 - tools/rombuild.py <<'PYEST'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old_add = "        self.rom += hdr\n        self.rom += payload\n"
+old_fin = "        # A whole number of pages, as a real rombuild image: the bootstrap's ROM bank size (-> the super page's\n"
+for o in (old_add, old_fin):
+    if t.count(o) != 1:
+        sys.exit(f"ui layer: {p}: not the expected rombuild.py ({o.strip()[:40]})")
+t = t.replace(old_add, old_add +
+    "        if exc_desc:                       # FP_Symbian ui layer: for the ROM exception search table\n"
+    "            self.__dict__.setdefault('exc_code_addrs', []).append(code_addr)\n")
+t = t.replace(old_fin,
+    "        # FP_Symbian ui layer: the ROM exception search table (TRomHeader @188): count, sorted code addresses, fencepost\n"
+    "        exc = sorted(getattr(self, 'exc_code_addrs', []))\n"
+    "        if exc:\n"
+    "            align4(self.rom)\n"
+    "            est = self.lin(len(self.rom))\n"
+    "            self.rom += struct.pack('<I', len(exc)) + struct.pack(f'<{len(exc)}I', *exc) + struct.pack('<I', 0xFFFFFFFF)\n"
+    "            struct.pack_into('<I', self.rom, 188, est)\n" + old_fin)
+open(p, "w").write(t)
+print(f"ui layer: {p}: + the ROM exception search table")
+PYEST
+# emitter/build_mmp.py: a component's static archives ("archives" in its registry entry, e.g. newlib's libc.a and
+# libm.a for the Java runtime: its string, formatting and maths functions, apps/fpjava), linked before libgcc
+# (2026-11-30, J2ME)
+python3 - emitter/build_mmp.py <<'PYARC'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = "        archives = [*([_libsupcxx()] if rtti and not comp.get(\"cxx_runtime\") else []), BE._libgcc()]\n"
+if t.count(old) != 1:
+    sys.exit(f"ui layer: {p}: no archives line as expected")
+t = t.replace(old, "        archives = [*([_libsupcxx()] if rtti and not comp.get(\"cxx_runtime\") else []),\n"
+                   "                    *comp.get(\"archives\", []), BE._libgcc()]\n")
+open(p, "w").write(t)
+print(f"ui layer: {p}: + components' static archives")
+PYARC
+# a DLL built without RTTI exports real typeinfo: root classes in place of the unimplemented-export stub
+# (emitter_typeinfo.py says why: Quickoffice crashed in a dynamic_cast that walked to CCoeControl's)
+python3 "$HERE/emitter_typeinfo.py" emitter/build_mmp.py || { echo "ui layer: emitter_typeinfo failed" >&2; exit 1; }
 mkdir -p toolchain/shims_ui
 cp -r "$HERE"/shims/. toolchain/shims_ui/
 
@@ -92,10 +237,21 @@ if t.count(old_k) != 1 or t.count(old_c) != 1:
     sys.exit(f"ui layer: {p} is not the expected build-steps.sh")
 t = t.replace(old_k, old_k + "\nBUILD_KEYS=$(python3 -c \"import sys; sys.path.insert(0, 'emitter'); import components; "
               "print(' '.join(k for k, c in components.COMPONENTS.items() if not c.get('rsc_only')))\")")
-t = t.replace(old_c, "step components python3 emitter/build_mmp.py $BUILD_KEYS")
+# and the components step through mmp_watchdog.sh (it says why: build_mmp.py can hang under Rosetta)
+t = t.replace(old_c, "step components bash toolchain/shims_ui/mmp_watchdog.sh $BUILD_KEYS")
+# the resources step compiles every component's .rss in COMPONENTS order; base components that include
+# <avkon.rsg> (aknnotifyplugin2, servicehandler) run before the avkon component that generates it.
+# Split the step: avkon's resources first (so avkon.rsg exists), then the rest.
+old_r = "step resources python3 emitter/build_mmp.py --rsc $KEYS"
+if t.count(old_r) != 1:
+    sys.exit(f"ui layer: {p} is not the expected build-steps.sh (resources)")
+t = t.replace(old_r, "step resources-avkon python3 emitter/build_mmp.py --rsc avkon\n"
+              "step resources python3 emitter/build_mmp.py --rsc $KEYS")
 open(p, "w").write(t)
-print(f"ui layer: {p}: rsc_only components -> resources step only")
+print(f"ui layer: {p}: rsc_only components -> resources step only; components step under mmp_watchdog.sh")
+print(f"ui layer: {p}: resources step split: avkon first (avkon.rsg), then all")
 PY
+cp "$HERE/mmp_watchdog.sh" toolchain/shims_ui/mmp_watchdog.sh
 
 # tools/casefix.py: S60 headers of kinds the OS packages do not have, included in another case
 # (AknUtils.h: <AknLayout.lag>, exported as aknlayout.lag; the .mbg icon ids; the .cdl interface files)
@@ -132,10 +288,32 @@ if t.count(old) != 1:
 A = "src/oss.FCL.sf.mw.classicui/uifw/AvKon/group"
 new = old + ("step ui-mbg python3 toolchain/shims_ui/mkmbg.py .epoc32/include"
              f" {A}/Iconlist.txt avkon.mbg {A}/Iconlist2.txt callstatus.mbg"
-             f" {A}/Iconlist3.txt aknmemorycardui.mbg {A}/smileyiconlist2.txt smiley.mbg\n")
+             f" {A}/Iconlist3.txt aknmemorycardui.mbg {A}/smileyiconlist2.txt smiley.mbg\n"
+             # NeoSymbian's tools (build/third_party/neosymbian, Apache-2.0), unchanged, run from the volume's root as in
+             # their build: Avkon's icon file (every avkon.mbg id, transparent placeholders and a few drawn), and the
+             # default skin package compiled with Nokia's own skin descriptor compiler, built for the host from the
+             # release (items without artwork dropped). Without a skin the skin server leaves its shared chunk
+             # uninitialised; without the icon file every Avkon icon lookup leaves.
+             "step ui-icons python3 /fpsym/third_party/neosymbian/tools/mif.py\n"
+             "step ui-skin python3 /fpsym/third_party/neosymbian/tools/skin_gen.py\n")
 open(p, "w").write(t.replace(old, new))
-print(f"ui layer: {p}: + step ui-mbg")
+print(f"ui layer: {p}: + steps ui-mbg, ui-icons, ui-skin")
 PY
+# the FEP framework's repository (0x10272618): the release's, with a default FEP and its "on" state. CONE loads the FEP
+# named there into every application (CCoeEnv::EnsureCorrectFepIsLoadedL); the release names none, so each app's FEP
+# loader left KErrNotFound and no FEP ran. Ours is apps/fpfep (the right soft key deletes in an editor with text):
+# "::<implementation UID>" (CONE FepName::UidFromNameL), and 0x1002 ERepositoryKey_DefaultOnState = 1 (fepbase starts
+# a FEP off without it). UTF-16, as the release's
+python3 - src/oss.FCL.sf.mw.inputmethods/fep/frontendprocessor/group/10272618.txt toolchain/shims_ui/10272618.txt <<'PYFEP'
+import sys
+src, dst = sys.argv[1:]
+t = open(src, "rb").read().decode("utf-16")
+if t.count("[Main]") != 1:
+    sys.exit(f"ui layer: {src}: no [Main] section")
+t = t.replace("[Main]", "[Main]\r\n0x1001 string \"::E0FB0021\" 0\r\n0x1002 int 1 0", 1)
+open(dst, "wb").write(t.encode("utf-16"))
+print(f"ui layer: {dst}: default FEP ::E0FB0021 (apps/fpfep), on")
+PYFEP
 # kernel/build_rom.sh: the central repository's initialisation files, in the server's private directory on Z:
 # (CONE's FEP framework repository: fepbase's 10272618.txt, UTF-16, read by centralrepositorysrv.exe)
 python3 - kernel/build_rom.sh <<'PY'
@@ -145,24 +323,206 @@ t = open(p).read()
 old = "    --xinfo 'databss="
 if t.count(old) != 1:
     sys.exit(f"ui layer: {p} is not the expected build_rom.sh")
-add = ("    --data 'Private\\10202be9\\10272618.txt="
-       "src/oss.FCL.sf.mw.inputmethods/fep/frontendprocessor/group/10272618.txt' \\\n"
-       "    --data 'Private\\10205054\\features.dat=toolchain/shims_ui/features.dat' \\\n")
+add = ("    --data 'Private\\10202be9\\10272618.txt=toolchain/shims_ui/10272618.txt' \\\n"
+       # fepbase's other two repositories (2026-11-30): a FEP's CCoeFep::BaseConstructL opens the FEP-specific
+       # settings (0x10009793, CFepSettingsTracker) with CRepository::NewL; without it every FEP left KErrNotFound
+       # in each application's CCoeFepLoader and none ran. 0x10272619: the FEP framework's own
+       "    --data 'Private\\10202be9\\10009793.txt=src/oss.FCL.sf.mw.inputmethods/fep/frontendprocessor/group/10009793.txt' \\\n"
+       "    --data 'Private\\10202be9\\10272619.txt=src/oss.FCL.sf.mw.inputmethods/fep/frontendprocessor/group/10272619.txt' \\\n"
+       "    --data 'Private\\10205054\\features.dat=toolchain/shims_ui/features.dat' \\\n"
+       # the installed languages (SysLangUtil::GetInstalledLanguages, read by akncapserver's PublishInstalledLanguagesL;
+       # a missing file is KErrNotFound and akncapserver's construction leaves): English only, for now
+       "    --data 'resource\\bootdata\\languages.txt=toolchain/shims_ui/languages.txt' \\\n"
+       # Avkon's local variation settings (KCRUidAvkon) and the skin settings (KCRUidPersonalisation): every Avkon
+       # app and the skin server open them with CRepository::NewL, unguarded; both are in the release
+       "    --data 'Private\\10202be9\\101F876E.txt=src/oss.FCL.sf.mw.classicui/uifw/AvKon/CenRep/101F876E.txt' \\\n"
+       "    --data 'Private\\10202be9\\101F876F.txt=src/oss.FCL.sf.mw.uiresources/skins/AknSkins/CenRep/101F876F.txt' \\\n"
+       # the repositories generated from the release's .crml definitions (crml2txt.py, from NeoSymbian): the FEP,
+       # themes, kinetic scrolling (off), orientation, wallpaper, DRM, profiles, test hooks, disk levels, icon config
+       "    --data 'Private\\10202be9\\101F876D.txt=toolchain/shims_ui/cenrep/101F876D.txt' \\\n"
+       "    --data 'Private\\10202be9\\102818E8.txt=toolchain/shims_ui/cenrep/102818E8.txt' \\\n"
+       "    --data 'Private\\10202be9\\102818EB.txt=toolchain/shims_ui/cenrep/102818EB.txt' \\\n"
+       "    --data 'Private\\10202be9\\20021192.txt=toolchain/shims_ui/cenrep/20021192.txt' \\\n"
+       "    --data 'Private\\10202be9\\200159ED.txt=toolchain/shims_ui/cenrep/200159ED.txt' \\\n"
+       "    --data 'Private\\10202be9\\10282CB2.txt=toolchain/shims_ui/cenrep/10282CB2.txt' \\\n"
+       "    --data 'Private\\10202be9\\10205CA7.txt=toolchain/shims_ui/cenrep/10205CA7.txt' \\\n"
+       "    --data 'Private\\10202be9\\101F8798.txt=toolchain/shims_ui/cenrep/101F8798.txt' \\\n"
+       "    --data 'Private\\10202be9\\2001844B.txt=toolchain/shims_ui/cenrep/2001844B.txt' \\\n"
+       "    --data 'Private\\10202be9\\10205056.txt=toolchain/shims_ui/cenrep/10205056.txt' \\\n"
+       "    --data 'Private\\10202be9\\1028583D.txt=toolchain/shims_ui/cenrep/1028583D.txt' \\\n"
+       # Phorepoc's starter's list (shims/bootui.txt): the UI's servers in order, then the first app
+       "    --data 'sys\\data\\bootui.txt=toolchain/shims_ui/bootui.txt' \\\n"
+       # the time placeholder build/tools/settime.py fills before a run, fptime reads at start (apps/fptime)
+       "    --data 'sys\\data\\fpsym_time.txt=toolchain/shims_ui/fpsym_time.txt' \\\n"
+       # Avkon's icon file and the default skin package (the ui-icons and ui-skin steps, NeoSymbian's tools)
+       "    --data 'resource\\apps\\avkon2.mif=emitter/avkon2.mif' \\\n"
+       "    --data 'private\\10207114\\import\\101f84b9\\series60skin.skn=emitter/skin/series60skin.skn' \\\n"
+       "    --data 'private\\10207114\\import\\101f84b9\\series60skin.mif=emitter/skin/series60skin.mif' \\\n"
+       "    --data 'private\\10207114\\import\\101f84b9\\series60skin.mbm=emitter/skin/series60skin.mbm' \\\n"
+       # BAFL's system sounds: the release's .cre (its .txt has CRLF line ends converted inside UTF-16: corrupt)
+       "    --data 'Private\\10202be9\\100048aa.cre=src/oss.FCL.sf.os.ossrv/lowlevellibsandfws/apputils/group/100048aa.cre' \\\n")
 open(p, "w").write(t.replace(old, add + old))
 print(f"ui layer: {p}: + Private\\10202be9\\10272618.txt, Private\\10205054\\features.dat")
 PY
+# kernel/build_rom.sh: an S60 window server configuration instead of minigui's (shims/wsini_s60.ini): the same
+# three lines, plus screen mode 1 = 240x320 with the S60 screen style QVGA1. Avkon (AknLayoutConfig.cpp) reads
+# S60_SCR_STYLE_NAMEn from z:\system\data\wsini.ini to pick the layout instance; without it no instance matched and
+# akncapserver.exe panicked CdlEng 7 (ECdlEngPanic_NoInstanceLoaded) (emulator, 2026-11-28). From S60's
+# uiconfig/s60config/src/hw_wsini.ini, without the plug-ins we do not build.
+python3 - kernel/build_rom.sh <<'PY2'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = "'/windowing/windowserver/minigui/group/wsini_minigui-stripped.ini'"
+if t.count(old) != 1:
+    sys.exit(f"ui layer: {p}: expected minigui's wsini.ini line once, found {t.count(old)}")
+t = t.replace("--data 'System\\Data\\wsini.ini='$G" + old, "--data 'System\\Data\\wsini.ini=toolchain/shims_ui/wsini_s60.ini'")
+if "wsini_s60.ini" not in t:
+    sys.exit(f"ui layer: {p}: the wsini.ini line is not in the expected form")
+open(p, "w").write(t)
+print(f"ui layer: {p}: System\\Data\\wsini.ini <- toolchain/shims_ui/wsini_s60.ini")
+PY2
+# the Nokia 215's keypad driver in its S60 key mode (FPSYM_S60_KEYS, build/boards/ums9117/specific/keypad.cpp says
+# what changes): only on that board, whose kernel/link_ekern.sh (the board's own) compiles keypad.cpp
+if grep -q "keypad.cpp" kernel/link_ekern.sh; then
+	python3 - kernel/link_ekern.sh <<'PYKEYS'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = "EXTRA=(-march=armv7-a "
+if t.count(old) != 1:
+    sys.exit(f"ui layer: {p}: no EXTRA=(-march=armv7-a ... line")
+open(p, "w").write(t.replace(old, "EXTRA=(-DFPSYM_S60_KEYS -march=armv7-a ", 1))
+print(f"ui layer: {p}: + -DFPSYM_S60_KEYS")
+PYKEYS
+fi
+# ELOCAL.FSY from the release's FAT32 file system (sfat32, efat32.mmp's sources) in place of FAT16-only sfat: memory
+# cards come formatted FAT32 (2026-11-30, the SD card, docs/work-plan.md task 1a). The same plug-in name, UID and file
+# system name ("Fat"), so estart.txt is unchanged; sfat32 also mounts the FAT16 C: drive
+python3 - emitter/build_elocal_fsy.py <<'PYFAT32'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old_src = t[t.index("SOURCES = [os.path.join(SFAT, f + \".cpp\") for f in"):t.index("# Same statically-linked C++ runtime")]
+new_src = """SOURCES = [os.path.join(SFAT, f + ".cpp") for f in
+           ("fat_config", "sl_dir", "sl_disk", "sl_drv", "sl_file", "sl_fmt", "sl_fsy", "sl_main", "sl_mnt",
+            "sl_utl", "sl_vfat", "sl_cache", "sl_fatcache", "sl_leafdir_cache", "sl_dir_cache",
+            "sl_fatmisc32", "sl_bpb32", "fat_table32", "ram_fat_table32", "sl_scan32", "sl_mnt32",
+            "sl_fatcache32")] + [os.path.join(FS, "fs_utils", f + ".cpp") for f in ("filesystem_utils", "bit_vector")]
+# FP_Symbian ui layer: sfat32 (efat32.mmp's sources), FAT12/16/32
+"""
+old_sfat = 'SFAT = os.path.join(FS, "sfat")\n'
+old_inc = '    f"-I{os.path.join(FS, \'sfile\')}", f"-I{os.path.join(FS, \'inc\')}",\n'
+for o in (old_sfat, old_inc):
+    if t.count(o) != 1:
+        sys.exit(f"ui layer: {p}: not the expected build_elocal_fsy.py ({o.strip()[:40]})")
+t = t.replace(old_src, new_src)
+t = t.replace(old_sfat, 'SFAT = os.path.join(FS, "sfat32")\n')
+t = t.replace(old_inc, old_inc + '    "-iquote", os.path.join(FS, "fs_utils"), f"-I{os.path.join(FS, \'fs_utils\')}",\n')
+open(p, "w").write(t)
+print(f"ui layer: {p}: ELOCAL.FSY from sfat32 (FAT32)")
+PYFAT32
+# NeoSymbian's fixes to the UI packages (patches_neosymbian/README.md: what each is, its origin commit and licence),
+# on clean copies of the files; the steps below that edit a copy take it from neopatch.py too
+python3 "$HERE/neopatch.py" --all
+# libgcc's ARM unwinder with Symbian's reading of a catch clause's type, which drtaeabi links before libgcc
+# (libgcc_symbian.py says why: every typed catch in a program Symbian's tools built crashed, a TRAP among them)
+python3 "$HERE/libgcc_symbian.py" "$(/opt/arm-gnu/bin/arm-none-eabi-gcc -marm -march=armv5te -print-libgcc-file-name)" \
+    /build/.fpsym/libgcc_symbian.a || { echo "ui layer: libgcc_symbian failed" >&2; exit 1; }
+# the central repository files the UI start-up opens, from the release's own .crml definitions (crml2txt.py, from
+# NeoSymbian, Apache-2.0) in place of hand-written ones
+python3 "$HERE/crml2txt.py" . toolchain/shims_ui/cenrep
+# old .sis packages into the ROM (Z:), unpacked as the installer would have (sis_rom.py, NeoSymbian's sis.py): none since
+# 2026-11-30 (DEdit was the one; our own editor, fpedit, took its place)
+SISLINES=$(python3 "$HERE/sis_rom.py" "$HERE/sis/packages.txt" /build/.sis-build) || { echo "ui layer: sis_rom failed" >&2; exit 1; }
+# RVCT 2.2's run-time support DLLs, the release's prebuilt ones (kernelhwsrv compsupp/rt_2_2.zip, armv5/urel; Nokia,
+# EPL-1.0): an app built with RVCT 2.2 (most S60 3rd Edition .sis, DEdit too) imports drtrvct2_2.dll and
+# dfprvct2_2.dll by name. They import euser only (dfprvct2_2: drtrvct2_2) and carry capabilities ALL. On Z: as plain
+# files, like the packages' own images: the loader reads a ROM file without KEntryAttXIP as an E32 image (sf_cache.cpp)
+RTLINES=$(python3 - /work/src/oss.FCL.sf.os.kernelhwsrv/kernel/eka/compsupp/rt_2_2.zip /build/.sis-build/rt_2_2 <<'PYRT'
+import os, sys, zipfile
+z, out = sys.argv[1:]
+os.makedirs(out, exist_ok=True)
+for n in ("drtrvct2_2.dll", "dfprvct2_2.dll"):
+    p = os.path.join(out, n)
+    with open(p, "wb") as fh:
+        fh.write(zipfile.ZipFile(z).read("armv5/urel/" + n))
+    print(f"    --data 'sys\\bin\\{n}={p}' \\")
+PYRT
+) || { echo "ui layer: rt_2_2.zip failed" >&2; exit 1; }
+SISLINES="$SISLINES
+$RTLINES"
+python3 - kernel/build_rom.sh "$SISLINES" <<'PY3'
+import sys
+p, lines = sys.argv[1], sys.argv[2]
+# no empty line: it would end the rombuild command's continuation (2026-11-30: with no .sis package left, SISLINES
+# was empty and the line before RTLINES broke the phone's ROM step, "--data: command not found")
+lines = "\n".join(l for l in lines.split("\n") if l.strip())
+t = open(p).read()
+old = "    --xinfo 'databss="
+if t.count(old) != 1:
+    sys.exit(f"ui layer: {p} is not the expected build_rom.sh (sis)")
+open(p, "w").write(t.replace(old, lines + "\n" + old))
+print(f"ui layer: {p}: + {lines.count('--data')} files of old .sis packages on Z:")
+PY3
 # the feature manager's ROM feature file (mkfeatures.py says why and what is in it)
 python3 "$HERE/mkfeatures.py" toolchain/shims_ui/features.dat
+# TEMPORARY diagnostic (diag_cdlengine.py says why): trace the CDL engine's SetLocalStateL. The clean copy is in the
+# read-only symbian-2010 (/work); patched again every build
+CDLENG=src/oss.FCL.sf.mw.uiresources/layouts/cdl/CdlEngine/src/CCdlEngine.cpp
+cp "/work/$CDLENG" "$CDLENG"
+python3 "$HERE/diag_cdlengine.py" "$CDLENG"
+# TEMPORARY diagnostic (diag_apsstart.py says why): name the active object behind apsexe's stray signal. On the
+# volume's copy only, patched again from a clean copy every build
+APSSTART=src/oss.FCL.sf.mw.appsupport/appfw/apparchitecture/apserv/APSSTART.CPP
+cp "/uisrc/oss.FCL.sf.mw.appsupport/appfw/apparchitecture/apserv/APSSTART.CPP" "$APSSTART"
+python3 "$HERE/diag_apsstart.py" "$APSSTART"
 # TEMPORARY diagnostic (diag_eikenv.py says why): trace CEikonEnv's construction. On the volume's copy only; the
 # package sync above restores the file when the pinned commit changes, so it is patched again from a clean copy
 EIKENV=src/oss.FCL.sf.mw.classicui/commonuisupport/uikon/coresrc/EIKENV.CPP
-cp "/uisrc/oss.FCL.sf.mw.classicui/commonuisupport/uikon/coresrc/EIKENV.CPP" "$EIKENV"
+python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui commonuisupport/uikon/coresrc/EIKENV.CPP
 python3 "$HERE/diag_eikenv.py" "$EIKENV"
 AKNENV=src/oss.FCL.sf.mw.classicui/uifw/AvKon/src/aknenv.cpp
-cp "/uisrc/oss.FCL.sf.mw.classicui/uifw/AvKon/src/aknenv.cpp" "$AKNENV"
+python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui uifw/AvKon/src/aknenv.cpp
 python3 "$HERE/diag_eikenv.py" "$AKNENV"
+# TEMPORARY diagnostic: the start-up trace (diag_eikenv.py) on eiksrvui, akncapserver and the application UI bases.
+# (The icon and skin work-arounds that were here, patch_noicons.py, are gone: the ROM has Avkon's icon file and a
+# skin package now, NeoSymbian's way.) Volume copies only, from a clean copy every build (neopatch.py)
+for f in uifw/EikStd/srvuisrc/EIKSRVUI.CPP uifw/AknGlobalUI/AknCapServer/src/AknCapServerEntry.cpp; do
+	python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui "$f"
+	python3 "$HERE/diag_eikenv.py" "src/oss.FCL.sf.mw.classicui/$f"
+done
+# TEMPORARY diagnostic (diag_wsevent.py says why): every key and focus event, in the process that gets it (CONE's
+# CCoeEnv::RunL). Volume copy only, from a clean copy every build
+python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui lafagnosticuifoundation/cone/src/COEMAIN.CPP
+python3 "$HERE/diag_wsevent.py" src/oss.FCL.sf.mw.classicui/lafagnosticuifoundation/cone/src/COEMAIN.CPP
+# TEMPORARY diagnostic (diag_fep.py says why): the FEP loading in CONE
+python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui lafagnosticuifoundation/cone/src/COEFEP.CPP
+python3 "$HERE/diag_fep.py" src/oss.FCL.sf.mw.classicui/lafagnosticuifoundation/cone/src/COEFEP.CPP \
+	src/oss.FCL.sf.mw.classicui/lafagnosticuifoundation/cone/src/COEMAIN.CPP
+# clean copies of the files the removed patch_noicons.py edited in earlier builds (the volume keeps src/ between builds)
+SKINSRV=src/oss.FCL.sf.mw.uiresources/skins/AknSkins/srvsrc/AknsSrv.cpp
+python3 "$HERE/neopatch.py" oss.FCL.sf.mw.uiresources skins/AknSkins/srvsrc/AknsSrv.cpp
+for f in uifw/AknGlobalUI/AknCapServer/src/AknEikSgcs.cpp uifw/AknGlobalUI/AknCapServer/src/AknFastswapWindowControl.cpp; do
+	python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui "$f"
+done
+for f in uifw/AvKon/src/AknAppUi.cpp commonuisupport/uikon/coresrc/EIKAPPUI.CPP \
+		uifw/EikStd/dlgsrc/EIKDIALG.CPP uifw/EikStd/dlgsrc/EIKDPAGE.CPP uifw/EikStd/dlgsrc/EIKCAPC.CPP \
+		uifw/AvKon/src/aknPopupHeadingPane.cpp uifw/AvKon/src/aknmessagequerycontrol.cpp \
+		uifw/EikStd/coctlsrc/EIKEDWIN.CPP uifw/EikStd/coctlsrc/eikcba.cpp; do
+	python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui "$f"
+	python3 "$HERE/diag_eikenv.py" "src/oss.FCL.sf.mw.classicui/$f"
+done
 
+# scripts/build-steps.sh: DejaVuSans.ttf (TrueType, with Hebrew glyphs) on C: alongside CEUROPE.GDR, for the
+# FreeType rasterizer (the ECOM plugin registered in components_ui.py)
+# DISABLED: TTF on C: causes fbserv.exe EUSRNIMP panic — FreeType ECOM plugin has unimplemented stubs
+# that fbserv hits when it discovers a .ttf file at boot.  For now only the bitmap GDR is on C:.
+# python3 - scripts/build-steps.sh <<'PYFONT'
+# ... (TTF patch disabled)
+# PYFONT
 cp "$HERE/components_ui.py" emitter/components_ui.py
+cp "$HERE/components_neo.py" emitter/components_neo.py
 python3 - emitter/components.py <<'PY'
 import sys
 p = sys.argv[1]
@@ -171,6 +531,7 @@ anchor = "\n\ndef rom_name("
 if t.count(anchor) != 1:
     sys.exit(f"ui layer: {p} is not the expected components.py")
 add = ("\n\n# FP_Symbian ui layer (build/layers/ui/components_ui.py)\n"
+       "import components_neo as _NEO\nCOMPONENTS.update(_NEO.COMPONENTS)\n"
        "import components_ui as _UI\nCOMPONENTS.update(_UI.COMPONENTS)\n")
 open(p, "w").write(t.replace(anchor, add + anchor))
 print(f"ui layer: {p}: + components_ui")

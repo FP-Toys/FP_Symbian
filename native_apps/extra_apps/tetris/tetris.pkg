@@ -1,0 +1,4 @@
+UID=0xE0FB0065
+NAME=Tetris
+EXE=fptetris.exe
+REG=fptetris_reg.rsc

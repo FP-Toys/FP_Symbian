@@ -1,0 +1,310 @@
+--- a/uifw/EikStd/srvuisrc/EIKSRVUI.CPP
++++ b/uifw/EikStd/srvuisrc/EIKSRVUI.CPP
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no comms server or alarm server start (NeoSymbian has neither).
+ * Description:  
+ *
+ */
+@@ -589,14 +589,8 @@
+     iVwsSession->EnableServerBlankScreen(EFalse);
+     iVwsSession->EnableServerEventTimeOut(EFalse);
+     
+-    // Start Comms
+-    TInt err = StartC32();
+-    if (err != KErrNone && err != KErrAlreadyExists)
+-        {
+-        User::Leave(err);
+-        }
+-    
+-    err = User::LoadPhysicalDevice(COMMS_PDD_NAME);
++    // NeoSymbian: no comms server (C32) to start; serial and Bluetooth are services of their own
++    TInt err = User::LoadPhysicalDevice(COMMS_PDD_NAME);
+     if (err != KErrNone && err != KErrAlreadyExists && err != KErrNotFound)
+         {
+         User::Leave(err);
+@@ -629,12 +623,8 @@
+ EXPORT_C void CEikServAppUiBase::HandleThreadExitL(RThread& aThread)
+     {
+     _LIT(KAppArcServerThread, "AppArcServerThread");
+-    if (aThread.Name() == ASCliDefinitions::ServerAndThreadName()) // alarm server died
+-        {
+-        aThread.Close(); // need to Close() before restarting with same name
+-        iServerToRestart |= EAlwlSvr; // restarted under active object
+-        }
+-    else if (aThread.Name() == KAppArcServerThread) // AppArc server died
++    // NeoSymbian: no alarm server to watch (alarms are neoui's)
++    if (aThread.Name() == KAppArcServerThread) // AppArc server died
+         {
+         aThread.Close();
+         iServerToRestart|=EApaSvr;
+@@ -672,16 +662,6 @@
+ // Kick dead servers back to life, if we can connect then stop kicking.
+ void CEikServAppUiBase::RestartServer()
+     {
+-    if (iServerToRestart & EAlwlSvr)
+-        {
+-        // Start AlarmServer
+-        TInt err = AlarmClientUtils::StartAlarmServer();
+-        if (err == KErrNone)
+-            {
+-            iServerToRestart&=(~EAlwlSvr);
+-            }
+-        }
+-        
+     if (iServerToRestart&EApaSvr)
+         {
+         AknStartupApaServerProcess();
+@@ -1991,13 +1971,7 @@
+     // Stupid naming, perhaps.
+     iAlarmAlertServer = CEikServAlarmAlertServer::NewL(this);
+ 
+-    // Start AlarmServer.
+-    TInt err = AlarmClientUtils::StartAlarmServer();
+-    if (err != KErrNone && err != KErrAlreadyExists)
+-        {
+-        User::Leave(err);
+-        }
+-
++    // NeoSymbian: no alarm server to start (alarms are neoui's)
+     HandleSwitchOnEventL( NULL );    
+     }
+ 
+--- a/uifw/EikStd/srvuisrc/eikkeysoundserver.cpp
++++ b/uifw/EikStd/srvuisrc/eikkeysoundserver.cpp
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): silent tones and sound files (no MMF DevSound; sound is neoui's).
+ * Description:  EikSrv keysound server.
+ *
+ */
+@@ -908,8 +908,7 @@
+         LOGTEXT(_L("CAknSynthSoundInfo::InitL(). Static init."));
+ 
+         iPlayedStatically = ETrue;
+-        iToneObserver = CAknEikAudioToneObserver::NewL(*this);
+-        iTonePlayer = CMdaAudioToneUtility::NewL(*iToneObserver, NULL); // Synchronous
++        // NeoSymbian: no tone player (no MMF DevSound; sound is neoui's)
+         }
+     }
+ 
+@@ -921,15 +920,7 @@
+     // Stops playing and deletes instances if they exist.
+     Stop();
+ 
+-    if (!iPlayedStatically)
+-        {
+-        // Create new tone player and observer.
+-        iToneObserver = CAknEikAudioToneObserver::NewL(*this);
+-        iTonePlayer = CMdaAudioToneUtility::NewL(*iToneObserver, NULL); // Synchronous
+-        }
+-
+-    // Prepare to play either a tone or a sequence depending on subclass.
+-    Prepare();
++    // NeoSymbian: tones are silent (no MMF DevSound to play them; sound is neoui's)
+     }
+ 
+ void CAknSynthSoundInfo::DoPlay()
+--- a/uifw/AvKon/animdllsrc/AknAnimKeySound.cpp
++++ b/uifw/AvKon/animdllsrc/AknAnimKeySound.cpp
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no light client (the display light is neoui's).
+ * Description:  Avkon keysound animation dll.
+ *
+ */
+@@ -264,7 +264,7 @@
+     iExt = reinterpret_cast<MAnimGeneralFunctionsWindowExtension*>(iFunctions->ExtendedInterface(
+         MAnimGeneralFunctions::EWindowExtensionInterface)); 
+             
+-    iLight = CHWRMLight::NewL();
++    // NeoSymbian: no light client (no HWRM server; the display light is neoui's): iLight stays NULL
+     }
+ 
+ // -----------------------------------------------------------------------------
+--- a/uifw/AvKon/aknphysics/src/aknphysics.cpp
++++ b/uifw/AvKon/aknphysics/src/aknphysics.cpp
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no physics engine when kinetic scrolling is off (ODE is not built).
+ * Description:  CAknPhysics
+ *
+ */
+@@ -378,7 +378,10 @@
+         }
+ 
+     StopPhysics();
+-    iEngine->DeletePhysics();
++    if ( iEngine )
++        {
++        iEngine->DeletePhysics();
++        }
+ 
+     iLandscape = aLandscape;
+ 
+@@ -597,7 +600,7 @@
+             {
+             iOngoingAction = EAknPhysicsActionDragging;
+             
+-            if ( iParamProvider->FpsLoggingEnabled() )
++            if ( iEngine && iParamProvider->FpsLoggingEnabled() )
+                 {
+                 iEngine->StartFpsLogging();
+                 }
+@@ -941,7 +944,11 @@
+         CActive::EPriorityStandard, nullThreadOpen ? &iNullThread : NULL );
+     iPhysics->SetMinCallBackPeriod( FrameDelay() * 1000 );
+     
+-    iEngine = CAknPhysicsEngine::NewL( this );
++    // NeoSymbian: the engine is ODE, which is not built; without one, StartPhysics refuses (no kinetic scrolling)
++    if ( CAknPhysicsParameterProvider::FeatureEnabled() )
++        {
++        iEngine = CAknPhysicsEngine::NewL( this );
++        }
+     iParamProvider = CAknPhysicsParameterProvider::NewL();
+     iRestrictor = CAknPhysicsRestrictor::NewL( iParamProvider );
+     iConeObserver = CAknPhysicsConeObserver::NewL( this, iRestrictor );
+--- a/uifw/AvKon/src/AknSkinnableClock.cpp
++++ b/uifw/AvKon/src/AknSkinnableClock.cpp
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no light client (the display light is neoui's).
+ * Description:  Implementation for skinnable clock.
+ *
+ */
+@@ -145,7 +145,7 @@
+         }
+ 
+     /* Register MHWRMLightObserver */
+-    iLight = CHWRMLight::NewL( this );
++    // NeoSymbian: no light client (no HWRM server; the display light is neoui's): iLight stays NULL
+     }
+ 
+ 
+--- a/uifw/AvKon/src/aknstatuspanedigitalclock.cpp
++++ b/uifw/AvKon/src/aknstatuspanedigitalclock.cpp
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no light client (the display light is neoui's).
+ * Description:  Implementation for digital clock status pane control.
+ *
+ */
+@@ -79,7 +79,7 @@
+     iClock->ActivateL();
+ 
+     /* Register MHWRMLightObserver */
+-    iLight = CHWRMLight::NewL( this );
++    // NeoSymbian: no light client (no HWRM server; the display light is neoui's): iLight stays NULL
+     }
+ 
+ 
+--- a/uifw/uiklaf/resource/EIKPRIV.RSS
++++ b/uifw/uiklaf/resource/EIKPRIV.RSS
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no default FEP (AknFep is not built; apps get plain key events).
+ * Description:
+ *
+ */
+@@ -48,7 +48,7 @@
+ 
+ RESOURCE FEP_DEFAULT_DATA r_eik_fep_default_data
+ 	{
+-	filenameofdll="::101FD65A"; // Implementation UID of AknFep.dll
++	filenameofdll=""; // NeoSymbian: no FEP (was "::101FD65A", AknFep, not built: loading it failed every app)
+ 
+ 	onkeydata=FEP_ON_OR_OFF_KEY_DATA
+ 		{
+--- a/uifw/AknGlobalUI/AknCapServer/src/AknCapServerEntry.cpp
++++ b/uifw/AknGlobalUI/AknCapServer/src/AknCapServerEntry.cpp
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no OOM watcher thread or ALF start-up (neither runs on NeoSymbian).
+ * Description:  
+ *
+ */
+@@ -223,9 +223,9 @@
+     me->iIdler = 0;
+     
+     // do the actual startup
+-    TRAPD( err, CreateOOMWatcherThreadL());
+-    // we panic here if something goes wrong as startup will fail anyway.
+-    __ASSERT_ALWAYS(err==KErrNone, User::Invariant());
++    // NeoSymbian: no out-of-memory watcher thread (sysresmonitoring's OOM monitor is not built: neoui and the kernel
++    // manage memory)
++    TInt err = KErrNone;
+ 
+     me->iEikSrv.AllowNotifierAppServersToLoad();
+     me->iEikSrv.Close(); // currently there is no use to keep this session alive.

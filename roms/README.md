@@ -15,6 +15,21 @@
 | `ums9117-v0.3-keypad.rom` | כמו v0.2, ועם **מקשים**: הקלדה בהקשה מרובה, Enter וחצים. אפשר להקליד ב-eshell | ✅ 2026-11-25: "עובד היטב" (המשתמש). ‏[`../probes/symboot/log-2026-11-25-keypad.txt`](../probes/symboot/log-2026-11-25-keypad.txt) (קטוע, ראו יומן, המשך 31) |
 | `ums9117-v0.4-splash.rom` | כמו v0.3, ועם **מסך פתיחה** ("Ver 0.1"): בלי שורות אתחול ובלי פסי צבע. מקש ההפעלה סוגר את הלוג. **צריך את `probes/symboot/symboot.bin` מאותו קומיט**, שמצייר את מסך הפתיחה מההתחלה | ✅ 2026-11-25: ‏[`../probes/symboot/log-2026-11-25-splash2s.txt`](../probes/symboot/log-2026-11-25-splash2s.txt). ⚠️ באג ידוע, ראו למטה |
 | `ums9117-v0.5-keys.rom` | כמו v0.4, ועם **כל התווים של eshell**: מקש `*` נותן `/ * ? + "`, כך שכל המתגים זמינים ([`../docs/eshell-commands.md`](../docs/eshell-commands.md)). **בלי** סגירת הלוג במקש ההפעלה, שהיא הבאג של v0.4 | ✅ 2026-11-25: "עובד" (המשתמש). ‏[`../probes/symboot/log-2026-11-25-v0.5-keys.txt`](../probes/symboot/log-2026-11-25-v0.5-keys.txt) |
+| `fp_symbian-v0.0.2.rom` | **ממשק גרפי של S60:** ‏bootui מעלה את שרתי Avkon, ‏**fphome** (מסך הבית שלנו) מציג את רשימת האפליקציות, ו-**DEdit 0.76.3**, אפליקציית SIS של S60 3rd Edition מ-2008, נפתחת ממנו ומציירת כותרת, עורך ומקשים רכים. מסך הפתיחה של הקרנל: "Ver 0.0.2" | ✅ 2026-11-29: "זה עובד מדהים" (המשתמש). ‏[`../probes/symboot/log-2026-11-29-v0.0.2-dedit-phone.txt`](../probes/symboot/log-2026-11-29-v0.0.2-dedit-phone.txt) |
+
+### ‏`fp_symbian-v0.0.2.rom`
+
+| | |
+|---|---|
+| גודל | 11,714,560 בתים |
+| md5 | `8ad8574eb315e4fea3ea87e53feca001` |
+| sha256 | `ce904e67082616e44035c71afe657cfe205a3b175c2ad2e359ff3886dfc624c5` |
+| נבנה מ | ‏FP_Symbian, הקומיט "fp_symbian v0.0.2" שמוסיף את הקובץ הזה, עם `LAYERS=ui sh build/build.sh ums9117` (‏`build/out/ums9117-ui/minigui.rom`). שכבת הממשק: [`../build/layers/ui/`](../build/layers/ui/) |
+| טוען | ‏`probes/symboot/symboot.bin` (‏`1e82a32`, ‏sha256 `0664265742…`), אותו טוען כמו ב-v0.0.1. ההרצה: `mac/run_symboot.sh roms/fp_symbian-v0.0.2.rom` |
+| מה נוסף על v0.0.1 | שכבת הממשק: ‏211 רכיבים של S60 ושל Symbian (‏Uikon, ‏CONE, ‏Avkon, השרתים, הפריסה ל-240x320, הסקין והאייקונים, ‏apparc), מ-NeoSymbian ומשלנו. האתחול של Phorepoc (‏bootui), מסך הבית fphome, ו-DEdit שנפרסת ל-Z: מקובץ ה-SIS שלה, עם ספריות זמן הריצה של RVCT 2.2. התיקונים של היום מפורטים ביומן, המשך 50 |
+| המקשים | ‏fphome: חיצים לבחירה, ומקש מרכזי או מקש חיוג להפעלה. **ב-DEdit המקשים הרכים לא מגיבים:** הדרייבר שולח Escape ו-Backspace, בשביל eshell. ממשיכים מכאן |
+| מה עוד חסר | הקלדה עם שיטת הקלט של S60 (‏AknFep, [`../docs/ui-aknfep-map.md`](../docs/ui-aknfep-map.md)), מקש הניתוק שסוגר אפליקציה, הגרפיקה של נוקיה (האייקונים ותמונות הסקין הם מקומות ריקים, כי הם לא בקוד הפתוח) |
+| ⚠️ ‏DEdit | תוכנה של צד שלישי (‏`build/layers/ui/sis/dedit.sis`). הרישיון שלה עוד לא נבדק. הריפו פרטי, ולפני פרסום של הריפו או של הקובץ הזה צריך לבדוק אותו, או להוציא את DEdit מהתמונה |
 
 ### ‏`ums9117-v0.5-keys.rom`
 

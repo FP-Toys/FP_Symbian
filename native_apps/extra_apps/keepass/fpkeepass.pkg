@@ -1,0 +1,4 @@
+UID=0xE0FB0066
+NAME=KeePass
+EXE=fpkeepass.exe
+REG=fpkeepass_reg.rsc

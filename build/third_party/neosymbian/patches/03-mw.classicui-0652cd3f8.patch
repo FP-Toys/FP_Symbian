@@ -1,0 +1,59 @@
+From 0652cd3f8397a2ee27ce2267666a1f46183ca3de Mon Sep 17 00:00:00 2001
+From: Vachagan <vachagan.grigoryan@outlook.com>
+Date: Sat, 14 Nov 2026 16:28:40 +0400
+Subject: [PATCH] AvKon physics: no engine when kinetic scrolling is off
+
+CAknPhysics always built its ODE physics world, and ODE (the open dynamics engine) is not part of the release, so
+the first edwin, form or stylus popup menu panicked (EUSRNIMP) in the Uikon server. The engine is now made only when
+the physics feature is on (CenRep 0x20021192 key 9, off on NeoSymbian); without one, StartPhysics already refuses
+and the views scroll without physics, as lists and grids do when the feature is off.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ uifw/AvKon/aknphysics/src/aknphysics.cpp | 15 +++++++++++----
+ 1 file changed, 11 insertions(+), 4 deletions(-)
+
+diff --git a/uifw/AvKon/aknphysics/src/aknphysics.cpp b/uifw/AvKon/aknphysics/src/aknphysics.cpp
+index 9125b2e4..33afd13c 100644
+--- a/uifw/AvKon/aknphysics/src/aknphysics.cpp
++++ b/uifw/AvKon/aknphysics/src/aknphysics.cpp
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no physics engine when kinetic scrolling is off (ODE is not built).
+ * Description:  CAknPhysics
+ *
+ */
+@@ -378,7 +378,10 @@ EXPORT_C void CAknPhysics::InitPhysicsL( const TSize& aWorldSize,
+         }
+ 
+     StopPhysics();
+-    iEngine->DeletePhysics();
++    if ( iEngine )
++        {
++        iEngine->DeletePhysics();
++        }
+ 
+     iLandscape = aLandscape;
+ 
+@@ -975,7 +978,11 @@ void CAknPhysics::ConstructL( CCoeControl* aViewControl )
+     iPhysics = CAknHighResPeriodic::NewL(
+         CActive::EPriorityStandard, nullThreadOpen ? &iNullThread : NULL );
+     
+-    iEngine = CAknPhysicsEngine::NewL( this );
++    // NeoSymbian: the engine is ODE, which is not built; without one, StartPhysics refuses (no kinetic scrolling)
++    if ( CAknPhysicsParameterProvider::FeatureEnabled() )
++        {
++        iEngine = CAknPhysicsEngine::NewL( this );
++        }
+     iParamProvider = CAknPhysicsParameterProvider::NewL();
+     iRestrictor = CAknPhysicsRestrictor::NewL( iParamProvider );
+     iConeObserver = CAknPhysicsConeObserver::NewL( this, iRestrictor );

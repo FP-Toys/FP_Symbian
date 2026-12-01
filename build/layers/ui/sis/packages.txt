@@ -1,0 +1,7 @@
+# FP_Symbian (2026). The old .sis packages put into the ROM (Z:) as the 2010 installer would have unpacked them
+# (sis_rom.py). One per line: <file in this directory> <sha256> [pick=<index>,...]
+# pick: which of a package's conditional files to install (the installer would choose by the phone's language or an
+# option the user picks): the file index sis.py list shows.
+# DEdit 0.763 (Juriy Bakunin, freeware text editor, S60 3rd Edition): pick=1 is its English DEdit.RSC (of 16 languages).
+# Out of the ROM since 2026-11-30 (the user's request): our own editor, fpedit, takes its place. The line, kept:
+# dedit.sis cf7f6838ae8a14198897efc2a64ab9ab600d7eb85af98d5b1c181fa491dc9ef0 pick=1

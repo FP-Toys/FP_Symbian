@@ -1,0 +1,26 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpsymlaunchcheck.rss -- the ECOM registration of fpsymlaunchcheck.dll: one rule-based launch plug-in.
+#include <ecom/registryinfo.rh>
+
+RESOURCE REGISTRY_INFO theInfo
+	{
+	dll_uid = 0xE0FB0010;
+	interfaces =
+		{
+		INTERFACE_INFO
+			{
+			interface_uid = 0x1020d466;		// KUidRuleBasedInterfaceUid (APRuleBased.h)
+			implementations =
+				{
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = 0xE0FB0011;
+					version_no = 1;
+					display_name = "FP_Symbian launch checker";
+					default_data = "";
+					opaque_data = "";
+					}
+				};
+			}
+		};
+	}

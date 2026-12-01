@@ -1,0 +1,21 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// eikdlgrsc.mmp -- resources only: z:\resource\eikdlg.rsc, which CEikDlgLibrary::ResourceFile names
+// (EIKDLIB.CPP). EIKDLG.MMP has no resource block; the SF build compiled EIKDLG.RSS elsewhere. Include paths as
+// in EIKDLG.MMP.
+#include <platform_paths.hrh>
+TARGET          eikdlgrsc.dll
+TARGETTYPE      dll
+UID             0x1000008D 0x10000000
+SOURCEPATH      ../../oss.FCL.sf.mw.classicui/uifw/EikStd/dlgsrc
+USERINCLUDE     ../../oss.FCL.sf.mw.classicui/uifw/EikStd/dlgsrc
+USERINCLUDE     ../../oss.FCL.sf.mw.classicui/uifw/EikStd/dlginc
+USERINCLUDE     ../../oss.FCL.sf.mw.classicui/uifw/EikStd/inc
+USERINCLUDE     ../../oss.FCL.sf.mw.classicui/inc
+USERINCLUDE     ../../oss.FCL.sf.mw.classicui/uifw/inc
+USERINCLUDE     /sf/mw/classicui/classicui_plat/extended_notifiers_api/inc
+USERINCLUDE     /sf/mw/classicui/classicui_plat/notifiers_api/inc
+MW_LAYER_SYSTEMINCLUDE
+START RESOURCE  EIKDLG.RSS
+HEADER
+TARGETPATH      resource
+END

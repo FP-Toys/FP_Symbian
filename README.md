@@ -4,21 +4,33 @@
   <img src="build/boards/ums9117/art/logo.png" alt="FP_Symbian logo" width="400">
 </p>
 
-A port of Symbian OS — from the 2010 open-source release — to the **Nokia 215 4G (2024)**, a $30 feature phone with a Unisoc UMS9117 SoC (Cortex-A7, 64 MB RAM, 240×320 screen).
+A port of Symbian OS — from the 2010 open-source release — to the **Nokia 215 4G (2024)**, a $30 feature phone with a Unisoc UMS9117 SoC (Cortex-A7, 64 MB RAM, 240×320 screen). We wrote our own basic UI on top of the Symbian window server; the long-term goal is a full classic S60 keypad interface.
 
-**Version: v0.0.1** — Symbian boots to **eshell** (command-line shell) on the phone's screen with full keypad input.
+**Current version: v0.0.2** — graphical home screen with S60 3rd Edition app compatibility.
+Previous: v0.0.1 — text shell (eshell) with keypad input.
 
 <p align="center">
+  <img src="build/boards/ums9117/art/phone-home.webp" alt="Home screen on Nokia 215" height="360">
+  &nbsp;&nbsp;
   <img src="build/boards/ums9117/art/phone-eshell.webp" alt="eshell on Nokia 215" height="360">
 </p>
 
-## What works
+## Status
 
-- Symbian kernel (EKA2) with our `ums9117` board variant
-- File server, window server, font/bitmap server
-- eshell on a 240×320 framebuffer console
-- Keypad: multi-tap letters (2–9), digits (`#` to toggle), `*` for `/ * ? + "`, arrows, Enter, Backspace
-- USB serial log via symboot
+| Milestone | Description | Status |
+|---|---|---|
+| Kernel + eshell on emulator | QEMU Syborg, 64 MB, FAT12 C: drive | Done |
+| Hardware probes on phone | GIC-400, pike2 timer, MMU-off execution, framebuffer | Done |
+| Bootstrap + variant | `ums9117.s`, GIC, timer, screen, keypad — kernel boots on the phone | Done |
+| **v0.0.1 — CLI** | eshell on the 215's screen with full keypad | Done |
+| **v0.0.2 — GUI** | Avkon UI stack (211 components), home screen, S60 SIS apps run | Done |
+| S60 key mapping | Softkeys, OK, dial/hangup for S60 apps | Done |
+| AknFep input | Multi-tap text input inside S60 apps | Done |
+| SD card | FAT32 via SDIO, SIS install from card | Done |
+| Sound | Audio output | Planned |
+| S60-style UI | Full classic S60 keypad interface replacing our basic UI | Planned |
+| Full S60 app compatibility | Complete support for S60 3rd Edition apps | Partially done |
+| Telephony | Calls and SMS via Mocor | Not planned yet |
 
 ## Hardware
 
@@ -29,19 +41,27 @@ A port of Symbian OS — from the 2010 open-source release — to the **Nokia 21
 | Display | 240×320 RGB565, ST7789P3 via SPI + LCDC at `0x20800000` |
 | Interrupt controller | ARM GIC-400 (GICv2), 160 lines |
 | Tick timer | Spreadtrum pike2 at `0x40050000`, 32768 Hz, SPI 28 |
+| Generic timer | Present but **not running** (`CNTFRQ = 0`) |
+| Keypad | GPIO matrix, SPI 36 |
+| SD card | SDIO at `0x20300000` |
+
 
 ## Architecture
 
-The original Symbian kernel is **not modified**. All our work is in a new board variant (`ums9117`):
+The original Symbian kernel is **not modified**. All our work is in a new board variant (`ums9117`) and a UI layer on top:
 
 ```
  ┌─────────────────────────────────────────────┐
+ │  Our UI (fphome) + S60 apps (.sis)          │  Our home screen, Avkon as compat layer
+ ├─────────────────────────────────────────────┤
+ │  Avkon / Uikon / CONE / skin / icon servers │  From 2010 source, unmodified
+ ├─────────────────────────────────────────────┤
  │  Window server, file server, eshell         │  From 2010 source, unmodified
  ├─────────────────────────────────────────────┤
  │  Kernel EKA2: nkern + Multiple memory model │  Built by Phorepoc/symbian-2010
  ├─────────────────────────────────────────────┤
  │  variant ums9117  ← our port                │  GIC-400, pike2 timer, screen,
- │  (replaces Syborg)                          │  keypad, RAM drive
+ │  (replaces Syborg)                          │  keypad, RAM/SD drive
  ├─────────────────────────────────────────────┤
  │  bootstrap ums9117.s  ← our port            │  Page tables, MMU, entry()
  ├─────────────────────────────────────────────┤
@@ -50,6 +70,8 @@ The original Symbian kernel is **not modified**. All our work is in a new board 
 ```
 
 ### Boot chain
+
+The 215 has Secure Boot, so it cannot boot from internal storage directly. The only path is via USB, using the same mechanism as FPDoom:
 
 ```
 PC (spd_dump) ──USB──▶ BootROM ──▶ t117_fdl1.bin (first-stage loader)
@@ -67,32 +89,109 @@ PC (spd_dump) ──USB──▶ BootROM ──▶ t117_fdl1.bin (first-stage lo
                                    Symbian kernel
 ```
 
+The ROM runs from any physical address in RAM. The bootstrap maps it to linear address `0x80000000`.
+
 ## Building
 
-Prerequisites: case-sensitive volume at `/Volumes/FPSym`, Docker via colima with Rosetta. See `build/README.md`.
+### Prerequisites
 
+- **Case-sensitive volume** at `/Volumes/FPSym` (macOS: `hdiutil attach ~/FPSym.sparsebundle`). Contains `symbian-2010`, `fpsym-src` (UI packages), `fpdoom_bt`, and `jrt` (Java).
+- **Docker via colima** with Rosetta:
+  ```bash
+  colima start --vm-type vz --vz-rosetta --cpu 6 --memory 8 --disk 100 \
+    --mount "$HOME:w" --mount /Volumes/FPSym:w --mount-type virtiofs
+  ```
+- Two Phorepoc Docker images (amd64, run via Rosetta): `ghcr.io/phorepoc/base` and `ghcr.io/phorepoc/qemu-syborg`.
+
+### Build commands
+
+Emulator (QEMU Syborg, 64 MB, 240×320):
 ```bash
-sh build/build.sh ums9117
+LAYERS=ui sh build/build.sh syborg64
 ```
 
-## Running
+Phone (UMS9117):
+```bash
+LAYERS=ui sh build/build.sh ums9117
+```
+
+Output in `build/out/<board>-ui/`: `minigui.rom`, `minigui.rom.map`, `c_drive.img`, and `log/NN-<step>.log` per build step. A full build takes 10–17 minutes.
+
+For the full ROM with J2me run after the main build:
+```bash
+build/layers/ui/java/build-fpjava.sh
+build/layers/ui/java/rom-fpjava.sh
+```
+
+Partial builds (single component) use a scratch script on the Docker volume — see examples in `/Volumes/FPSym/scratch/mb-*.sh`.
+
+## Running and testing
 
 ### Emulator
 
 ```bash
-sh build/run.sh syborg64 64 build/out/syborg64/c_drive.img
+SECS=300 DELAY=70 TYPE="wait:5 f6 shot:menu kp_2 f6 shot:app" \
+  sh build/run.sh syborg64-ui 128 build/out/syborg64-ui/c_drive.img
 ```
+
+`TYPE` is a sequence of QEMU `sendkey` names: `f5` (left softkey), `f6` (select / menu), `f7` (right softkey), `kp_2`/`kp_8`/`kp_4`/`kp_6` (arrows), `kp_7` (dial), `kp_1` (hangup). Special commands: `wait:<sec>`, `shot:<name>` (screenshot), `mon:<cmd>` (QEMU monitor).
+
+Output in `build/out/syborg64-ui/run-<MB>mb/`: `fb.png`, `shot-*`, `serial.log`.
+
+Add `CATCH=1` to break on `User::Panic` / `Kern::Fault` and produce `catch-report.txt` with symbol names.
+
 
 ### Phone
 
-Remove battery, hold `*`, connect USB cable:
+Load ROM via USB — requires removing and reinserting the battery, then holding `*` while connecting the cable:
 
 **Mac:**
 ```bash
-mac/run_symboot.sh build/out/ums9117/minigui.rom
+mac/run_symboot.sh build/out/ums9117-ui/minigui.rom
 ```
 
-**Windows:** use the loader tools in `probes/run/`.
+**Windows:**
+```
+probes\run\run_symboot.bat
+```
+
+The loader tools are in `probes/run/`: `spd_dump.exe`, `t117_fdl1.bin`, `libc_server.exe`, `libusb-1.0.dll`, and `workdir/` with keymap and pinmap. Serial log is written to `probes/symboot/log.txt` (phone) or `serial.log` (emulator).
+
+C: drive writes do not persist between runs. To test a SIS package: include it in `c_drive.img`, install via Files, and launch from the menu — all in one run. Use `KEEPC=1` to save the C: drive image after a run.
+
+## Repo structure
+
+```
+FP_Symbian/
+├── README.md                  This file
+├── LICENSE                    EPL-1.0
+├── build/
+│   ├── build.sh, run.sh       Build and run scripts
+│   ├── boards/                Board variants (syborg64, ums9117)
+│   ├── layers/ui/             UI layer: Avkon config, our apps, patches
+│   │   ├── apps/              Our apps (fphome, fpfiles, fpinstall, fpfep, ...)
+│   │   ├── components_ui.py   Component registry (extends Phorepoc's)
+│   │   └── apply.sh           Applies UI patches to the build volume
+│   ├── tools/                 mksis.py, mkfat12.py, etc.
+│   └── third_party/           Source attribution (NeoSymbian, Phorepoc)
+├── roms/                      Archived ROMs that ran on the phone
+├── native_apps/               Apps packaged as SIS for installation
+├── mac/run_symboot.sh         Mac loader script (spdtool)
+└── probes/                    Standalone hardware test apps
+    ├── symprobe/              GIC, timers, ID registers
+    ├── symtick/               pike2 tick interrupt via GIC
+    ├── symload/               MMU-off execution and framebuffer
+    ├── symboot/               The USB loader (symboot.bin)
+    └── run/                   Windows loader tools
+```
+
+## Key design decisions
+
+- **Symbian^3 from 2010** is the only open-source Symbian. S60 3rd Edition source was never published. The 2010 code includes QVGA non-touch layouts and a candybar skin, so it supports keypad phones.
+- **Our own basic UI** (`fphome`) — a simple home screen and app menu we wrote ourselves. Avkon runs in the background as a **compatibility layer** for S60 3rd Edition `.sis` apps and J2ME MIDlets. The long-term goal is to evolve this into a full S60-style keypad interface.
+- **Variant linked statically into ekern** (like Phorepoc's Syborg setup), not as a separate DLL.
+- **Source patches** applied by `neopatch.py` on each build — the original Symbian source is never modified on disk.
+- **Phorepoc** provides the build system, toolchain, and Syborg reference. **NeoSymbian** provides kernel patches and build tool fixes from their Pixel 3a port.
 
 ## Licenses
 
@@ -100,6 +199,7 @@ mac/run_symboot.sh build/out/ums9117/minigui.rom
 |---|---|
 | Symbian 2010 source | EPL-1.0 |
 | Phorepoc additions | EPL-2.0 |
+| NeoSymbian patches and tools | Apache-2.0 / EPL-1.0 / EPL-2.0 (per file) |
 | FPDoom, libc_server, spreadtrum_flash | Unlicense (public domain) |
 | libusb | LGPL-2.1 |
 | Our code and documentation | EPL-1.0 ([`LICENSE`](LICENSE)) |

@@ -6,6 +6,7 @@
 #      so the mangled length prefix changes from 6 to 7). Stops unless exactly 7 are found.
 #   3. kernel/build_nkern.sh: ncsched.cia with LDREX/STREX (below).
 #   4. kernel/build_rom.sh: the board's estart.txt (C: on the internal RAM drive), not Syborg's.
+#   5. kernel/build_rom.sh: Z:\resource\fpsym\cimage64.head, the card's C: image's head (kernel/mkcdrive.py).
 set -eu
 HERE=$(dirname "$0")
 cp "$HERE/kernel/link_ekern.sh" kernel/link_ekern.sh
@@ -50,4 +51,18 @@ if t.count(old) != 1:
     sys.exit(f"patch.sh: expected 1 {old} in {p}, found {t.count(old)}")
 open(p, "w").write(t.replace(old, "/build/board/ums9117/estart.txt"))
 print(f"patched {p}: estart.txt <- /build/board/ums9117/estart.txt")
+PY
+# 5. kernel/build_rom.sh: the head of the card's C: image (64 MB FAT16 with the bitmap font; link_ekern.sh makes it
+#    with kernel/mkcdrive.py), for the "Memory" application to write at the start of \FPSYM\C.IMG on the card, which
+#    sdcard.cpp then makes C: (2026-11-30)
+python3 - kernel/build_rom.sh <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = "    --xinfo 'databss="
+if t.count(old) != 1:
+    sys.exit(f"patch.sh: expected 1 {old!r} in {p}, found {t.count(old)}")
+line = "    --data 'resource\\fpsym\\cimage64.head=.variant-build/cimage64.head' \\\n"
+open(p, "w").write(t.replace(old, line + old))
+print(f"patched {p}: + resource\\fpsym\\cimage64.head")
 PY

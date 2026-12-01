@@ -1,0 +1,44 @@
+From 154740e7d32036ba9ffd3d3992a0c14c66d534e1 Mon Sep 17 00:00:00 2001
+From: Vachagan <vachagan.grigoryan@outlook.com>
+Date: Sun, 15 Nov 2026 12:51:06 +0400
+Subject: [PATCH] EIKPRIV: no default FEP until AknFep is built
+
+EikSrv writes this resource's FEP into the FEP framework repository at
+start-up, and every app then tried to load AknFep (implementation
+0x101FD65A) through ECom. AknFep is not built, so CCoeEnv's FEP load
+failed with KErrNotFound and X-plore 1.64 showed 'System error.' over
+its first dialog. With no default FEP, apps get plain key events.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ uifw/uiklaf/resource/EIKPRIV.RSS | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/uifw/uiklaf/resource/EIKPRIV.RSS b/uifw/uiklaf/resource/EIKPRIV.RSS
+index 1168432d..1df14bab 100644
+--- a/uifw/uiklaf/resource/EIKPRIV.RSS
++++ b/uifw/uiklaf/resource/EIKPRIV.RSS
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no default FEP (AknFep is not built; apps get plain key events).
+ * Description:
+ *
+ */
+@@ -48,7 +48,7 @@ STRUCT FEP_DEFAULT_DATA
+ 
+ RESOURCE FEP_DEFAULT_DATA r_eik_fep_default_data
+ 	{
+-	filenameofdll="::101FD65A"; // Implementation UID of AknFep.dll
++	filenameofdll=""; // NeoSymbian: no FEP (was "::101FD65A", AknFep, not built: loading it failed every app)
+ 
+ 	onkeydata=FEP_ON_OR_OFF_KEY_DATA
+ 		{

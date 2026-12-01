@@ -1,0 +1,50 @@
+From 7bbaa6ff6da9868fbe609f3bbd5ee0594abfe819 Mon Sep 17 00:00:00 2001
+From: Vachagan <vachagan.grigoryan@outlook.com>
+Date: Sat, 14 Nov 2026 16:58:27 +0400
+Subject: [PATCH] Uikon server: no comms server start
+
+CEikServAppUiBase::InitializeL started the comms server (StartC32). NeoSymbian has no C32 (serial and Bluetooth
+are services of their own), so the Uikon server panicked there (EUSRNIMP). It now only loads the comms drivers,
+whose absence it already tolerates.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ uifw/EikStd/srvuisrc/EIKSRVUI.CPP | 14 ++++----------
+ 1 file changed, 4 insertions(+), 10 deletions(-)
+
+diff --git a/uifw/EikStd/srvuisrc/EIKSRVUI.CPP b/uifw/EikStd/srvuisrc/EIKSRVUI.CPP
+index 0d5d15be..8461b10b 100644
+--- a/uifw/EikStd/srvuisrc/EIKSRVUI.CPP
++++ b/uifw/EikStd/srvuisrc/EIKSRVUI.CPP
+@@ -5,12 +5,12 @@
+ * under the terms of "Eclipse Public License v1.0"
+ * which accompanies this distribution, and is available
+ * at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-*
++* SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ * Initial Contributors:
+ * Nokia Corporation - initial contribution.
+ *
+ * Contributors:
+-*
++* The NeoSymbian Authors (2026): no comms server start (NeoSymbian has no C32).
+ * Description:  
+ *
+ */
+@@ -585,14 +585,8 @@ EXPORT_C void CEikServAppUiBase::InitializeL(TEikServCtrlFactories& aCtrlFactori
+ 
+     iVwsSession->EnableServerBlankScreen(EFalse);
+     
+-    // Start Comms
+-    TInt err = StartC32();
+-    if (err != KErrNone && err != KErrAlreadyExists)
+-        {
+-        User::Leave(err);
+-        }
+-    
+-    err = User::LoadPhysicalDevice(COMMS_PDD_NAME);
++    // NeoSymbian: no comms server (C32) to start; serial and Bluetooth are services of their own
++    TInt err = User::LoadPhysicalDevice(COMMS_PDD_NAME);
+     if (err != KErrNone && err != KErrAlreadyExists && err != KErrNotFound)
+         {
+         User::Leave(err);

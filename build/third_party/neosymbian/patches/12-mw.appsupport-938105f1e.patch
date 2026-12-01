@@ -1,0 +1,54 @@
+From 938105f1e7e38a11bd54c3a21411b01f054df665 Mon Sep 17 00:00:00 2001
+From: Vachagan <vachagan.grigoryan@outlook.com>
+Date: Sat, 14 Nov 2026 16:50:28 +0400
+Subject: [PATCH] View server: no start-up awareness without a system state
+ manager
+
+With the priority boost on (KVwsBoostAppPriorityBeforePanic), the view server asked the system state manager
+(RSsmStateAwareSession, ssmcmn) when start-up ends. NeoSymbian runs no state manager and does not build ssmcmn, so
+the Uikon server's view-server thread panicked (EUSRNIMP). The server now stays in its start-up mode: a client slow
+to switch views is boosted rather than panicked, which suits old apps running as guests.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ appfw/viewserver/server/VWSERVER.CPP | 16 ++++------------
+ 1 file changed, 4 insertions(+), 12 deletions(-)
+
+diff --git a/appfw/viewserver/server/VWSERVER.CPP b/appfw/viewserver/server/VWSERVER.CPP
+index c099111..d1ff661 100644
+--- a/appfw/viewserver/server/VWSERVER.CPP
++++ b/appfw/viewserver/server/VWSERVER.CPP
+@@ -4,12 +4,12 @@
+ // under the terms of "Eclipse Public License v1.0"
+ // which accompanies this distribution, and is available
+ // at the URL "http://www.eclipse.org/legal/epl-v10.html".
+-//
++// SPDX-License-Identifier: EPL-2.0 (changed by the NeoSymbian Authors)
+ // Initial Contributors:
+ // Nokia Corporation - initial contribution.
+ //
+ // Contributors:
+-//
++// The NeoSymbian Authors (2026): no start-up awareness (NeoSymbian has no system state manager).
+ // Description:
+ //
+ 
+@@ -208,16 +208,8 @@ void CVwsServer::ConstructL()
+ #endif
+ 	LOG3(CVwsLog::EQuiet,_L("CVwsServer::IsPriorityBoostBeforePanicEnabled(): iEnableBoostAppPriorityBeforePanic = [%d] "),iEnableBoostAppPriorityBeforePanic);
+ 		
+-	if (iEnableBoostAppPriorityBeforePanic)
+-		{
+-		CVwsStartupAware* startupAware = new(ELeave)CVwsStartupAware(*this);
+-		TInt err = startupAware->Start();
+-		if (err != KErrNone)
+-			{
+-			HandleInitializationFinished();
+-			delete startupAware;
+-			}
+-		}
++	// NeoSymbian: no system state manager (ssmcmn) to report the end of start-up, so the server stays in start-up
++	// mode: a client slow to switch views is boosted, not panicked (old apps run as guests, on slower paths).
+  	}
+ 
+ CVwsStartupAware::CVwsStartupAware(CVwsServer& aServer)

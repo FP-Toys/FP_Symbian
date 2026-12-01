@@ -1,0 +1,4 @@
+UID=0xE0FB006F
+NAME=Calendar
+EXE=fpcalendar.exe
+REG=fpcalendar_reg.rsc

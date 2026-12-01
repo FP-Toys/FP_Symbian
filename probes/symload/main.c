@@ -1,3 +1,4 @@
+/* FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE. */
 /* symload: can code run on the UMS9117 with the MMU and caches off, the way a
  * Symbian bootstrap must be entered?
  *   libc_server -- [phone options] symload
