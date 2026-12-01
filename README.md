@@ -191,7 +191,7 @@ FP_Symbian/
 - **Our own basic UI** (`fphome`) — a simple home screen and app menu we wrote ourselves. Avkon runs in the background as a **compatibility layer** for S60 3rd Edition `.sis` apps and J2ME MIDlets. The long-term goal is to evolve this into a full S60-style keypad interface.
 - **Variant linked statically into ekern** (like Phorepoc's Syborg setup), not as a separate DLL.
 - **Source patches** applied by `neopatch.py` on each build — the original Symbian source is never modified on disk.
-- **Phorepoc** provides the build system, toolchain, and Syborg reference. **NeoSymbian** provides kernel patches and build tool fixes from their Pixel 3a port.
+- **Phorepoc** provides the build system, toolchain, and Syborg reference. **NeoSymbian** provides kernel patches and build tool fixes from their Pixel 3a port. **fplinux** provided the UMS9117 driver knowledge (GIC, timer, LCDC, keypad, SDIO) that our variant is based on.
 
 ## Licenses
 
@@ -209,5 +209,6 @@ FP_Symbian/
 - [Phorepoc/symbian-2010](https://github.com/Phorepoc/symbian-2010) — build system and Syborg reference
 - [NeoSymbian](https://github.com/NeoSymbian) — Symbian on Pixel 3a (patches, tools)
 - [SymbianSource](https://github.com/SymbianSource) — original 2010 source
+- [fplinux](https://github.com/fplinux/fplinux) — Linux on feature phones (our UMS9117 drivers are based on fplinux)
 - [FPDoom](https://github.com/ilyakurdyukov/fpdoom) — bare-metal apps on feature phones
 - [spreadtrum_flash](https://github.com/ilyakurdyukov/spreadtrum_flash) — USB loader tools
