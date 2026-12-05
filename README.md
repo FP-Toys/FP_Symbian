@@ -4,16 +4,19 @@
   <img src="build/boards/ums9117/art/logo.png" alt="FP_Symbian logo" width="400">
 </p>
 
-A port of Symbian OS — from the 2010 open-source release — to the **Nokia 215 4G (2024)**, a modern feature phone with a Unisoc UMS9117 SoC (Cortex-A7, 64 MB RAM, 240×320 screen). It boots to our own home screen and the Symbian^3 menu, in an S60 look of our own, with Hebrew across the system; the long-term goal is a full classic S60 keypad interface.
+A port of Symbian OS — from the 2010 open-source release — to the **Nokia 215 4G (2024)**, a modern feature phone with a Unisoc UMS9117 SoC (Cortex-A7, 64 MB RAM, 240×320 screen). It boots to our own home screen and the Symbian^3 menu, in an S60 look of our own, with Hebrew display and Hebrew typing; the long-term goal is a full classic S60 keypad interface.
 
-**Current version: v0.0.3** — S60 look, the Symbian^3 menu, Hebrew, Java apps as applications, global notes.
+**Current version: v0.0.3** — S60 look, the Symbian^3 menu, Hebrew display and typing, Java apps as applications, global notes.
 Previous: v0.0.2 — graphical home screen with S60 3rd Edition app compatibility; v0.0.1 — text shell (eshell).
 
 <p align="center">
-  <img src="build/boards/ums9117/art/phone-home.webp" alt="Home screen on Nokia 215" height="360">
+  <img src="build/boards/ums9117/art/emulator-home.png" alt="Home screen (v0.0.3, emulator)" height="320">
   &nbsp;&nbsp;
-  <img src="build/boards/ums9117/art/phone-eshell.webp" alt="eshell on Nokia 215" height="360">
+  <img src="build/boards/ums9117/art/emulator-menu.png" alt="Symbian^3 menu (v0.0.3, emulator)" height="320">
+  &nbsp;&nbsp;
+  <img src="build/boards/ums9117/art/phone-eshell.webp" alt="eshell on Nokia 215" height="320">
 </p>
+<p align="center"><sub>The v0.0.3 home screen and menu (emulator, 240×320), and eshell on the phone</sub></p>
 
 ## Status
 
@@ -24,7 +27,7 @@ Previous: v0.0.2 — graphical home screen with S60 3rd Edition app compatibilit
 | Bootstrap + variant | `ums9117.s`, GIC, timer, screen, keypad — kernel boots on the phone | Done |
 | **v0.0.1 — CLI** | eshell on the 215's screen with full keypad | Done |
 | **v0.0.2 — GUI** | Avkon UI stack (211 components), home screen, S60 SIS apps run | Done |
-| **v0.0.3 — S60 look** | Symbian^3 menu, our own skin, Hebrew (DejaVu, multi-tap, right-to-left), MIDlets as apps, Gallery, global notes, keypad lock | Done |
+| **v0.0.3 — S60 look** | Symbian^3 menu, our own skin, Hebrew display and multi-tap Hebrew typing with an input-language indicator, Word with formatting on a selection, MIDlets as apps, Gallery, global notes, keypad lock | Done |
 | S60 key mapping | Softkeys, OK, dial/hangup for S60 apps | Done |
 | AknFep input | Multi-tap text input inside S60 apps | Done |
 | SD card | FAT32 via SDIO, SIS install from card | Done |
