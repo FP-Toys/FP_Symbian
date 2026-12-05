@@ -16,7 +16,6 @@ Previous: v0.0.2 — graphical home screen with S60 3rd Edition app compatibilit
   &nbsp;&nbsp;
   <img src="build/boards/ums9117/art/phone-eshell.webp" alt="eshell on Nokia 215" height="320">
 </p>
-<p align="center"><sub>The v0.0.3 home screen and menu (emulator, 240×320), and eshell on the phone</sub></p>
 
 ## Status
 
