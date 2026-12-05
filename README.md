@@ -4,10 +4,10 @@
   <img src="build/boards/ums9117/art/logo.png" alt="FP_Symbian logo" width="400">
 </p>
 
-A port of Symbian OS — from the 2010 open-source release — to the **Nokia 215 4G (2024)**, a modern feature phone with a Unisoc UMS9117 SoC (Cortex-A7, 64 MB RAM, 240×320 screen). We wrote our own basic UI on top of the Symbian window server; the long-term goal is a full classic S60 keypad interface.
+A port of Symbian OS — from the 2010 open-source release — to the **Nokia 215 4G (2024)**, a modern feature phone with a Unisoc UMS9117 SoC (Cortex-A7, 64 MB RAM, 240×320 screen). It boots to our own home screen and the Symbian^3 menu, in an S60 look of our own, with Hebrew across the system; the long-term goal is a full classic S60 keypad interface.
 
-**Current version: v0.0.2** — graphical home screen with S60 3rd Edition app compatibility.
-Previous: v0.0.1 — text shell (eshell) with keypad input.
+**Current version: v0.0.3** — S60 look, the Symbian^3 menu, Hebrew, Java apps as applications, global notes.
+Previous: v0.0.2 — graphical home screen with S60 3rd Edition app compatibility; v0.0.1 — text shell (eshell).
 
 <p align="center">
   <img src="build/boards/ums9117/art/phone-home.webp" alt="Home screen on Nokia 215" height="360">
@@ -24,11 +24,12 @@ Previous: v0.0.1 — text shell (eshell) with keypad input.
 | Bootstrap + variant | `ums9117.s`, GIC, timer, screen, keypad — kernel boots on the phone | Done |
 | **v0.0.1 — CLI** | eshell on the 215's screen with full keypad | Done |
 | **v0.0.2 — GUI** | Avkon UI stack (211 components), home screen, S60 SIS apps run | Done |
+| **v0.0.3 — S60 look** | Symbian^3 menu, our own skin, Hebrew (DejaVu, multi-tap, right-to-left), MIDlets as apps, Gallery, global notes, keypad lock | Done |
 | S60 key mapping | Softkeys, OK, dial/hangup for S60 apps | Done |
 | AknFep input | Multi-tap text input inside S60 apps | Done |
 | SD card | FAT32 via SDIO, SIS install from card | Done |
 | Sound | Audio output | Planned |
-| S60-style UI | Full classic S60 keypad interface replacing our basic UI | Planned |
+| S60-style UI | Full classic S60 keypad interface replacing our basic UI | Partially done |
 | Full S60 app compatibility | Complete support for S60 3rd Edition apps | Partially done |
 | Telephony | Calls and SMS via Mocor | Not planned yet |
 
@@ -95,7 +96,7 @@ The ROM runs from any physical address in RAM. The bootstrap maps it to linear a
 
 ### Prerequisites
 
-- **Case-sensitive volume** at `/Volumes/FPSym` (macOS: `hdiutil attach ~/FPSym.sparsebundle`). Contains `symbian-2010`, `fpsym-src` (UI packages), `fpdoom_bt`, and `jrt` (Java).
+- **Case-sensitive volume** at `/Volumes/FPSym` (macOS: `hdiutil attach ~/FPSym.sparsebundle`). Contains `symbian-2010`, `fpsym-src` (UI packages), `rcl3` (Symbian^3 packages, `build/sources-rcl3.lock`), `fpdoom_bt`, and `jrt` (Java).
 - **Docker via colima** with Rosetta:
   ```bash
   colima start --vm-type vz --vz-rosetta --cpu 6 --memory 8 --disk 100 \
@@ -117,7 +118,7 @@ LAYERS=ui sh build/build.sh ums9117
 
 Output in `build/out/<board>-ui/`: `minigui.rom`, `minigui.rom.map`, `c_drive.img`, and `log/NN-<step>.log` per build step. A full build takes 10–17 minutes.
 
-For the full ROM with J2me run after the main build:
+For the full ROM with Java (J2ME), run after the main build (the `docker run` line is at the top of each script):
 ```bash
 build/layers/ui/java/build-fpjava.sh
 build/layers/ui/java/rom-fpjava.sh
@@ -188,7 +189,7 @@ FP_Symbian/
 ## Key design decisions
 
 - **Symbian^3 from 2010** is the only open-source Symbian. S60 3rd Edition source was never published. The 2010 code includes QVGA non-touch layouts and a candybar skin, so it supports keypad phones.
-- **Our own basic UI** (`fphome`) — a simple home screen and app menu we wrote ourselves. Avkon runs in the background as a **compatibility layer** for S60 3rd Edition `.sis` apps and J2ME MIDlets. The long-term goal is to evolve this into a full S60-style keypad interface.
+- **Our own home screen** (`fphome`) and the **Symbian^3 menu** (Matrix) with a skin we drew ourselves (no Nokia graphics). Avkon is the UI of the system apps and the **compatibility layer** for S60 3rd Edition `.sis` apps; J2ME MIDlets run on phoneME. The long-term goal is a full S60-style keypad interface.
 - **Variant linked statically into ekern** (like Phorepoc's Syborg setup), not as a separate DLL.
 - **Source patches** applied by `neopatch.py` on each build — the original Symbian source is never modified on disk.
 - **Phorepoc** provides the build system, toolchain, and Syborg reference. **NeoSymbian** provides kernel patches and build tool fixes from their Pixel 3a port. **fplinux** provided the UMS9117 driver knowledge (GIC, timer, LCDC, keypad, SDIO) that our variant is based on.
@@ -200,6 +201,8 @@ FP_Symbian/
 | Symbian 2010 source | EPL-1.0 |
 | Phorepoc additions | EPL-2.0 |
 | NeoSymbian patches and tools | Apache-2.0 / EPL-1.0 / EPL-2.0 (per file) |
+| phoneME (Java), phehost, and our changes to them | GPL-2.0 |
+| DejaVu fonts | Bitstream Vera license |
 | FPDoom, libc_server, spreadtrum_flash | Unlicense (public domain) |
 | libusb | LGPL-2.1 |
 | Our code and documentation | EPL-1.0 ([`LICENSE`](LICENSE)) |

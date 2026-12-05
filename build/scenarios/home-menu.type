@@ -1,0 +1,9 @@
+# The home screen and the menu (2026-12-01): idle, the menu grid, down through it, back, eshell
+SECS=150
+DELAY=60
+MEM=64
+wait:5 shot:idle
+f6 wait:3 shot:menu
+kp_2 kp_2 kp_2 wait:1 shot:menu-down
+f7 wait:2 shot:back
+f7 wait:6 shot:eshell

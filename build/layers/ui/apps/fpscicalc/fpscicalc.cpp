@@ -325,9 +325,9 @@ private:
 				{
 				TRect row(TPoint(body.iTl.iX, body.iTl.iY + i * lh), TSize(body.Width(), lh));
 				if (row.iTl.iY >= body.iBr.iY) break;
-				if (i == iFuncSel) FpUi::Fill(gc, row, FpUi::Selection());
+				if (i == iFuncSel) FpUi::Highlight(gc, row);
 				TPtrC name(KFuncNames[i]);
-				FpUi::Text(gc, *font, row, name, -1, i == iFuncSel ? KRgbWhite : FpUi::Text());
+				FpUi::Text(gc, *font, row, name, -1, i == iFuncSel ? FpUi::SelectedText() : FpUi::Text());
 				}
 			return;
 			}

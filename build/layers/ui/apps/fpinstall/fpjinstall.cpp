@@ -30,6 +30,7 @@ const TInt KMaxCentral = 1024 * 1024;		// the jar's central directory, at most
 const TUint32 KZipEnd = 0x06054B50, KZipCentral = 0x02014B50, KZipLocal = 0x04034B50;
 const TInt KRawDeflate = -15;				// zlib: a negative window, no zlib header (zip's method 8)
 _LIT8(KManifestName, "META-INF/MANIFEST.MF");
+const TInt KMaxIcon = 256 * 1024;			// a MIDlet's icon (a PNG of a few KB)
 _LIT(KFolder, "\\fpjava\\");
 
 inline TUint U16(const TUint8* aP)
@@ -256,8 +257,9 @@ HBufC8* ReadFileLC(RFs& aFs, const TDesC& aName, TInt aMax)
 	return b;
 	}
 
-// the jar's META-INF/MANIFEST.MF; NULL (on the cleanup stack) when the jar has none
-HBufC8* ReadManifestLC(RFs& aFs, const TDesC& aJar)
+// an entry of the jar (the manifest, a MIDlet's icon), stored or deflated, of at most aMax bytes; NULL (on the
+// cleanup stack) when the jar has none
+HBufC8* ReadEntryLC(RFs& aFs, const TDesC& aJar, const TDesC8& aEntry, TInt aMax)
 	{
 	RFile f;
 	User::LeaveIfError(f.Open(aFs, aJar, EFileRead | EFileShareReadersOnly));
@@ -296,7 +298,7 @@ HBufC8* ReadManifestLC(RFs& aFs, const TDesC& aJar)
 		const TInt nameLen = TInt(U16(h + 28));
 		if (pos + 46 + nameLen > cp.Length())
 			User::Leave(KErrCorrupt);
-		if (TPtrC8(h + 46, nameLen).CompareF(KManifestName) == 0)
+		if (TPtrC8(h + 46, nameLen).CompareF(aEntry) == 0)
 			{
 			method = TInt(U16(h + 10));
 			packed = TInt(U32(h + 20));
@@ -312,7 +314,7 @@ HBufC8* ReadManifestLC(RFs& aFs, const TDesC& aJar)
 		CleanupStack::PushL(static_cast<HBufC8*>(NULL));
 		return NULL;
 		}
-	if (unpacked < 0 || unpacked > KMaxAttributes || packed < 0 || packed > KMaxAttributes || local < 0)
+	if (unpacked < 0 || unpacked > aMax || packed < 0 || packed > aMax || local < 0)
 		User::Leave(KErrTooBig);
 	// its data: after the local header, its name and its extra field (these two can differ from the central ones)
 	TBuf8<30> lh;
@@ -433,7 +435,7 @@ void FpJava::InstallL(RFs& aFs, const TDesC& aPackage, TChar aDrive, TDes& aName
 		CleanupStack::PopAndDestroy(jadAttrs);
 		}
 	HBufC8* manifest = NULL;
-	TRAPD(r, manifest = ReadManifestLC(aFs, jar); CleanupStack::Pop(manifest));
+	TRAPD(r, manifest = ReadEntryLC(aFs, jar, KManifestName, KMaxAttributes); CleanupStack::Pop(manifest));
 	if (r != KErrNone)
 		{
 		aWhy.Format(_L("cannot read the .jar (error %d)"), r);
@@ -526,6 +528,30 @@ void FpJava::InstallL(RFs& aFs, const TDesC& aPackage, TChar aDrive, TDes& aName
 		WriteText(list, line);
 		++aCount;
 		RDebug::Print(_L("fpinstall: MIDlet %d: %S"), n, &line);
+		// its icon (a PNG in the jar; the suite's MIDlet-Icon when it names none) as icon<line>.png in the suite's
+		// folder: fpmidlet makes it the application's icon in place of the cup (2026-12-03)
+		TPtrC8 icon(mIcon.Length() ? mIcon : attrs->Get(_L8("MIDlet-Icon")));
+		while (icon.Length() && icon[0] == '/')
+			icon.Set(icon.Mid(1));
+		if (icon.Length())
+			{
+			HBufC8* png = NULL;
+			TRAPD(ir, png = ReadEntryLC(aFs, jar, icon, KMaxIcon); CleanupStack::Pop(png));
+			if (ir == KErrNone && png)
+				{
+				TFileName iconFile(folder);
+				iconFile.AppendFormat(_L("icon%d.png"), aCount);
+				RFile out;
+				ir = out.Replace(aFs, iconFile, EFileWrite);
+				if (ir == KErrNone)
+					{
+					ir = out.Write(*png);
+					out.Close();
+					}
+				}
+			delete png;
+			RDebug::Printf("fpinstall: MIDlet %d's icon -> %d", aCount, ir);
+			}
 		}
 	User::LeaveIfError(list.Flush());
 	CleanupStack::PopAndDestroy(&list);

@@ -16,6 +16,18 @@
 | `ums9117-v0.4-splash.rom` | כמו v0.3, ועם **מסך פתיחה** ("Ver 0.1"): בלי שורות אתחול ובלי פסי צבע. מקש ההפעלה סוגר את הלוג. **צריך את `probes/symboot/symboot.bin` מאותו קומיט**, שמצייר את מסך הפתיחה מההתחלה | ✅ 2026-11-25: ‏[`../probes/symboot/log-2026-11-25-splash2s.txt`](../probes/symboot/log-2026-11-25-splash2s.txt). ⚠️ באג ידוע, ראו למטה |
 | `ums9117-v0.5-keys.rom` | כמו v0.4, ועם **כל התווים של eshell**: מקש `*` נותן `/ * ? + "`, כך שכל המתגים זמינים ([`../docs/eshell-commands.md`](../docs/eshell-commands.md)). **בלי** סגירת הלוג במקש ההפעלה, שהיא הבאג של v0.4 | ✅ 2026-11-25: "עובד" (המשתמש). ‏[`../probes/symboot/log-2026-11-25-v0.5-keys.txt`](../probes/symboot/log-2026-11-25-v0.5-keys.txt) |
 | `fp_symbian-v0.0.2.rom` | **ממשק גרפי של S60:** ‏bootui מעלה את שרתי Avkon, ‏**fphome** (מסך הבית שלנו) מציג את רשימת האפליקציות, ו-**DEdit 0.76.3**, אפליקציית SIS של S60 3rd Edition מ-2008, נפתחת ממנו ומציירת כותרת, עורך ומקשים רכים. מסך הפתיחה של הקרנל: "Ver 0.0.2" | ✅ 2026-11-29: "זה עובד מדהים" (המשתמש). ‏[`../probes/symboot/log-2026-11-29-v0.0.2-dedit-phone.txt`](../probes/symboot/log-2026-11-29-v0.0.2-dedit-phone.txt) |
+| `fp_symbian-v0.0.3.rom` | **ממשק Symbian^3, הגרסה המאושרת:** תפריט ה-Matrix עם סקין משלנו (רשת ורשימה), עברית בכל המערכת (גופן DejaVu, הקלדה בהקשה מרובה עם מחוון מצב, משחקי Java בעברית ומימין לשמאל), גלריה עם תמונת רקע, ‏MIDlet כיישום עם הסמל שלו, Word ‏(docx), ‏Snake בלי קירות, ‏Exit אחיד; הודעות גלובליות (התקדמות התקנה, "Install to"), ‏"Program closed", ונעילת מקשים (החזקת `*`). בלי X-plore. "Ver 0.0.3" במסך הפתיחה. ‏18.2MB, ולכן **צריך את `probes/symboot/symboot.bin` מאותו קומיט**, שטוען ב-`0x82000000` (עד 31.5MB). תיקיית השחרור: [`../release/fp_symbian-v0.0.3/`](../release/fp_symbian-v0.0.3/) | ✅ 2026-12-04: המשתמש קבע שהרום מהלילה, עם תיקון הגרסה במסך הפתיחה וב-symboot, הוא 0.0.3. הבדיקה בטלפון של הרום הזה ממתינה |
+
+### ‏`fp_symbian-v0.0.3.rom`
+
+| | |
+|---|---|
+| גודל | 19,099,648 בתים |
+| md5 | `440ed51896c091452a286c11c0cb79c5` |
+| sha256 | `a8a9c21207eb10f0f134f7041830271449fe7c08a4a896e8f45a5626089e52e9` |
+| נבנה מ | ‏FP_Symbian, הקומיט "fp_symbian v0.0.3" שמוסיף את הקובץ הזה: `LAYERS=ui sh build/build.sh ums9117`, ואחריו `build/layers/ui/java/build-fpjava.sh` ו-`build/layers/ui/java/rom-fpjava.sh` (‏`build/out/ums9117-ui/minigui.rom`) |
+| טוען | ‏`probes/symboot/symboot.bin` מהקומיט "fp_symbian v0.0.3" (‏sha256 `d52fe0bb7a…`, עם "Ver 0.0.3" במסך הפתיחה), שטוען ב-`0x82000000`. ההרצה: `mac/run_symboot.sh roms/fp_symbian-v0.0.3.rom` |
+| מה עוד חסר | הודעות גלובליות (חלונות קופצים כמו "מתקין"), נעילת מקשים, טלפוניה. ‏Help לא בתפריט, כי יישום העזרה של S60 לא בקוד הפתוח |
 
 ### ‏`fp_symbian-v0.0.2.rom`
 

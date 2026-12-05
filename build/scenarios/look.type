@@ -1,0 +1,27 @@
+# The look (docs/ui-roadmap.md, step 3): the home screen; the select key opens the Symbian^3 menu; each application of
+# the grid opened from it and left with End (which shows the home screen and leaves the menu open, on the item it
+# opened: the next move starts there; the highlight stays shown on this keypad phone, patches_fpsym). Options in the
+# menu and in Files.
+SECS=460
+DELAY=60
+MEM=64
+wait:5 shot:home
+f6 wait:45 shot:menu
+f5 wait:3 shot:menu-options
+f7 wait:2
+f6 wait:15 shot:files
+f5 wait:3 shot:files-options
+f7 wait:2 kp_1 wait:5 shot:home-back
+f6 wait:6 shot:menu-again
+kp_6 f6 wait:15 shot:notepad
+kp_1 wait:4 f6 wait:5
+kp_6 f6 wait:15 shot:documents
+kp_1 wait:4 f6 wait:5
+kp_2 f6 wait:15 shot:pdf
+kp_1 wait:4 f6 wait:5
+kp_4 f6 wait:15 shot:clock
+kp_1 wait:4 f6 wait:5
+kp_4 f6 wait:15 shot:calculator
+kp_1 wait:4 f6 wait:5
+kp_2 kp_6 f6 wait:15 shot:sysinfo
+kp_1 wait:4 shot:end

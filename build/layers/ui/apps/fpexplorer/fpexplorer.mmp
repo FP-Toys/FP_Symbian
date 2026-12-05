@@ -17,3 +17,6 @@ LIBRARY         euser.lib efsrv.lib apparc.lib apgrfx.lib cone.lib eikcore.lib a
 START RESOURCE  fpexplorer_reg.rss
 TARGETPATH      \private\10003a3f\apps
 END
+START RESOURCE  fpexplorer_loc.rss
+TARGETPATH      \resource\apps
+END

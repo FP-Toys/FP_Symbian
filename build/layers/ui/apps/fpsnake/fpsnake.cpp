@@ -1,5 +1,6 @@
 // FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
-// fpsnake.cpp -- FP_Symbian's Snake: the snake grows with each piece of food; the walls and its own body end it.
+// fpsnake.cpp -- FP_Symbian's Snake: the snake grows with each piece of food; only its own body ends it (no walls:
+// it goes out at one side of the board and comes in at the other, 2026-12-03).
 //
 // Why (2026-11-30, docs/work-plan.md task 13, the user's request): a basic game of our own on the phone.
 //   arrows, or 2 4 6 8      turn (not straight back)
@@ -184,9 +185,12 @@ private:
 	void StepL()
 		{
 		iDir = iNextDir;
-		const TPoint head = iBody[0] + iDir;
+		// no walls, as in the old phones' Snake (the user, 2026-12-03): out at one side, in at the other
+		TPoint head = iBody[0] + iDir;
+		head.iX = (head.iX + Cols()) % Cols();
+		head.iY = (head.iY + Rows()) % Rows();
 		const TBool eats = head == iFood;
-		if (head.iX < 0 || head.iY < 0 || head.iX >= Cols() || head.iY >= Rows() || OnBody(head, !eats))
+		if (OnBody(head, !eats))
 			{
 			Run(EFalse);
 			iState = EOver;
@@ -258,15 +262,61 @@ private:
 		title.Format(_L("Snake  %d  (best %d)"), iScore, iBest);
 		static const TText* const KLeft[] =
 			{ (const TText*)L"Start", (const TText*)L"Pause", (const TText*)L"Go on", (const TText*)L"Again" };
-		const TRect body = FpUi::Frame(gc, Rect(), font, title, TPtrC(KLeft[iState]), _L("Back"));
+		const TRect body = FpUi::Frame(gc, Rect(), font, title, TPtrC(KLeft[iState]), _L("Exit"));	// as every application (2026-12-03)
 		const TRect board = Board();
-		FpUi::Fill(gc, board, TRgb(0x0C, 0x1A, 0x10));
-		gc.SetPenColor(FpUi::Dim());
+		// the board (2026-12-02): a lawn in two greens, a rounded dark frame
+		const TInt cols = board.Width() / KCell, rows = board.Height() / KCell;
+		gc.SetPenStyle(CGraphicsContext::ENullPen);
+		gc.SetBrushStyle(CGraphicsContext::ESolidBrush);
+		for (TInt y = 0; y < rows; ++y)
+			for (TInt x = 0; x < cols; ++x)
+				{
+				gc.SetBrushColor((x + y) & 1 ? TRgb(0x8C, 0xC8, 0x5A) : TRgb(0x9A, 0xD4, 0x66));
+				gc.DrawRect(TRect(TPoint(board.iTl.iX + x * KCell, board.iTl.iY + y * KCell), TSize(KCell, KCell)));
+				}
 		gc.SetBrushStyle(CGraphicsContext::ENullBrush);
-		gc.DrawRect(board);
-		FpUi::Fill(gc, Cell(board, iFood), TRgb(0xE0, 0x40, 0x30));
-		for (TInt i = iBody.Count() - 1; i >= 0; --i)
-			FpUi::Fill(gc, Cell(board, iBody[i]), i == 0 ? TRgb(0xB0, 0xFF, 0x60) : TRgb(0x40, 0xC0, 0x40));
+		gc.SetPenStyle(CGraphicsContext::ESolidPen);
+		gc.SetPenColor(TRgb(0x3E, 0x6B, 0x2A));
+		gc.SetPenSize(TSize(2, 2));
+		gc.DrawRoundRect(TRect(board.iTl - TPoint(2, 2), board.iBr + TPoint(2, 2)), TSize(4, 4));
+		gc.SetPenSize(TSize(1, 1));
+		// the apple: a red ball with a light spot, a stem and a leaf
+		const TRect food = Cell(board, iFood);
+		gc.SetPenStyle(CGraphicsContext::ENullPen);
+		gc.SetBrushStyle(CGraphicsContext::ESolidBrush);
+		gc.SetBrushColor(TRgb(0xD9, 0x2B, 0x2B));
+		gc.DrawEllipse(TRect(food.iTl + TPoint(0, 1), food.iBr));
+		gc.SetBrushColor(TRgb(0xFF, 0x9C, 0x9C));
+		gc.DrawEllipse(TRect(food.iTl + TPoint(2, 3), TSize(3, 3)));
+		gc.SetBrushColor(TRgb(0x2E, 0x8B, 0x2E));
+		gc.DrawEllipse(TRect(TPoint(food.Center().iX, food.iTl.iY - 1), TSize(4, 3)));
+		// the snake: rounded segments, from a light head to a darker tail
+		const TInt n = iBody.Count();
+		for (TInt k = n - 1; k >= 0; --k)
+			{
+			const TRect c = Cell(board, iBody[k]);
+			const TRgb col = FpUi::Mix(TRgb(0x2F, 0x6F, 0xD6), TRgb(0x16, 0x3B, 0x7A), k, Max(n - 1, 1));
+			gc.SetBrushColor(col);
+			gc.DrawRoundRect(TRect(c.iTl - TPoint(1, 1), c.iBr + TPoint(1, 1)), TSize(KCell / 2, KCell / 2));
+			}
+		if (n)
+			{
+			// the head's eyes, looking where it goes
+			const TRect hd = Cell(board, iBody[0]);
+			const TPoint mid = hd.Center();
+			const TPoint side(iDir.iY, iDir.iX);		// across the direction
+			const TPoint fwd(iDir.iX * 2, iDir.iY * 2);
+			for (TInt e = -1; e <= 1; e += 2)
+				{
+				const TPoint eye = mid + fwd + TPoint(side.iX * 2 * e, side.iY * 2 * e);
+				gc.SetBrushColor(KRgbWhite);
+				gc.DrawEllipse(TRect(eye - TPoint(2, 2), TSize(4, 4)));
+				gc.SetBrushColor(TRgb(0x10, 0x10, 0x10));
+				gc.DrawEllipse(TRect(eye + TPoint(iDir.iX, iDir.iY) - TPoint(1, 1), TSize(2, 2)));
+				}
+			}
+		gc.SetBrushStyle(CGraphicsContext::ENullBrush);
+		gc.SetPenStyle(CGraphicsContext::ESolidPen);
 		TPtrC say;
 		TBuf<40> over;
 		if (iState == EReady)
@@ -280,10 +330,12 @@ private:
 			}
 		if (say.Length())
 			{
+			// a framed panel in the middle of the board, as the UI's popups
 			const TInt line = FpUi::LineHeight(font);
-			const TRect band(TPoint(body.iTl.iX, body.iTl.iY + body.Height() / 3), TSize(body.Width(), line));
-			FpUi::Fill(gc, band, FpUi::SoftBand());
-			FpUi::Text(gc, font, band, say, 0, KRgbWhite);
+			const TInt w = Min(board.Width() - 24, font.TextWidthInPixels(say) + 40);
+			const TRect panel(TPoint(board.Center().iX - w / 2, board.Center().iY - line), TSize(w, line * 2));
+			FpUi::PopupPanel(gc, panel);
+			FpUi::Text(gc, font, panel, say, 0, FpUi::Strong());
 			}
 		}
 

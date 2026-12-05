@@ -52,3 +52,21 @@
      // Use cached method for conversion if caching enabled, otherwise request 
      // server to do the conversion.
      TInt result = KErrNone;
+--- a/appfw/apparchitecture/aplist/aplapplist.cpp	2026-12-03 22:44:22
++++ b/appfw/apparchitecture/aplist/aplapplist.cpp	2026-12-03 22:44:23
+@@ -844,10 +844,11 @@
+ 	DeleteAppsListBackUpAndTempFiles();
+ 	
+ 	TInt ret = KErrGeneral;
+-#ifndef __WINS__ // on the emulator, don't read app list from file, as doing so means apps
+-                 // built while the emulator isn't running won't appear in the list
+-	TRAP(ret, RestoreL());
+-#endif
++	// FP_Symbian (2026-12-03): the list is always made by a scan, never restored from AppsList.bin. The cache is
++	// checked against the phone's language only (the ROM version check needs SYMBIAN_BAFL_SYSUTIL), and with C: on
++	// the memory card (E:\FPSYM\C.IMG) it outlives every ROM: a new ROM's applications (the Gallery) were missing,
++	// and starting one ended with KErrNotFound. As on the emulator: "apps built while the emulator isn't running
++	// won't appear in the list"
+ 	if (ret != KErrNone)
+ 		{
+ 		// There was an error during restore, so update the list asynchronously.

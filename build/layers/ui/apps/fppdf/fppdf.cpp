@@ -927,13 +927,13 @@ private:
 		for (TInt i = iPickTop; i < iFileList.Count() && i < iPickTop + rows; i++)
 			{
 			TRect row(TPoint(list.iTl.iX, list.iTl.iY + (i - iPickTop) * lh), TSize(list.Width(), lh));
-			if (i == iPickSel) FpUi::Fill(gc, row, FpUi::Selection());
+			if (i == iPickSel) FpUi::Highlight(gc, row);
 			TParsePtrC p(iFileList[i]);
 			TBuf<50> name;
 			name.Append(p.Drive());
 			name.Append(_L(":"));
 			name.Append(p.Name().Left(40));
-			FpUi::Text(gc, font, row, name, -1, i == iPickSel ? KRgbWhite : FpUi::Text());
+			FpUi::Text(gc, font, row, name, -1, i == iPickSel ? FpUi::SelectedText() : FpUi::Text());
 			}
 		}
 

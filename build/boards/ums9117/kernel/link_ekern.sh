@@ -92,13 +92,15 @@ echo "[1c/3] drive C:'s first contents (the bitmap font), copied into the RAM dr
 # Phorepoc puts the font on C: (fntstore's XIP-ROM font path has an alignment bug): build/build-steps.sh's c-drive
 # step, the same file. Here it is a 4 MB FAT16 image whose non-zero head is linked into ekern (QB/kernel/mkcdrive.py).
 python3 "$QB/kernel/mkcdrive.py" tools .variant-build/cdrive.bin .variant-build/cdrive.S \
-  "Resource/Fonts/ceurope.gdr=src/oss.FCL.sf.os.graphics/graphicstest/uibench/data/CEUROPE.GDR"
+  "Resource/Fonts/ceurope.gdr=src/oss.FCL.sf.os.graphics/graphicstest/uibench/data/CEUROPE.GDR" \
+  "Resource/fpfonts/clearlyu.gdr=src/oss.FCL.sf.os.textandloc/textrendering/textformatting/testfont/clearlyu.gdr"
 "$GCC" -c -o .variant-build/cdrive.o .variant-build/cdrive.S
 VAROBJS+=(.variant-build/cdrive.o)
 # and the card's C: image, 64 MB with 4-sector clusters (FAT16), the same font: the ROM's
 # \resource\fpsym\cimage64.head (patch.sh), which the "Memory" application writes to \FPSYM\C.IMG (2026-11-30)
 python3 "$QB/kernel/mkcdrive.py" --image 64 4 tools .variant-build/cimage64.head \
-  "Resource/Fonts/ceurope.gdr=src/oss.FCL.sf.os.graphics/graphicstest/uibench/data/CEUROPE.GDR"
+  "Resource/Fonts/ceurope.gdr=src/oss.FCL.sf.os.graphics/graphicstest/uibench/data/CEUROPE.GDR" \
+  "Resource/fpfonts/clearlyu.gdr=src/oss.FCL.sf.os.textandloc/textrendering/textformatting/testfont/clearlyu.gdr"
 
 echo "[2/3] compile the toolchain seam (ums9117 copy: screen console, no Syborg drivers)"
 ccq -k "$QB/kernel/ekern_seam.cpp" -O2 -fno-function-sections -fno-data-sections \

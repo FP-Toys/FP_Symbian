@@ -43,6 +43,35 @@ private:
 	inline SConnPref* BasePtr() const { return (SConnPref*)iBuf; }
 	};
 
+// esock: a socket address, as ES_SOCK.H has it (estlib makes one in every process that uses it, in
+// CProcessSystemInterface: fbserv with FreeType, 2026-12-03)
+struct SSockAddr
+	{
+	TUint iFamily;
+	TUint iPort;
+	};
+
+const TUint KMaxSockAddrSize = 0x20;
+const TUint KAFUnspec = 0;
+
+class TSockAddr : public TBuf8<KMaxSockAddrSize>
+	{
+public:
+	IMPORT_C TSockAddr();
+	IMPORT_C TSockAddr(TUint aFamily);
+	IMPORT_C TUint Family() const;
+	IMPORT_C void SetFamily(TUint aFamily);
+	IMPORT_C TUint Port() const;
+	IMPORT_C void SetPort(TUint aPort);
+	IMPORT_C TBool CmpPort(const TSockAddr& anAddr) const;
+	IMPORT_C TInt GetUserLen();
+protected:
+	IMPORT_C void SetUserLen(TInt aLen);
+	inline TUint8* UserPtr() const { return (TUint8*)(iBuf + Align4(sizeof(SSockAddr))); }
+private:
+	inline SSockAddr* BasePtr() const { return (SSockAddr*)iBuf; }
+	};
+
 // esock: the socket server session and a connection on it
 class TSessionPref;
 class RSocketServ : public RSessionBase

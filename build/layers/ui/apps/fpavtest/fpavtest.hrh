@@ -1,0 +1,20 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpavtest.hrh -- the commands of fpavtest's Options menu (fpavtest.rss, fpavtest.cpp)
+#ifndef FPAVTEST_HRH
+#define FPAVTEST_HRH
+
+enum TFpAvTestCommand
+	{
+	EFpAvNote = 0x6000,		// an in-app information note
+	EFpAvQuery,				// an in-app confirmation query (Yes/No)
+	EFpAvPinQuery,			// an in-app PIN code query (its tacticon: task 1.5)
+	EFpAvGlobalNote,		// the global UI's information note (CAknGlobalNote)
+	EFpAvGlobalQuery,		// the global UI's confirmation query, up until a key
+	EFpAvGlobalProgress,	// the global UI's progress note, 10 steps a second apart (as fpinstall's)
+	EFpAvGlobalList,		// the global UI's list query (as fpinstall's "Install to")
+	EFpAvGlobalNoteOk,		// the global UI's note with softkeys (OK): up until OK
+	EFpAvPanic,				// a panic: eiksrv's "Program closed" note (task 2.2)
+	EFpAvNextTab			// the other tab in the navigation pane
+	};
+
+#endif

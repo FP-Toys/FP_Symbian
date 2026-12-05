@@ -2,7 +2,7 @@
 # FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
 # apply.sh -- the "ui" layer: the UI packages (Avkon and what is under it) on top of symbian-2010's minigui.
 # Run by build-in-container.sh in /build, after the board. /uisrc = ~/fpsym-src (read-only), the packages of
-# build/sources-ui.lock (docs/avkon-plan.md).
+# build/sources-ui.lock (docs/avkon-plan.md), and /rcl3, the Symbian^3 ones of build/sources-rcl3.lock.
 #   1. sync each package into /build/src, once per pinned commit (as symbian-2010 does with its sources.lock)
 #   2. tools/epoc32_export.py: the UI packages join the default export set (their bld.inf PRJ_EXPORTS)
 #   3. emitter/components.py: the components of components_ui.py are added to the registry
@@ -11,21 +11,28 @@ HERE=$(dirname "$0")
 LOCK=/fpsym/sources-ui.lock
 
 PKGS=""
-while IFS="$(printf '\t')" read -r pkg commit; do
-	case "$pkg" in ''|'#'*) continue;; esac
-	PKGS="$PKGS $pkg"
-	[ -d "/uisrc/$pkg" ] || { echo "ui layer: /uisrc/$pkg is missing" >&2; exit 1; }
-	# safe.directory: /uisrc belongs to the WSL user, not to the container's
-	have=$(git -c safe.directory='*' -C "/uisrc/$pkg" rev-parse HEAD 2>/dev/null || echo "?")
-	[ "$have" = "$commit" ] || { echo "ui layer: /uisrc/$pkg is at $have, sources-ui.lock says $commit" >&2; exit 1; }
-	if [ "$(cat "/build/.stamp/$pkg" 2>/dev/null)" != "$commit" ]; then
-		echo "syncing src/$pkg into the build volume ..."
-		rm -rf "/build/src/$pkg"
-		mkdir -p "/build/src/$pkg"
-		tar -C "/uisrc/$pkg" --exclude=.git -cf - . | tar -C "/build/src/$pkg" -xf -
-		echo "$commit" > "/build/.stamp/$pkg"
-	fi
-done < "$LOCK"
+# sync <lock> <root>: each package of the lock from <root> (read-only) into /build/src
+sync() {
+	while IFS="$(printf '\t')" read -r pkg commit; do
+		case "$pkg" in ''|'#'*) continue;; esac
+		PKGS="$PKGS $pkg"
+		[ -d "$2/$pkg" ] || { echo "ui layer: $2/$pkg is missing" >&2; exit 1; }
+		# safe.directory: the source belongs to the host user, not to the container's
+		have=$(git -c safe.directory='*' -C "$2/$pkg" rev-parse HEAD 2>/dev/null || echo "?")
+		[ "$have" = "$commit" ] || { echo "ui layer: $2/$pkg is at $have, $(basename "$1") says $commit" >&2; exit 1; }
+		if [ "$(cat "/build/.stamp/$pkg" 2>/dev/null)" != "$commit" ]; then
+			echo "syncing src/$pkg into the build volume ..."
+			rm -rf "/build/src/$pkg"
+			mkdir -p "/build/src/$pkg"
+			tar -C "$2/$pkg" --exclude=.git -cf - . | tar -C "/build/src/$pkg" -xf -
+			echo "$commit" > "/build/.stamp/$pkg"
+		fi
+	done < "$1"
+}
+sync "$LOCK" /uisrc
+# the Symbian^3 (RCL_3) packages: the menu and what it needs (docs/ui-roadmap.md, step 3.0), from /rcl3 =
+# /Volumes/FPSym/rcl3 (build.sh mounts it). Their package names are not in sources-ui.lock, so nothing is shadowed
+sync /fpsym/sources-rcl3.lock /rcl3
 
 python3 - tools/epoc32_export.py $PKGS <<'PY'
 import sys
@@ -295,7 +302,8 @@ new = old + ("step ui-mbg python3 toolchain/shims_ui/mkmbg.py .epoc32/include"
              # release (items without artwork dropped). Without a skin the skin server leaves its shared chunk
              # uninitialised; without the icon file every Avkon icon lookup leaves.
              "step ui-icons python3 /fpsym/third_party/neosymbian/tools/mif.py\n"
-             "step ui-skin python3 /fpsym/third_party/neosymbian/tools/skin_gen.py\n")
+             # the skin: skin_gen.py run by our skin/fpskin.py, which adds our artwork for the S60 look's items
+             "step ui-skin python3 /fpsym/layers/ui/skin/fpskin.py\n")
 open(p, "w").write(t.replace(old, new))
 print(f"ui layer: {p}: + steps ui-mbg, ui-icons, ui-skin")
 PY
@@ -363,6 +371,91 @@ add = ("    --data 'Private\\10202be9\\10272618.txt=toolchain/shims_ui/10272618.
        "    --data 'Private\\10202be9\\100048aa.cre=src/oss.FCL.sf.os.ossrv/lowlevellibsandfws/apputils/group/100048aa.cre' \\\n")
 open(p, "w").write(t.replace(old, add + old))
 print(f"ui layer: {p}: + Private\\10202be9\\10272618.txt, Private\\10205054\\features.dat")
+PY
+# kernel/build_rom.sh: the Symbian^3 menu's data (docs/ui-roadmap.md, step 3.0, 2026-12-02): the matrix menu's suites
+# (its private Z:\private\101F4CD2\import\suites, the non-touch folder suite as foldersuite\items.xml, as its bld.inf
+# exports it without __PEN_SUPPORT), the Menu Content Service's root folder (Z:\private\200113DD\content) and the two
+# repositories the menu opens unguarded: KCRUidMenu (crml2txt.py) and the matrix menu's own 0x20012474 (no .crml in
+# the release, only a spreadsheet: an empty repository that anyone may write, shims/20012474.txt)
+python3 - kernel/build_rom.sh <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = "    --xinfo 'databss="
+if t.count(old) != 1:
+    sys.exit(f"ui layer: {p} is not the expected build_rom.sh")
+import os, re
+# every z:/ file the PRJ_EXPORTS of these bld.infs name, as abld would have put it into the ROM's Z: (the last line wins
+# for a target, as with the #ifdef/#else pairs of foldersuite: the non-touch items, the real menu content)
+BLDINFS = ["src/oss.FCL.sf.app.homescreen/menufw/menusuites/group/bld.inf",
+           "src/oss.FCL.sf.app.homescreen/menufw/menusuites/foldersuite/group/bld.inf",
+           "src/oss.FCL.sf.app.homescreen/menufw/menufwui/mmwidgets/group/bld.inf"]
+zfiles = {}
+for b in BLDINFS:
+    inexp = False
+    for line in open(b, encoding="latin-1"):
+        line = line.split("//")[0].strip()
+        if line.upper().startswith("PRJ_"):
+            inexp = line.upper() == "PRJ_EXPORTS"
+            continue
+        parts = line.split()
+        if not inexp or len(parts) != 2 or not parts[1].lower().startswith("z:/"):
+            continue
+        src = os.path.normpath(os.path.join(os.path.dirname(b), parts[0]))
+        if not os.path.isfile(src):
+            sys.exit(f"ui layer: {b}: {parts[0]} is missing")
+        zfiles[parts[1][3:].replace("/", "\\").lower()] = src
+# the software version (SysUtil::GetSWVersion: Z:\resource\versions\sw.txt), new in every build. apparc keeps its app
+# list on C: (\private\10003a3f\AppsListCache) and restores it at start while this version is the same; without the
+# file it always did, so on the phone's persistent C: (on the memory card) a ROM's new applications were unknown until
+# the next rescan, and the menu (matrixmenu) ended at once with KErrNotFound (2026-12-02)
+import datetime
+ver = "0.0.0"
+for vf in ("/fpsym/boards/ums9117/VERSION",):
+    if os.path.isfile(vf):
+        ver = open(vf).read().strip()
+stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%d-%m-%y %H:%M")
+open("toolchain/shims_ui/sw.txt", "wb").write(("V " + ver + "\n" + stamp + "\nFP_Symbian").encode("utf-16"))
+zfiles["resource\\versions\\sw.txt"] = "toolchain/shims_ui/sw.txt"
+# the Menu Content Service's root folder: ours (menu/matrixmenudata.xml: our applications), not the release's
+# (ClearlyU, the bitmap font with the Hebrew letters, is on C: with CEUROPE.GDR: build-steps.sh's c-drive step below.
+# In Z: it brought fntstr down at boot, KERN-EXEC 3 in every UI process: the XIP-ROM font path's alignment bug)
+# and the menu's icons for our applications and folders (menu/fpmenuicons.py, drawn at build time)
+import subprocess
+subprocess.run(["python3", "/fpsym/layers/ui/menu/fpmenuicons.py", "toolchain/shims_ui/fpmenuicons.mif",
+                "--each", "toolchain/shims_ui"], check=True)
+zfiles["resource\\apps\\fpmenuicons.mif"] = "toolchain/shims_ui/fpmenuicons.mif"
+# and each of them alone, for the applications' own registrations (apps/<app>/<app>_loc.rss: name and icon in apparc)
+for _icon in ("files", "notepad", "documents", "calculator", "clock", "pdf", "snake", "sysinfo", "java", "gallery"):
+    zfiles["resource\\apps\\fp_" + _icon + ".mif"] = "toolchain/shims_ui/fp_" + _icon + ".mif"
+# the menu itself (matrixmenu, "Menu"): its registration names \resource\apps\matrixmenu.mif, which the release
+# makes from SVG and this build did not have: Active applications showed it as an empty square (2026-12-03)
+zfiles["resource\\apps\\matrixmenu.mif"] = "toolchain/shims_ui/fp_applications.mif"
+# ClearlyU (the Hebrew font) as a plain file: fbserv scans only \resource\fonts, so the XIP-ROM font path never sees
+# it here. FP Word copies it to C:\resource\fpfonts when a C: made before it lacks it (the phone's card C.IMG)
+# The system font: DejaVu Sans Condensed, regular and bold (FreeType, components_ui.py "freetype"), in
+# \resource\fonts, so that every application has the Hebrew letters (2026-12-03; until then only Word, with
+# ClearlyU, and every other text field showed squares). fbserv picks it for every font Avkon asks for. Plain DejaVu Sans
+# (tried the same day) was too wide for the UI's layouts: the menu's names cut, "Menu" over "Calculator" on the idle
+# screen. FreeType works since esock's TSockAddr (2026-12-03)
+TTF = "src/oss.FCL.sf.os.textandloc/fontservices/referencefonts/truetype/"
+zfiles["resource\\fonts\\dejavusanscondensed.ttf"] = TTF + "DejaVuSansCondensed.ttf"
+zfiles["resource\\fonts\\dejavusanscondensed-bold.ttf"] = TTF + "DejaVuSansCondensed-Bold.ttf"
+# and DejaVu Sans Mono, the font eshell's console asks for by name (a proportional one broke its columns)
+zfiles["resource\\fonts\\dejavusansmono.ttf"] = TTF + "DejaVuSansMono.ttf"
+zfiles["resource\\fpfonts\\clearlyu.gdr"] = "src/oss.FCL.sf.os.textandloc/textrendering/textformatting/testfont/clearlyu.gdr"
+zfiles["private\\200113dd\\content\\matrixmenudata.xml"] = "/fpsym/layers/ui/menu/matrixmenudata.xml"
+add = "".join(f"    --data '{z}={src}' \\\n" for z, src in sorted(zfiles.items()))
+add += (
+       # the suite's resource names: CHnMdLocalization reads the .rsg beside the .rsc at run time (menusuites.iby has
+       # it too); without it every localised text of the suite left KErrGeneral and the menu exited
+       "    --data 'resource\\apps\\foldersuite.rsg=.epoc32/include/foldersuite.rsg' \\\n"
+       "    --data 'Private\\10202be9\\101F8847.txt=toolchain/shims_ui/cenrep/101F8847.txt' \\\n"
+       # the keylock configuration (KCRUidLockConf, crml2txt.py): aknoldstylenotif's keylock notifier opens it unguarded
+       "    --data 'Private\\10202be9\\10283322.txt=toolchain/shims_ui/cenrep/10283322.txt' \\\n"
+       "    --data 'Private\\10202be9\\20012474.txt=toolchain/shims_ui/20012474.txt' \\\n")
+open(p, "w").write(t.replace(old, add + old))
+print(f"ui layer: {p}: + the menu's suites, content and repositories")
 PY
 # kernel/build_rom.sh: an S60 window server configuration instead of minigui's (shims/wsini_s60.ini): the same
 # three lines, plus screen mode 1 = 240x320 with the S60 screen style QVGA1. Avkon (AknLayoutConfig.cpp) reads
@@ -513,6 +606,43 @@ for f in uifw/AvKon/src/AknAppUi.cpp commonuisupport/uikon/coresrc/EIKAPPUI.CPP 
 	python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui "$f"
 	python3 "$HERE/diag_eikenv.py" "src/oss.FCL.sf.mw.classicui/$f"
 done
+
+# toolchain/shims/surfaceupdateclient_null.cpp (Phorepoc's null Surface Update client): SubmitUpdate, which the screen
+# driver (scdv) calls when the window server has finished an update, also tells the display driver so. The Nokia 215's
+# LCD is on SPI, not scanned out: its driver sent a frame every 50 ms on a timer, and a frame sent in the middle of a
+# redraw showed it half done (the phone, 2026-12-02: the Options menu flickered at every arrow key). Now it sends one
+# when this comes (build/boards/ums9117/specific/lcd.cpp, KFpDisplayHalFrameReady). Syborg's driver answers
+# KErrNotSupported. Kept if it is there already (the volume keeps toolchain/ between builds)
+python3 - toolchain/shims/surfaceupdateclient_null.cpp <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+mark = "KFpDisplayHalFrameReady"
+if mark not in t:
+    inc = "#include <graphics/surfaceupdateclient.h>\n"
+    call = "\t// direct scanout: the pixels are already on the panel\n"
+    if t.count(inc) != 1 or t.count(call) != 1:
+        sys.exit(f"ui layer: {p} is not the expected surfaceupdateclient_null.cpp")
+    t = t.replace(inc, inc + "#include <e32svr.h>\n#include <u32hal.h>\n"
+                  "// FP_Symbian: the display driver's own HAL function (build/boards/ums9117/specific/lcd.cpp)\n"
+                  "const TInt KFpDisplayHalFrameReady = 0x46500001;\n")
+    t = t.replace(call, "\t// FP_Symbian (2026-12-02): an LCD that is not scanned out sends a frame now, the update being complete\n"
+                  "\tUserSvr::HalFunction(EHalGroupDisplay, KFpDisplayHalFrameReady, NULL, NULL);\n" + call)
+    open(p, "w").write(t)
+PY
+
+# scripts/build-steps.sh: ClearlyU (clearlyu.gdr, a Unicode bitmap font of the release, 17 pixels: Latin and the
+# Hebrew letters CEUROPE.GDR lacks) on C:, not in Z: (fntstore's XIP-ROM path, see the c-drive step), and in
+# \resource\fpfonts, which fbserv does not scan: in \resource\fonts it became every application's font. FP Word adds it
+python3 - scripts/build-steps.sh <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = '"Resource/Fonts/ceurope.gdr=src/oss.FCL.sf.os.graphics/graphicstest/uibench/data/CEUROPE.GDR"\n'
+if t.count(old) != 1:
+    sys.exit(f"ui layer: {p} is not the expected build-steps.sh (c-drive)")
+open(p, "w").write(t.replace(old, old[:-1] + ' "Resource/fpfonts/clearlyu.gdr=src/oss.FCL.sf.os.textandloc/textrendering/textformatting/testfont/clearlyu.gdr"\n'))
+PY
 
 # scripts/build-steps.sh: DejaVuSans.ttf (TrueType, with Hebrew glyphs) on C: alongside CEUROPE.GDR, for the
 # FreeType rasterizer (the ECOM plugin registered in components_ui.py)

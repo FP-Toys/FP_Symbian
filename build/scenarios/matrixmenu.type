@@ -1,0 +1,15 @@
+# The Symbian^3 matrix menu (docs/ui-roadmap.md, step 3.0): started from eshell, its grid, a move, Options, open,
+# back; then SysInfo for the free RAM
+SECS=260
+DELAY=60
+MEM=64
+wait:5 f7 wait:6
+m a t r i x m e n u ret wait:40 shot:mm-1
+kp_6 wait:2 shot:mm-2-right
+kp_2 wait:2 shot:mm-3-down
+f5 wait:3 shot:mm-4-options
+f7 wait:2
+f6 wait:15 shot:mm-5-open
+kp_1 wait:5 shot:mm-6-closed
+kp_7 wait:2 f7 wait:6
+f p s y s i n f o ret wait:15 shot:sysinfo

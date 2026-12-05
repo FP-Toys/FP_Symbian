@@ -1,0 +1,6 @@
+# The compatibility set (docs/ui-roadmap.md, section 5): <name> <.sis on the work disk> <exe to start> [install seconds]
+# The packages are not ours: they stay on /Volumes/FPSym and never go into git or a ROM.
+fpedit    build/out/syborg64-ui/fpedit.sis                              fpedit
+symbimaze /Volumes/FPSym/sis/symbimaze/SymbiMaze_0.12_S60v3.Unsigned.sis symbimaze
+dedit     /Volumes/FPSym/sis/dedit/dedit.sis                            DEdit
+s60maps   /Volumes/FPSym/sis/s60maps/s60maps-v1.1.sis                   S60Maps_0xED689B88

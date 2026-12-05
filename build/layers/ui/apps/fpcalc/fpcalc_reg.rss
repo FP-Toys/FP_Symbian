@@ -6,4 +6,5 @@ UID3 0xE0FB0031
 RESOURCE APP_REGISTRATION_INFO
 	{
 	app_file = "fpcalc";
+	localisable_resource_file = "\\resource\\apps\\fpcalc_loc";
 	}

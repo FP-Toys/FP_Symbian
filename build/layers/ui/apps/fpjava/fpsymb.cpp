@@ -216,33 +216,49 @@ static void ToName(const char* aPath, TFileName& aName)
 		aName.Append(p[i] == '/' ? TChar('\\') : TChar(p[i]));
 	}
 
+// A file: its RFile and, for one opened to read only, its whole contents in memory (2026-12-03). The VM reads a jar
+// in pieces of about 260 bytes, again and again: opening a MIDlet of 860 KB on the phone read 3.3 MB in some 13000
+// reads from the memory card, 1.5 ms each, and took 20 s before its first frame. A file of up to KMaxCached bytes is
+// read once, in one call, and served from memory after that (a jar only); a larger one, or one the memory is short
+// for, is read from the file as before
+const TInt KMaxCached = 4 * 1024 * 1024;
+
+struct TFpbFile
+	{
+	RFile iFile;
+	TUint8* iData;		// the contents, or NULL
+	TInt iSize;
+	};
+
 // aMode: 0 read, 1 write, 2 read and write; aCreate, aTruncate: as O_CREAT, O_TRUNC. -> a file handle or 0
 void* fpb_file_open(const char* aPath, int aMode, int aCreate, int aTruncate, int* aError)
 	{
 	TFileName name;
 	ToName(aPath, name);
 	TUint mode = (aMode == 0 ? EFileRead : EFileWrite) | EFileShareAny;
-	RFile* f = new RFile;
+	TFpbFile* f = new TFpbFile;
 	if (!f)
 		{
 		*aError = KErrNoMemory;
 		return NULL;
 		}
+	f->iData = NULL;
+	f->iSize = 0;
 	TInt r;
 	if (aTruncate && aCreate)
-		r = f->Replace(Fs(), name, mode);
+		r = f->iFile.Replace(Fs(), name, mode);
 	else
 		{
-		r = f->Open(Fs(), name, mode);
+		r = f->iFile.Open(Fs(), name, mode);
 		if (r == KErrNotFound && aCreate)
-			r = f->Create(Fs(), name, mode);
+			r = f->iFile.Create(Fs(), name, mode);
 		if (r == KErrNone && aTruncate)
-			r = f->SetSize(0);
+			r = f->iFile.SetSize(0);
 		}
 	if (r == KErrPathNotFound && aCreate)
 		{
 		Fs().MkDirAll(name);
-		r = f->Replace(Fs(), name, mode);
+		r = f->iFile.Replace(Fs(), name, mode);
 		}
 	if (r != KErrNone)
 		{
@@ -250,13 +266,43 @@ void* fpb_file_open(const char* aPath, int aMode, int aCreate, int aTruncate, in
 		*aError = r;
 		return NULL;
 		}
+	// only a jar (a suite's classes and resources, never written while open; a record store can be)
+	if (aMode == 0 && TParsePtrC(name).Ext().CompareF(_L(".jar")) == 0 &&
+		f->iFile.Size(f->iSize) == KErrNone && f->iSize > 0 && f->iSize <= KMaxCached)
+		{
+		f->iData = static_cast<TUint8*>(User::Alloc(f->iSize));
+		if (f->iData)
+			{
+			TPtr8 d(f->iData, 0, f->iSize);
+			const TUint32 t0 = User::NTickCount();
+			if (f->iFile.Read(0, d, f->iSize) != KErrNone || d.Length() != f->iSize)
+				{
+				User::Free(f->iData);
+				f->iData = NULL;
+				}
+			else if (f->iSize >= 64 * 1024)
+				RDebug::Print(_L("fpjava: %S in memory, %d bytes in %u ms"), &name, f->iSize, User::NTickCount() - t0);
+			}
+		}
 	return f;
 	}
 
 int fpb_file_read(void* aF, void* aBuf, int aLength, long long* aPos)
 	{
+	TFpbFile* f = static_cast<TFpbFile*>(aF);
+	if (f->iData)
+		{
+		const TInt at = TInt(*aPos);
+		if (at < 0 || aLength < 0)
+			return KErrArgument;
+		const TInt n = at >= f->iSize ? 0 : Min(aLength, f->iSize - at);
+		if (n > 0)
+			Mem::Copy(aBuf, f->iData + at, n);
+		*aPos += n;
+		return n;
+		}
 	TPtr8 d(static_cast<TUint8*>(aBuf), 0, aLength);
-	const TInt r = static_cast<RFile*>(aF)->Read(TInt(*aPos), d, aLength);
+	const TInt r = f->iFile.Read(TInt(*aPos), d, aLength);
 	if (r != KErrNone)
 		return r;
 	*aPos += d.Length();
@@ -266,7 +312,7 @@ int fpb_file_read(void* aF, void* aBuf, int aLength, long long* aPos)
 int fpb_file_write(void* aF, const void* aBuf, int aLength, long long* aPos)
 	{
 	const TPtrC8 d(static_cast<const TUint8*>(aBuf), aLength);
-	const TInt r = static_cast<RFile*>(aF)->Write(TInt(*aPos), d);
+	const TInt r = static_cast<TFpbFile*>(aF)->iFile.Write(TInt(*aPos), d);
 	if (r != KErrNone)
 		return r;
 	*aPos += aLength;
@@ -275,19 +321,23 @@ int fpb_file_write(void* aF, const void* aBuf, int aLength, long long* aPos)
 
 long long fpb_file_size(void* aF)
 	{
+	TFpbFile* f = static_cast<TFpbFile*>(aF);
+	if (f->iData)
+		return f->iSize;
 	TInt size = 0;
-	if (static_cast<RFile*>(aF)->Size(size) != KErrNone)
+	if (f->iFile.Size(size) != KErrNone)
 		return -1;
 	return size;
 	}
 
-int fpb_file_truncate(void* aF, long long aSize)	{ return static_cast<RFile*>(aF)->SetSize(TInt(aSize)); }
-int fpb_file_flush(void* aF)						{ return static_cast<RFile*>(aF)->Flush(); }
+int fpb_file_truncate(void* aF, long long aSize)	{ return static_cast<TFpbFile*>(aF)->iFile.SetSize(TInt(aSize)); }
+int fpb_file_flush(void* aF)						{ return static_cast<TFpbFile*>(aF)->iFile.Flush(); }
 
 void fpb_file_close(void* aF)
 	{
-	RFile* f = static_cast<RFile*>(aF);
-	f->Close();
+	TFpbFile* f = static_cast<TFpbFile*>(aF);
+	f->iFile.Close();
+	User::Free(f->iData);
 	delete f;
 	}
 

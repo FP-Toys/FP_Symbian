@@ -30,7 +30,9 @@ UISRC=${UISRC:-$DEFROOT/fpsym-src}
 MOUNTS=""
 case " $LAYERS " in *" ui "*)
 	[ -d "$UISRC/oss.FCL.sf.mw.classicui" ] || { echo "$UISRC is empty: the UI packages (build/sources-ui.lock)" >&2; exit 1; }
-	MOUNTS="-v $UISRC:/uisrc:ro";;
+	RCL3=${RCL3:-$DEFROOT/rcl3}
+	[ -d "$RCL3/oss.FCL.sf.app.homescreen" ] || { echo "$RCL3 is empty: the Symbian^3 packages (build/sources-rcl3.lock)" >&2; exit 1; }
+	MOUNTS="-v $UISRC:/uisrc:ro -v $RCL3:/rcl3:ro";;
 esac
 OUT="$HERE/out/$NAME"
 mkdir -p "$OUT"

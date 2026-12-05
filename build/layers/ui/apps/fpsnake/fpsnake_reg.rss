@@ -6,4 +6,5 @@ UID3 0xE0FB0037
 RESOURCE APP_REGISTRATION_INFO
 	{
 	app_file = "fpsnake";
+	localisable_resource_file = "\\resource\\apps\\fpsnake_loc";
 	}

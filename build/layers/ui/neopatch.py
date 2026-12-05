@@ -26,10 +26,11 @@ PATCH_DIRS = [PATCHES, os.path.join(HERE, "patches_fpsym")]
 
 
 def release(pkg: str) -> str:
-    for base in ("/uisrc", "/work/src"):
+    # /rcl3: the Symbian^3 packages of sources-rcl3.lock (2026-12-02)
+    for base in ("/uisrc", "/work/src", "/rcl3"):
         if os.path.isdir(os.path.join(base, pkg)):
             return os.path.join(base, pkg)
-    sys.exit(f"neopatch: {pkg} is in neither /uisrc nor /work/src")
+    sys.exit(f"neopatch: {pkg} is in none of /uisrc, /work/src, /rcl3")
 
 
 def sections(pkg: str) -> dict:
@@ -39,7 +40,8 @@ def sections(pkg: str) -> dict:
         p = os.path.join(d, pkg + ".patch")
         if not os.path.exists(p):
             continue
-        text = open(p, encoding="latin-1").read()
+        # newline="": a section for a file with CRLF line ends keeps them, or patch finds no match (2026-12-02)
+        text = open(p, encoding="latin-1", newline="").read()
         for part in re.split(r"(?m)^(?=--- a/)", text)[1:]:
             out.setdefault(re.search(r"(?m)^\+\+\+ b/(\S+)", part).group(1), []).append(part)
     return out

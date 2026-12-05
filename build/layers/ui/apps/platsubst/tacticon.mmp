@@ -1,0 +1,15 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// tacticon.mmp -- our stand-in tacticon.dll (tacticon_fpsym.cpp says why). Exports: the real library's .def file,
+// through the "def" entry in components_ui.py, so a later swap to the real library changes no caller.
+#include <platform_paths.hrh>
+TARGET          tacticon.dll
+TARGETTYPE      dll
+UID             0x1000008D 0x2001FE4E
+CAPABILITY      All -TCB
+VENDORID        0
+SOURCEPATH      .
+SOURCE          tacticon_fpsym.cpp
+USERINCLUDE     .
+MW_LAYER_SYSTEMINCLUDE
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.hapticsservices/hapticsservices_plat/tacticon_api/inc
+LIBRARY         euser.lib

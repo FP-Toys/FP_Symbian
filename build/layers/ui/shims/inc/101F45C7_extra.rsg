@@ -1,0 +1,3 @@
+// FP_Symbian (2026). EPL-1.0. The ICL codec's extra resource header under the name its source includes: the
+// resource compiler writes it in lower case (101f45c7_extra.rsg), and the build volume's file system tells cases apart
+#include "101f45c7_extra.rsg"

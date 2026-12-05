@@ -1,0 +1,9 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// new -- a stand-in for the C++ <new> header, for the OpenVG reference implementation (sfopenvg), built against estlib
+// without a C++ standard library: the placement operators are e32cmn.inl's already, and the implementation only names
+// std::bad_alloc in catch clauses, which components_ui.py compiles out ("sflibopenvgrefimpl"). The idea is Phorepoc's
+// (Phorepoc/core os/toolchain/shims/sfopenvg_inc/new); this file is ours. 2026-12-02
+#ifndef FPSYM_SFOPENVG_NEW
+#define FPSYM_SFOPENVG_NEW
+namespace std { class bad_alloc {}; }
+#endif

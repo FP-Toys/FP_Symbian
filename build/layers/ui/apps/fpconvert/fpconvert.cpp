@@ -180,7 +180,7 @@ private:
 		for (TInt i = 0; i < cat.iCount; i++)
 			{
 			TRect row(TPoint(body.iTl.iX, body.iTl.iY + i * lh), TSize(body.Width(), lh));
-			if (i == iUnit) FpUi::Fill(gc, row, FpUi::Selection());
+			if (i == iUnit) FpUi::Highlight(gc, row);
 
 			TReal result;
 			if (cat.iIsTemp)
@@ -199,7 +199,7 @@ private:
 				}
 			line.Append(' ');
 			line.Append(TPtrC(cat.iUnits[i].iName));
-			FpUi::Text(gc, *font, row, line, -1, i == iUnit ? KRgbWhite : FpUi::Text());
+			FpUi::Text(gc, *font, row, line, -1, i == iUnit ? FpUi::SelectedText() : FpUi::Text());
 			}
 		}
 

@@ -39,7 +39,9 @@ TIMELOOP=$!
 trap 'kill $TIMELOOP 2>/dev/null' EXIT
 
 echo "ממתין לטלפון... הוצא והחזר סוללה, החזק * וחבר את הכבל"
+# every line with the Mac's time (ms): how long a step on the phone takes (2026-12-03: a jar's loading)
 "$SPDTOOL" run --fdl1 probes/run/t117_fdl1.bin --exec-dist 0x314d \
   --app probes/symboot/symboot.bin --workdir "$WORKDIR" --wait 300 \
   -- --bright 50 --rotate 0 --spi_mode 1 --bl_extra rgbw=0x14 --lcd 0x8888b6 symboot \
-  2>&1 | tee probes/symboot/log.txt
+  2>&1 | perl -MTime::HiRes=time -MPOSIX=strftime -ne '$|=1; my $t=time; printf "%s.%03d %s", strftime("%H:%M:%S",localtime $t), ($t-int $t)*1000, $_' \
+  | tee probes/symboot/log.txt

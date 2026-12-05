@@ -20,3 +20,6 @@ LIBRARY         charconv.lib etext.lib field.lib form.lib ezip.lib estor.lib baf
 START RESOURCE  fpword_reg.rss
 TARGETPATH      \private\10003a3f\apps
 END
+START RESOURCE  fpword_loc.rss
+TARGETPATH      \resource\apps
+END

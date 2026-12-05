@@ -27,7 +27,14 @@ extern "C" void ekseam_puthex(unsigned v);
 const TInt KFbBytesPerLine = KFbWidth * 2;
 const TInt KFbSize = KFbBytesPerLine * KFbHeight;		// 0x25800
 const TInt KFbMapSize = (KFbSize + 0xFFF) & ~0xFFF;		// 0x26000: below the USB log buffer at +0x28000
-const TInt KFrameMs = 50;								// 20 frames a second
+// The timer ticks every KFrameMs. Until the window server says that an update is complete
+// (KFpDisplayHalFrameReady, from the screen driver's surface update: toolchain/shims/surfaceupdateclient_null.cpp
+// as apply.sh changes it), a frame every other tick, as before. From then on a frame only when an update came (at
+// once if the LCDC is free, else at the next tick), and one a second besides: a frame sent in the middle of a
+// redraw showed it half done (2026-12-02, the phone: the Options menu flickered at every arrow key)
+const TInt KFrameMs = 20;
+const TUint32 KBackupTicks = 50;						// a frame a second besides, in step with the window server
+const TInt KFpDisplayHalFrameReady = 0x46500001;		// our own function in the display HAL group
 // 2.4" panel, 1440 twips per inch: about 36.6 x 48.8 mm
 const TInt KWidthInTwips = 2074;
 const TInt KHeightInTwips = 2765;
@@ -39,6 +46,7 @@ public:
 	TInt Create();
 	TInt HalFunction(TInt aFunction, TAny* a1, TAny* a2);
 	static void FrameTick(TAny* aPtr);
+	void FrameSent();
 private:
 	void ModeInfo(TVideoInfoV01& aInfo);
 private:
@@ -48,6 +56,9 @@ private:
 	NTimer iFrameTimer;
 	TUint32 iTicks;				// timer ticks so far
 	TUint32 iFrames;			// frames started so far
+	TBool iSynced;				// the window server has said when its updates are complete
+	TBool iPending;				// an update came, its frame not sent yet
+	TUint32 iIdle;				// ticks since the last frame (in step)
 	};
 
 static TInt DoHalFunction(TAny* aPtr, TInt aFunction, TAny* a1, TAny* a2)
@@ -64,7 +75,7 @@ DUmsLcd::DUmsLcd()
 // timer ticks, for the first KReportMax reports, a log line with the frames started so far and three pixels of
 // the framebuffer (top left, centre, bottom right), so the log tells whether the refresh runs and whether the
 // window server drew anything. From the timer ISR: the console line goes out over USB with interrupts off.
-const TUint32 KReportTicks = 100;		// 5 s
+const TUint32 KReportTicks = 250;		// 5 s
 const TUint32 KReportMax = 12;
 
 static void Report(TUint32 aTicks, TUint32 aFrames, TBool aOn)
@@ -87,11 +98,24 @@ static void Report(TUint32 aTicks, TUint32 aFrames, TBool aOn)
 void DUmsLcd::FrameTick(TAny* aPtr)
 	{
 	DUmsLcd* lcd = (DUmsLcd*)aPtr;
-	if (lcd->iDisplayOn && ums_lcd_frame())
-		++lcd->iFrames;
-	if (++lcd->iTicks % KReportTicks == 0 && lcd->iTicks / KReportTicks <= KReportMax)
+	++lcd->iTicks;
+	if (lcd->iDisplayOn)
+		{
+		const TBool send = lcd->iSynced ? (lcd->iPending || ++lcd->iIdle >= KBackupTicks) : (lcd->iTicks & 1);
+		if (send && ums_lcd_frame())
+			lcd->FrameSent();
+		}
+	if (lcd->iTicks % KReportTicks == 0 && lcd->iTicks / KReportTicks <= KReportMax)
 		Report(lcd->iTicks, lcd->iFrames, lcd->iDisplayOn);
 	lcd->iFrameTimer.Again(KFrameMs);
+	}
+
+// a frame has started (from the timer's ISR, or from a thread with interrupts off)
+void DUmsLcd::FrameSent()
+	{
+	++iFrames;
+	iPending = EFalse;
+	iIdle = 0;
 	}
 
 void DUmsLcd::ModeInfo(TVideoInfoV01& aInfo)
@@ -150,6 +174,21 @@ TInt DUmsLcd::HalFunction(TInt aFunction, TAny* a1, TAny* a2)
 		}
 	case EDisplayHalWsRegisterSwitchOnScreenHandling:
 		break;
+	case KFpDisplayHalFrameReady:
+		{
+		// the window server's update is complete: its frame now, or at the next tick if the LCDC is busy
+		if (!iSynced)
+			{
+			iSynced = ETrue;
+			ekseam_puts("[lcd] frames follow the window server's updates now\n");
+			}
+		TInt irq = NKern::DisableAllInterrupts();
+		iPending = ETrue;
+		if (iDisplayOn && ums_lcd_frame())		// it turns the interrupts off as well: nested, restored in order
+			FrameSent();
+		NKern::RestoreInterrupts(irq);
+		break;
+		}
 	case EDisplayHalWsSwitchOnScreen:
 		iDisplayOn = ETrue;
 		break;

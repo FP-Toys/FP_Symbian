@@ -151,7 +151,7 @@ private:
 			const TCity& city = KCities[ri];
 
 			TRect row(TPoint(body.iTl.iX, body.iTl.iY + (vi - iTop) * lh), TSize(body.Width(), lh));
-			if (vi == iSel) FpUi::Fill(gc, row, FpUi::Selection());
+			if (vi == iSel) FpUi::Highlight(gc, row);
 
 			// compute city time (approximate: use home time + offset difference)
 			// We don't know the device's UTC offset, so we show offset from device time
@@ -167,7 +167,7 @@ private:
 			timePart.Format(_L("%02d:%02d"), dt.Hour(), dt.Minute());
 			line.Append(timePart);
 
-			FpUi::Text(gc, *font, row, line, -1, vi == iSel ? KRgbWhite : FpUi::Text());
+			FpUi::Text(gc, *font, row, line, -1, vi == iSel ? FpUi::SelectedText() : FpUi::Text());
 			}
 		}
 

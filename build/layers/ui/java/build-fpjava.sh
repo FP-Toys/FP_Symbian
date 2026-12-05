@@ -14,6 +14,12 @@ grep -q 'comp.get("archives"' emitter/build_mmp.py || python3 /tmp/arc.py emitte
 # phehost as Phorepoc has it, then our changes (keys held down, End closes cleanly: phehost-patch.py)
 rm -rf /build/jrt/phejrt/javacall/phehost && cp -r /build/jrt/src-phejrt/javacall/phehost /build/jrt/phejrt/javacall/
 python3 /fpsym/layers/ui/java/phehost-patch.py /build/jrt/phejrt/javacall/phehost || exit 1
+# and in phoneME's CLDC VM: NULL passed for a va_list (cldc-patch.py, 2026-12-02)
+python3 /fpsym/layers/ui/java/cldc-patch.py /build/jrt || exit 1
+# and Hebrew in MIDlets: the letters in phoneME's bitmap font, strings in display order (midp-hebrew.py, 2026-12-03)
+python3 /fpsym/layers/ui/java/midp-hebrew.py /build/jrt || exit 1
+# and the system's colours in place of the skin's blue and yellow (skin-patch.py, 2026-12-03)
+python3 /fpsym/layers/ui/java/skin-patch.py /build/jrt || exit 1
 python3 src/fpsym.apps/fpjava/mkmmp.py /build/jrt/j3/group/phemidp.mmp /build/src/fpsym.apps/fpjava /build/jrt/j3/group/fpjava.mmp
 cp /fpsym/layers/ui/components_ui.py emitter/components_ui.py
 cat >> emitter/components_ui.py <<'PYC'

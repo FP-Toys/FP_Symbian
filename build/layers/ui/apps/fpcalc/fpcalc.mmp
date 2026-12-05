@@ -18,3 +18,6 @@ LIBRARY         euser.lib apparc.lib cone.lib eikcore.lib avkon.lib ws32.lib gdi
 START RESOURCE  fpcalc_reg.rss
 TARGETPATH      \private\10003a3f\apps
 END
+START RESOURCE  fpcalc_loc.rss
+TARGETPATH      \resource\apps
+END

@@ -4,4 +4,5 @@ UID3 0xE0FB0071
 RESOURCE APP_REGISTRATION_INFO
 	{
 	app_file = "fpsysinfo";
+	localisable_resource_file = "\\resource\\apps\\fpsysinfo_loc";
 	}

@@ -52,7 +52,7 @@ private:
 		if (iCount >= KMaxLines) return;
 		iLines[iCount].Copy(aLabel.Left(20));
 		iLines[iCount].Append(_L(": "));
-		iLines[iCount].Append(aVal.Left(30));
+		iLines[iCount].Append(aVal.Left(60));
 		iCount++;
 		}
 	void AddLine(const TDesC& aLabel, TInt aVal)
@@ -65,11 +65,49 @@ private:
 		{
 		iCount = 0; iTop = 0;
 
-		// OS version
+		// the kernel's version
+		// FP_Symbian's own version (2026-12-02): the first line of Z:\resource\versions\sw.txt ("V 0.0.3"), which the
+		// build writes from build/boards/ums9117/VERSION; the Symbian release under it is the kernel's build below
+			{
+			TVersion kv = User::Version();
+			TBuf<64> fp;
+			fp.Copy(_L("?"));
+			RFs fs;
+			if (fs.Connect() == KErrNone)
+				{
+				RFile f;
+				if (f.Open(fs, _L("Z:\\resource\\versions\\sw.txt"), EFileRead | EFileShareReadersOnly) == KErrNone)
+					{
+					TBuf8<128> raw;
+					f.Read(raw);
+					f.Close();
+					// UTF-16 with a byte order mark: the characters up to the first line end, after "V "
+					TBuf<64> first;
+					for (TInt i = 2; i + 1 < raw.Length(); i += 2)
+						{
+						const TUint16 c = TUint16(raw[i] | (raw[i + 1] << 8));
+						if (c == '\n' || c == '\r' || first.Length() == first.MaxLength())
+							break;
+						first.Append(c);
+						}
+					if (first.Left(2) == _L("V "))
+						first.Delete(0, 2);
+					if (first.Length())
+						fp = first;
+					}
+				fs.Close();
+				}
+			// two lines: the screen is 240 pixels wide
+			TBuf<32> line;
+			line.Format(_L("Ver %S"), &fp);
+			AddLine(_L("FP_Symbian"), line);
+			line.Format(_L("Symbian^3 build %d"), kv.iBuild);
+			AddLine(_L("Based on"), line);
+			}
 		TVersion ver = User::Version();
 		TBuf<30> vbuf;
 		vbuf.Format(_L("%d.%d build %d"), ver.iMajor, ver.iMinor, ver.iBuild);
-		AddLine(_L("OS"), vbuf);
+		AddLine(_L("Kernel"), vbuf);	// EKA2: the kernel and user library's own version (User::Version)
 
 		// date/time
 		TTime now; now.HomeTime();
@@ -136,12 +174,12 @@ private:
 			{
 			TRect row(TPoint(body.iTl.iX, body.iTl.iY + i * lh), TSize(body.Width(), lh));
 			// alternate subtle background
-			if (i % 2 == 0) FpUi::Fill(gc, row, TRgb(0x14, 0x1C, 0x2A));
+			if (i % 2 == 0) FpUi::Fill(gc, row, FpUi::Stripe());
 			FpUi::Text(gc, *font, row, iLines[iTop + i], -1, FpUi::Text());
 			}
 		}
 
-	TBuf<60> iLines[KMaxLines];
+	TBuf<96> iLines[KMaxLines];
 	TInt iCount;
 	TInt iTop;
 	};

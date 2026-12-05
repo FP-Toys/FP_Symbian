@@ -163,9 +163,9 @@ private:
 			for (TInt i = 0; i < iFileList.Count() && i < rows; i++)
 				{
 				TRect row(TPoint(list.iTl.iX, list.iTl.iY + i * lh), TSize(list.Width(), lh));
-				if (i == iPickSel) FpUi::Fill(gc, row, FpUi::Selection());
+				if (i == iPickSel) FpUi::Highlight(gc, row);
 				TParsePtrC p(iFileList[i]);
-				FpUi::Text(gc, *font, row, p.NameAndExt(), -1, i==iPickSel ? KRgbWhite : FpUi::Text());
+				FpUi::Text(gc, *font, row, p.NameAndExt(), -1, i==iPickSel ? FpUi::SelectedText() : FpUi::Text());
 				}
 			return;
 			}

@@ -263,6 +263,10 @@ COMPONENTS = {
     "sensrvclient": dict(mmp=f"{DSRV}/sensorservices/sensorserver/group/sensrvclient.mmp", rom="sensrvclient.dll"),
     "hwrmvibraclient": {"mmp": "fpsym.apps/platsubst/hwrmvibraclient.mmp", "rom": "hwrmvibraclient.dll",
                         "def": f"{DSRV}/resourcemgmt/hwresourcesmgr/vibra/eabi/HWRMVibraClientU.DEF"},
+    # tactile icons without the haptics stack (docs/ui-roadmap.md step 1.5, 2026-12-04): Avkon plays one in every PIN
+    # code query, unguarded, and the link stub would panic the application (apps/platsubst/tacticon_fpsym.cpp)
+    "tacticon": {"mmp": "fpsym.apps/platsubst/tacticon.mmp", "rom": "tacticon.dll",
+                 "def": "oss.FCL.sf.mw.hapticsservices/tacticonserver/client/eabi/tacticonu.def"},
     # the remote control client (headset keys), in place of components_neo.py's link stubs: a selector and a core API
     # target without the RemCon server, which this build does not have (apps/platsubst/remcon*_fpsym.cpp)
     "remconinterfacebase": {"mmp": "fpsym.apps/platsubst/remconinterfacebase.mmp", "rom": "remconinterfacebase.dll",
@@ -308,17 +312,168 @@ COMPONENTS = {
     # --- native_apps: extra applications (native_apps/extra_apps, 2026-11-30). In the ROM only these, the user's
     # list for v0.2 (2026-12-01): Files (fpexplorer), SysInfo, PDF; the others stay out of the ROM ---
     "fpexplorer": dict(mmp="fpsym.apps/fpexplorer/fpexplorer.mmp", rom="fpexplorer.exe"),
+    # the image decoders (ICL plug-ins): an SVG icon may carry a PNG or JPEG picture (SymbiMaze's does, an
+    # <image> element; svgengine decodes it through imageconversion), 2026-12-02
+    "pngcodec": dict(mmp="oss.FCL.sf.os.mmimaging/imaging/imagingplugins/group/PNGCodec.mmp",
+                  flags=["-idirafter", "toolchain/shims_ui/inc"]),  # shims/inc/<uid>_extra.rsg: the upper-case name
+    # JPEG: the codec makes its decoder as CJPEGImageFrameDecoder (jpegimageframeplugin, over jpegexifplugin), and
+    # reads a photo's EXIF block with CExifDecoder (the static library exiflibstatic, compiled in here: the emitter
+    # links no static libraries). Without them every JPEG ended in a link stub (the Gallery, 2026-12-03)
+    "jpegcodec": dict(mmp="oss.FCL.sf.os.mmimaging/imaging/imagingplugins/group/JPEGCodec.mmp",
+                  # and exiflibstatic's own MACRO (ExifLibStatic.mmp)
+                  flags=["-idirafter", "toolchain/shims_ui/inc", "-DSYMBIAN_ICL_EXIF_CONSEC_INVALID_TAGS=7"],
+                  extra=["src/oss.FCL.sf.os.mmimaging/imaging/imagingplugins/codecs/JPEGCodec/Exif/" + _f for _f in (
+                      "exiftransformdataaccessorimpl.cpp", "ExifEditUtility.cpp", "ExifThumbnailGenerator.cpp",
+                      "ExifTagHelper.cpp", "ExifJpegTransform.cpp", "ExifJpegTransformExtension.cpp",
+                      "exifreaderwriter.cpp", "ifdgeneral.cpp", "ifdgeneralentry.cpp", "ExifEncoder.cpp",
+                      "exifdecoder.cpp", "exiftransform.cpp")]),
+    "jpegexifplugin": dict(mmp="oss.FCL.sf.os.mmimaging/imaging/imagingfws/group/JPEGExifPlugin.mmp"),
+    "jpegimageframeplugin": dict(mmp="oss.FCL.sf.os.mmimaging/imaging/imagingfws/group/JPEGImageFramePlugin.mmp"),
+    # the installed MIDlets as applications of their own (apparc's non-native applications): the menu's Applications
+    # folder has each one, and fpmidlet starts it (2026-12-03; the user: no separate Java application)
+    "fpmidlet": dict(mmp="fpsym.apps/fpmidlet/fpmidlet.mmp", rom="fpmidlet.exe"),
     "fpsysinfo": dict(mmp="fpsym.apps/fpsysinfo/fpsysinfo.mmp", rom="fpsysinfo.exe"),
+    # the gallery: pictures (ICL) and the home screen's wallpaper (2026-12-03)
+    "fpgallery": dict(mmp="fpsym.apps/fpgallery/fpgallery.mmp", rom="fpgallery.exe"),
+    # --- roadmap task 1.4 (2026-12-04): a plain Avkon application as a test of the chrome and the global notes;
+    #     hidden from the menu, started from eshell ---
+    "fpavtest": dict(mmp="fpsym.apps/fpavtest/fpavtest.mmp", rom="fpavtest.exe"),
     "fppdf": dict(mmp="fpsym.apps/fppdf/fppdf.mmp", rom="fppdf.exe"),
     # --- FP_Symbian's Word editor (fpword, 2026-12-01): rich text with .docx; "Documents" in the menu ---
     "fpword": dict(mmp="fpsym.apps/fpword/fpword.mmp", rom="fpword.exe"),
-    # --- FreeType TrueType rasterizer DISABLED: ECOM plugin causes fbserv.exe EUSRNIMP panic ---
-    # "freetype": dict(mmp=f"{TXT}/fontservices/freetypefontrasteriser/group/FREETYPE.MMP", c_sources=True),
+    # --- the FreeType TrueType rasterizer (2026-12-02, Hebrew: docs/ui-roadmap.md step 7): fbserv's ECOM plug-in, for
+    # DejaVu Sans in Z:\resource\fonts (apply.sh), which has the Hebrew letters CEUROPE.GDR lacks. It was out since
+    # 2026-11-26 for an EUSRNIMP in fbserv when it found a .ttf; P.I.P.S.' libc, built since, may have been the stub ---
+    # 2026-12-03: back. Out on 2026-12-02 for an EUSRNIMP in fbserv at boot: estlib's setjmp/longjmp were written
+    # for RVCT, and GCC put a call to abort (estlib's one link stub) after longjmp's return; naked now
+    # (patches_fpsym/oss.FCL.sf.os.ossrv.patch, LSIGNAL/JMP_MARM.CPP). FreeType's validator and rasterizer use them
+    "freetype": dict(mmp=f"{TXT}/fontservices/freetypefontrasteriser/group/FREETYPE.MMP", c_sources=True),
     # --- resources only (rsc_only: the resources step compiles them, the components step skips them) ---
     # errorres.rsg / \resource\errors\errorres.rsc: the error texts eikcore's eikerror.cpp includes
     "rsc_errorres": dict(mmp=f"{OSSRV}/genericservices/s60compatibilityheaders/commonengineresources/group/"
                              "commonengineresources.mmp", rsc_only=True),
 }
+
+# --- global notes (docs/ui-roadmap.md, step 2.1, 2026-12-02): AknCapServer loads its notifier library by name
+# (CAknCapServer: AppendNotifierLibNameL) and, without it, every global note, query and soft note failed
+# ("a global note was not shown", fpinstall). aknoldstylenotif is that library; aknnfysrv the notifier app server
+# its plug-ins run in. After Phorepoc's registry (docs/s60-ui/phorepoc-diff.md); ours are the 2010 tree's
+COMPONENTS.update({
+    "aknoldstylenotif": dict(mmp=f"{CUI}/uifw/AknGlobalUI/OldStyleNotif/group/AknOldStyleNotif.mmp"),
+    "aknnfysrv": dict(mmp=f"{CUI}/uifw/AknGlobalUI/AknNfySrv/group/AknNfySrv.mmp", rom="aknnfysrv.exe"),
+    # the keylock notifier creates the keylock policy at load (a link stub was a panic in AknCapServer); the real
+    # one finds no configuration (its repository is trapped) and the notifier drops it
+    "keylockpolicyapi": dict(mmp="oss.FCL.sf.mw.securitysrv/securitydialogs/keylockpolicyapi/group/keylockpolicyapi.mmp"),
+})
+# (and Avkon's emergency call detector, which those notifiers create too, gets no phone client: patches_fpsym)
+
+# --- SVG icons (docs/ui-roadmap.md, step 1.2, 2026-12-02): AknIcon's SVG handler renders with the SVG-T engine
+# (mw.svgt svgengine) on its software renderer (ESVGRendererSW: VGRenderer -> SWVG), which draws with OpenVG: the
+# Khronos reference implementation (os.graphics sfopenvg, on P.I.P.S.' libc and libm) behind the libOpenVG/libEGL/
+# libVGI facades. After Phorepoc's registry (docs/s60-ui/phorepoc-diff.md); the reference implementation is built
+# without C++ exceptions (try/catch/throw as macros: allocation failures leave), with its own <new> (shims/
+# sfopenvg_inc: the STLport ones are kept out by their guards), and fixed in patches_fpsym (riEGLOS.cpp: the pixel
+# formats; "/" in the mmps' and vgi.cpp's includes). imut's base64 decoder: shims/inc/imcvcodc.h
+_SFVG = "oss.FCL.sf.os.graphics/openvg/openvgrefimplementation/sfopenvg/group/"
+COMPONENTS.update({
+    "libvgi": dict(mmp=_SFVG + "vgi.mmp", defs=["__declspec(x)=", "__SOFTFP="]),
+    "sflibopenvgrefimpl": dict(mmp=_SFVG + "sfopenvg.mmp", libs=["estlib.lib", "centralrepository.lib"], allow_wsd=True,
+        defs=["try=if(1)", "catch(x)=else if(0)", "throw=for(User::Leave(-4);;)", "__declspec(x)=", "__SOFTFP=",
+              "_STLP_NEW_HEADER", "_SYMCPP_NEW_H_", "_STLP_NEW_H_HEADER"],
+        flags=["-iquote", "src/oss.FCL.sf.os.graphics/openvg/openvgrefimplementation/sfopenvg/sfopenvg",
+               "-Itoolchain/shims_ui/sfopenvg_inc", "-Iepoc32/include/libc",
+               "-include", "toolchain/shims_ui/sfopenvg_inc/new"]),
+    "libopenvg_sw": dict(mmp=_SFVG + "openvg.mmp", defs=["__declspec(x)="],
+        **{"def": "oss.FCL.sf.os.graphics/openvg/openvginterface/eabi/libopenvg11u.def"}),
+    "libopenvgu_sw": dict(mmp=_SFVG + "openvgu.mmp", defs=["__declspec(x)="],
+        **{"def": "oss.FCL.sf.os.graphics/openvg/openvginterface/eabi/libopenvgu11u.def"}),
+    "libegl_sw": dict(mmp=_SFVG + "egl.mmp", defs=["__declspec(x)="],
+        **{"def": "oss.FCL.sf.os.graphics/egl/eglinterface/eabi/libegl13U.def"}),
+    "vgrenderer": dict(mmp="oss.FCL.sf.mw.svgt/svgtopt/VGRenderer/group/VGRenderer.mmp"),
+    "swvg": dict(mmp="oss.FCL.sf.mw.svgt/svgtopt/VGRenderer/SWVG/group/SWVG.mmp",
+        defs=["__int64=long long", "__declspec(x)="]),
+    "svgengine": dict(mmp="oss.FCL.sf.mw.svgt/svgtopt/SVG/SVGEngine/group/SVGEngine.mmp", c_sources=True,
+        defs=["__int64=long long", "__declspec(x)="]),
+})
+
+# --- the Symbian^3 menu (docs/ui-roadmap.md, step 3.0, 2026-12-02): the matrix menu and the hierarchy navigator
+# (app.homescreen/menufw), the Menu Content Service (mw.homescreensrv/menucontentsrv) and its LIW provider, LIW itself
+# (mw.serviceapifw), and under them libxml2 on P.I.P.S.' libc. The packages are RCL_3 (build/sources-rcl3.lock); how
+# each is built follows Phorepoc/core's registry/components.py (docs/s60-ui/phorepoc-diff.md). Not registered here,
+# so link stubs: svgengine, mediaclientimage, sisregistryclient, swinstcli, javaregistryclient, widgetregistryclient,
+# drm*, commondialogs, favouritesengine (the folder plugin's and the uninstall paths)
+_OENV = f"{OSSRV}/genericopenlibs/openenvcore/"
+_HS = "oss.FCL.sf.app.homescreen/menufw/"
+_HSS = "oss.FCL.sf.mw.homescreensrv/"
+_LIW = "oss.FCL.sf.mw.serviceapifw/"
+# g++ deletes `&aParam != NULL` checks without it (hnliwutils, Phorepoc's note)
+_KEEPNULL = "-fno-delete-null-pointer-checks"
+# S^3 code includes the XML Engine DOM headers flat (<xmlengdom.h>); the 2010 xmlsrv exports them under xml/dom/
+_XDOM = dict(flags=["-Iepoc32/include/xml/dom", _KEEPNULL], defs=["__SOFTFP=", "__declspec(x)="])
+COMPONENTS.update({
+    # P.I.P.S. (Open C): libc's stdarg_e.h gets the EABI va_list (patches_fpsym/oss.FCL.sf.os.ossrv.patch); backend's
+    # usocket.cpp includes bt_sock.h, which shims/inc stands in for (no Bluetooth in this build)
+    "backend": dict(mmp=_OENV + "backend/group/backend.mmp", c_sources=True, allow_wsd=True, defs=["__SOFTFP="]),
+    "libc": dict(mmp=_OENV + "libc/group/libc.mmp", c_sources=True, allow_wsd=True, defs=["__SOFTFP="],
+                 # a C library must not become calls to itself (memset's loop -> memset, calloc -> calloc)
+                 flags=["-fno-tree-loop-distribute-patterns", "-fno-builtin"]),
+    "xmlengine": dict(mmp="oss.FCL.sf.os.xmlsrv/xml/libxml2libs/group/xmlengine.mmp", allow_wsd=True, c_sources=True,
+                      defs=["__SOFTFP=", "__declspec(x)="]),
+    "xmlengineutils": dict(mmp="oss.FCL.sf.os.xmlsrv/xml/libxml2libs/group/xmlengineutils.mmp",
+                           defs=["__SOFTFP=", "__declspec(x)="]),
+    "xmlenginedom": dict(mmp="oss.FCL.sf.os.xmlsrv/xml/xmldomandxpath/group/xmlenginedom.mmp",
+                         defs=["__SOFTFP=", "__declspec(x)="]),
+    # LIW (the service API framework): hnengine reaches MCS only through it; liwresolver is its ECOM resolver
+    "liwservicehandler": dict(mmp=_LIW + "languageinterworkingfw/servicehandler/group/servicehandler.mmp",
+                              flags=[_KEEPNULL]),
+    "liwresolver": dict(mmp=_LIW + "languageinterworkingfw/servicehandler/group/liwresolver.mmp", flags=[_KEEPNULL]),
+    "rtsecmgrclient": dict(mmp=_LIW + "rtsecuritymanager/rtsecuritymanagerclient/group/rtsecmgrclient.mmp",
+                           flags=[_KEEPNULL]),
+    "rtsecmgrutil": dict(mmp=_LIW + "rtsecuritymanager/rtsecuritymanagerutil/group/RTSecMgrUtil.mmp", flags=[_KEEPNULL]),
+    # xcfw (the menu content's XML) reads it with the legacy mini-DOM parser
+    "xmldom": dict(mmp="oss.FCL.sf.os.xmlsrv/xml/legacyminidomparser/XMLDom/GROUP/XMLDOM.mmp"),
+    # (its STRINGTABLE, which our emitter does not compile: shims/inc/xmlentityreferences.h and this table)
+    "xmlparser": dict(mmp="oss.FCL.sf.os.xmlsrv/xml/legacyminidomparser/XMLParser/GROUP/xmlparser.mmp",
+                      extra=["src/fpsym.apps/menusubst/xmlentityreferences.cpp"]),
+    "xcfw": dict(mmp=_HSS + "xcfw/group/xcfw.mmp", flags=[_KEEPNULL]),
+    # the Menu Content Service: client, engine, server (RMenu starts it by its TARGET name), utilities, handler
+    "mcsmenuutils": dict(mmp=_HSS + "menucontentsrv/group/mcsmenuutils.mmp", flags=[_KEEPNULL]),
+    "mcsmenu": dict(mmp=_HSS + "menucontentsrv/group/mcsmenu.mmp", flags=[_KEEPNULL]),
+    "mcsmenueng": dict(mmp=_HSS + "menucontentsrv/group/mcsmenueng.mmp", flags=[_KEEPNULL]),
+    "mcsmenusrv": dict(mmp=_HSS + "menucontentsrv/group/mcsmenusrv.mmp", flags=[_KEEPNULL], rom="mcsmenuserver.exe"),
+    # the menu's Uninstall: fpinstall in place of the S60 installer and the SIS registry, which this build has not
+    # (apps/menusubst/menuuninstalloperation_fpsym.cpp, 2026-12-02)
+    "mcsmenuhandler": dict(mmp=_HSS + "menucontentsrv/group/mcsmenuhandler.mmp",
+                           flags=[_KEEPNULL, "-include", "toolchain/shims_ui/inc/fpsym_schemehandler.h"],
+                           drop=["menuuninstalloperation.cpp"],
+                           extra=["src/fpsym.apps/menusubst/menuuninstalloperation_fpsym.cpp"]),
+    "mcsextendedmenu": dict(mmp=_HSS + "menucontentsrv/group/mcsextendedmenu.mmp", flags=[_KEEPNULL]),
+    # no SIM toolkit: apps/menusubst/mcssathandler_null.cpp; satclient is real (2010 phonesrv), because the handler's
+    # RSatSession member's constructor is imported from it
+    "mcssathandler": dict(mmp=_HSS + "menucontentsrv/group/mcssathandler.mmp", flags=[_KEEPNULL],
+                          drop=["mcssathandler.cpp"], extra=["src/fpsym.apps/menusubst/mcssathandler_null.cpp"]),
+    "satclient": dict(mmp="oss.FCL.sf.mw.phonesrv/satengine/satserver/SatClient/group/SatClient.mmp"),
+    "mcsservice": dict(mmp=_HSS + "homescreensrv_plat/sapi_menucontent/mcsservice/group/mcsservice.mmp",
+                       flags=[_KEEPNULL]),
+    "mcsprovider": dict(mmp=_HSS + "homescreensrv_plat/sapi_menucontent/group/mcsprovider.mmp", flags=[_KEEPNULL]),
+    # the menu framework: hierarchy navigator and the matrix menu's UI
+    "hnutilities": dict(mmp=_HS + "hierarchynavigator/hnutilities/group/hnutilities.mmp", **_XDOM),
+    "hnmetadatamodel": dict(mmp=_HS + "hierarchynavigator/hnmetadatamodel/group/hnmetadatamodel.mmp", **_XDOM),
+    "hnpresentationmodel": dict(mmp=_HS + "hierarchynavigator/hnpresentationmodel/group/hnpresentationmodel.mmp",
+                                **_XDOM),
+    "hnengine": dict(mmp=_HS + "hierarchynavigator/hnengine/group/hnengine.mmp", **_XDOM),
+    "mmextensionmanager": dict(mmp=_HS + "menufwui/mmextensions/mmextensionmanager/group/mmextensionmanager.mmp",
+                               **_XDOM),
+    "mmfolderuiextensionplugin": dict(
+        mmp=_HS + "menufwui/mmextensions/mmfolderuiextension/group/mmfolderuiextensionplugin.mmp", **_XDOM),
+    # AknListUtils::DrawSeparator (S^3 Avkon only): shims/inc/fpsym_aknlistutils.h
+    "mmwidgets": dict(mmp=_HS + "menufwui/mmwidgets/group/mmwidgets.mmp", defs=_XDOM["defs"],
+                      flags=_XDOM["flags"] + ["-include", "toolchain/shims_ui/inc/fpsym_aknlistutils.h"]),
+    # the 8K default stack overflows in CAknToolbar's layout during the AppUi's construction under g++ -O2 (Phorepoc)
+    "matrixmenu": dict(mmp=_HS + "menufwui/matrixmenu/group/matrixmenu.mmp", rom="matrixmenu.exe", stack=0x10000,
+                       **_XDOM),
+    "foldersuite": dict(mmp=_HS + "menusuites/foldersuite/group/foldersuite.mmp", rsc_only=True),
+})
 
 # Every ui layer component: no USIF (shims/no_usif.h) and the ui layer's stand-in headers (shims/inc, searched last);
 # apply.sh copies shims/ to toolchain/shims_ui

@@ -6,4 +6,6 @@ UID3 0xE0FB0015
 RESOURCE APP_REGISTRATION_INFO
 	{
 	app_file = "fphome";
+	// not an item of the menu (the Menu Content Service lists every application apparc does not hide)
+	hidden = KAppIsHidden;
 	}

@@ -6,6 +6,7 @@ UID3 0xE0FB0035
 RESOURCE APP_REGISTRATION_INFO
 	{
 	app_file = "fpedit";
+	localisable_resource_file = "\\resource\\apps\\fpedit_loc";
 	datatype_list =
 		{
 		DATATYPE { priority = EDataTypePriorityHigh; type = "text/plain"; }

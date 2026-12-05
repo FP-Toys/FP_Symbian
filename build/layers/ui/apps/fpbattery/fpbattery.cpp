@@ -208,7 +208,7 @@ private:
 			const TInt barY = y + font.HeightInPixels() + 2;
 			const TInt barH = 8;
 			TRect bg(TPoint(barX, barY), TSize(barW, barH));
-			FpUi::Fill(gc, bg, FpUi::Selection());
+			FpUi::Highlight(gc, bg);
 
 			TRgb barCol = FpUi::Accent();
 			if (aPercent < 15)

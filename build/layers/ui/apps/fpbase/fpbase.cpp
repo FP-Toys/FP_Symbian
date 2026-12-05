@@ -207,13 +207,13 @@ private:
 			{
 			TRect row(TPoint(body.iTl.iX, body.iTl.iY + i * (lh + 2)), TSize(body.Width(), lh));
 			if (i == (TInt)iActive)
-				FpUi::Fill(gc, row, FpUi::Selection());
+				FpUi::Highlight(gc, row);
 
 			TBuf<60> line;
 			line.Append(*labels[i]);
 			line.Append(vals[i]);
 			FpUi::Text(gc, *font, row, line, -1,
-					i == (TInt)iActive ? KRgbWhite : FpUi::Text());
+					i == (TInt)iActive ? FpUi::SelectedText() : FpUi::Text());
 			}
 
 		// bit pattern visualization

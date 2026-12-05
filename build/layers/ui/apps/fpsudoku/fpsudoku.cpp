@@ -222,7 +222,7 @@ private:
 				TRect cr(gx+c*cell, gy+r*cell, gx+(c+1)*cell, gy+(r+1)*cell);
 
 				if (r == iCurR && c == iCurC)
-					FpUi::Fill(gc, cr, FpUi::Selection());
+					FpUi::Highlight(gc, cr);
 
 				TInt v = iGrid[r][c];
 				if (v)

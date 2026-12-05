@@ -1,0 +1,82 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpavtest.rss -- fpavtest's resources, as an S60 application has them: EIK_APP_INFO (the status pane, Options/Exit,
+// the menu), the menu, and the in-app query
+NAME FPAV
+
+#include <eikon.rh>
+#include <avkon.rh>
+#include <avkon.rsg>
+#include <avkon.hrh>
+#include "fpavtest.hrh"
+
+RESOURCE RSS_SIGNATURE { }
+
+RESOURCE TBUF { buf = "fpavtest"; }
+
+RESOURCE EIK_APP_INFO
+	{
+	menubar = r_fpavtest_menubar;
+	cba = R_AVKON_SOFTKEYS_OPTIONS_EXIT;
+	}
+
+RESOURCE MENU_BAR r_fpavtest_menubar
+	{
+	titles = { MENU_TITLE { menu_pane = r_fpavtest_menu; } };
+	}
+
+RESOURCE MENU_PANE r_fpavtest_menu
+	{
+	items =
+		{
+		MENU_ITEM { command = EFpAvNote; txt = "Note"; },
+		MENU_ITEM { command = EFpAvQuery; txt = "Query"; },
+		MENU_ITEM { command = EFpAvPinQuery; txt = "PIN query"; },
+		MENU_ITEM { command = EFpAvGlobalNote; txt = "Global note"; },
+		MENU_ITEM { command = EFpAvGlobalQuery; txt = "Global query"; },
+		MENU_ITEM { command = EFpAvGlobalProgress; txt = "Global progress"; },
+		MENU_ITEM { command = EFpAvGlobalList; txt = "Global list"; },
+		MENU_ITEM { command = EFpAvGlobalNoteOk; txt = "Global note OK"; },
+		MENU_ITEM { command = EFpAvPanic; txt = "Panic"; },
+		MENU_ITEM { command = EFpAvNextTab; txt = "Next tab"; },
+		MENU_ITEM { command = EAknCmdExit; txt = "Exit"; }
+		};
+	}
+
+RESOURCE DIALOG r_fpavtest_query
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_YES_NO;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_CONFIRMATION_QUERY
+				{
+				layout = EConfirmationQueryLayout;
+				label = "Is this an Avkon query?";
+				};
+			}
+		};
+	}
+
+RESOURCE DIALOG r_fpavtest_pin
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_DATA_QUERY
+				{
+				layout = EPinLayout;
+				label = "PIN code";
+				control = NUMSECRETED { num_code_chars = 8; };
+				};
+			}
+		};
+	}

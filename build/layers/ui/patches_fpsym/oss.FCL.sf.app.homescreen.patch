@@ -1,0 +1,140 @@
+--- a/menufw/hierarchynavigator/hnmetadatamodel/src/hnxmlmodelprovider.cpp	2026-12-02 01:20:09
++++ b/menufw/hierarchynavigator/hnmetadatamodel/src/hnxmlmodelprovider.cpp	2026-12-02 01:20:09
+@@ -468,7 +468,9 @@
+         HBufC* events = HnConvUtils::Str8ToStrLC(
+             aElement.AttributeValueL( KEventName8 ) );
+         
+-        TLex lex( events->Ptr() );
++        // FP_Symbian (2026-12-02, after Phorepoc): TLex( const TUint16* ) scans for a NUL, and an HBufC has none:
++        // it read past the heap cell. The descriptor itself
++        TLex lex( *events );
+         TChar ch;
+         
+         TInt length( events->Length() );
+--- a/menufw/hierarchynavigator/hnmetadatamodel/src/hnsimplecondition.cpp	2026-12-02 01:20:09
++++ b/menufw/hierarchynavigator/hnmetadatamodel/src/hnsimplecondition.cpp	2026-12-02 01:20:09
+@@ -272,7 +272,7 @@
+     if ( aVar.TypeId() == LIW::EVariantTypeDesC )
+         {
+         TPtrC temp;
+-        TInt32 integer;
++        TInt32 integer( 0 );    // FP_Symbian (after Phorepoc): TLex::Val leaves it unset for a non-number
+         
+         aVar.Get(temp);
+         TLex val( temp );
+--- a/menufw/hierarchynavigator/hnmetadatamodel/src/hnmdlocalizationelement.cpp	2026-12-02 02:07:28
++++ b/menufw/hierarchynavigator/hnmetadatamodel/src/hnmdlocalizationelement.cpp	2026-12-02 02:07:28
+@@ -285,7 +285,9 @@
+     // iterate over each line
+     while ((posEoL = content.Locate(KNLChar)) > 0)
+         {
+-        TPtrC8 line = content.Left( posEoL - 1 );        
++        // FP_Symbian (2026-12-02): the release's .rsg files had CRLF line ends, and posEoL - 1 dropped the CR;
++        // ours (rcomp on Linux) end in LF alone, and it dropped the last digit of every resource id
++        TPtrC8 line = content.Left( ( posEoL > 0 && content[posEoL - 1] == '\r' ) ? posEoL - 1 : posEoL );        
+         TInt firstSpace  = line.Locate(KSPChar);
+         TInt lastSpace  = line.LocateReverse(KSPChar);
+         // resource name
+--- a/menufw/menufwui/mmwidgets/src/mmwidgetcontainer.cpp	2026-12-02 03:42:44
++++ b/menufw/menufwui/mmwidgets/src/mmwidgetcontainer.cpp	2026-12-02 03:42:44
+@@ -852,6 +852,12 @@
+ //
+ EXPORT_C void CMmWidgetContainer::SetHighlightVisibilityL( TBool aEnable )
+     {
++    // FP_Symbian (2026-12-02): a phone with keys only has its highlight always shown, as S60 3rd edition showed
++    // it; Symbian^3 hid it on focus loss and on every change of the items, until the next arrow key
++    if( !AknLayoutUtils::PenEnabled() )
++        {
++        aEnable = ETrue;
++        }
+     if( ( !!aEnable != !!iPreviousHighlightVisibility ) // Ex-OR
+             || ( !!aEnable != !!IsHighlightVisible() ) ) // Ex-OR
+         {
+--- a/menufw/menufwui/matrixmenu/src/mmappui.cpp	2026-12-02 04:01:25
++++ b/menufw/menufwui/matrixmenu/src/mmappui.cpp	2026-12-02 04:01:25
+@@ -1941,7 +1941,9 @@
+ //
+ void CMmAppUi::HandleToolbarVisibilityL()
+     {
+-    TBool suiteModelHasToolbar =
++    // FP_Symbian (2026-12-02): the toolbar is a touch control: a phone with keys only has none (it showed as an
++    // empty band over the softkeys)
++    TBool suiteModelHasToolbar = AknLayoutUtils::PenEnabled() &&
+         iCurrentSuiteModel && iCurrentSuiteModel->HasToolbar();
+ 
+     if ( suiteModelHasToolbar )
+--- a/menufw/menusuites/foldersuite/data/items_nontouch.xml
++++ b/menufw/menusuites/foldersuite/data/items_nontouch.xml
+@@ -60,9 +60,10 @@
+             <mm:menuitem name="foldersuite_rsc:R_OPTIONS_ORG_MOVE_TO_FOLDER" event="custom:move_to_folder" position="85" condition="params:remove_locked != true" />
+ 			<mm:menuitem name="foldersuite_rsc:R_OPTIONS_ORG_NEW_FOLDER" event="custom:add_folder" position="86" condition="params:remove_locked != true" />
+             <mm:menuitem name="foldersuite_rsc:R_OPTIONS_SUB_DELETE" event="custom:delete_folder" position="87" condition="folder_items:ReturnValue/[$index]/type = menu:folder &amp; params:remove_locked != true &amp; folder_items:ReturnValue/[$index]/delete_locked != true &amp; folder_items:ReturnValue/[$index]/children_count = 0" />
+-            <mm:menuitem name="foldersuite_rsc:R_OPTIONS_SUB_DELETE" event="custom:delete_application" position="87" condition="folder_items:ReturnValue/[$index]/type = menu:application &amp; params:remove_locked != true &amp; folder_items:ReturnValue/[$index]/delete_locked != true" />
+             <mm:menuitem name="foldersuite_rsc:R_OPTIONS_SUB_RENAME" event="custom:rename_folder" position="88" condition="folder_items:ReturnValue/[$index]/type = menu:folder &amp; params:remove_locked != true &amp; folder_items:ReturnValue/[$index]/delete_locked != true" />
+         </mm:menuitem>
++        <!-- FP_Symbian (2026-12-02): Uninstall in the Options menu itself, not Delete inside Edit -->
++        <mm:menuitem name="foldersuite_rsc:R_OPTIONS_UNINSTALL" event="custom:delete_application" position="90" condition="folder_items:ReturnValue/[$index]/type = menu:application &amp; params:remove_locked != true &amp; folder_items:ReturnValue/[$index]/delete_locked != true" />
+         <mm:menuitem name="foldersuite_rsc:R_OPTIONS_HELP" event="custom:help" position="91" />
+ 		
+         <mm:query namespace="folder_items" service="Service.MenuContent" interface="IDataSource">
+--- a/menufw/menusuites/foldersuite/data/foldersuite.rss
++++ b/menufw/menusuites/foldersuite/data/foldersuite.rss
+@@ -47,6 +47,8 @@
+ RESOURCE TBUF R_OPTIONS_SUB_DELETE { buf=qtn_options_sub_delete; }
+ RESOURCE TBUF R_FLDR_DELETE { buf=qtn_fldr_delete; }
+ RESOURCE TBUF R_FLDR_RENAME { buf=qtn_fldr_rename; }
++// FP_Symbian (2026-12-02): the Options menu's Uninstall (items_nontouch.xml)
++RESOURCE TBUF R_OPTIONS_UNINSTALL { buf="Uninstall"; }
+ 
+ 
+ 
+--- a/menufw/menusuites/foldersuite/data/items_nontouch.xml	2026-12-03 14:50:56
++++ b/menufw/menusuites/foldersuite/data/items_nontouch.xml	2026-12-03 14:50:56
+@@ -6,7 +6,6 @@
+         <mm:menuitem name="foldersuite_rsc:R_MENU_FOLDER_EDIT_NON_TOUCH" position="83" condition="params:remove_locked != true" >
+             <mm:menuitem name="foldersuite_rsc:R_OPTIONS_ORG_NEW_FOLDER" event="custom:add_folder" position="84" condition="params:remove_locked != true" />
+         </mm:menuitem>
+-        <mm:menuitem name="foldersuite_rsc:R_OPTIONS_HELP" event="custom:help" position="91" />
+ 		
+         <mm:msk/>
+         
+@@ -64,7 +63,6 @@
+         </mm:menuitem>
+         <!-- FP_Symbian (2026-12-02): Uninstall in the Options menu itself, not Delete inside Edit -->
+         <mm:menuitem name="foldersuite_rsc:R_OPTIONS_UNINSTALL" event="custom:delete_application" position="90" condition="folder_items:ReturnValue/[$index]/type = menu:application &amp; params:remove_locked != true &amp; folder_items:ReturnValue/[$index]/delete_locked != true" />
+-        <mm:menuitem name="foldersuite_rsc:R_OPTIONS_HELP" event="custom:help" position="91" />
+ 		
+         <mm:query namespace="folder_items" service="Service.MenuContent" interface="IDataSource">
+             <mm:constructor>
+@@ -305,7 +303,6 @@
+ 
+ 		<mm:edit_mode count="folder_items:ReturnValue/[$count]" template="logical_template_3|list_single_hc_apps_pane" id="folder_suite_items" remove_locked="folder_items:ReturnValue/[$index]/delete_locked" type="folder_items:ReturnValue/[$index]/type" custom_id="folder_items:ReturnValue/[$index]/id" uid="folder_items:ReturnValue/[$index]/uid">
+ 			
+-            <mm:menuitem name="Help" event="custom:help" position="91" />
+ 			
+ 			<mm:query namespace="folder_items" service="Service.MenuContent" interface="IDataSource">
+ 				<mm:constructor>
+--- a/menufw/menufwui/mmwidgets/src/mmgridcontainer.cpp	2026-12-04 00:42:57
++++ b/menufw/menufwui/mmwidgets/src/mmgridcontainer.cpp	2026-12-04 00:42:57
+@@ -107,6 +107,9 @@
+ 
+     SetMopParent( aObjectProvider );
+     CreateWindowL(); // Creates window.
++    // FP_Symbian (2026-12-03): the window cleared to the skin's background colour, not white: the menu starts in
++    // the background, and the first time it came to the front its windows showed white until it drew
++    Window().SetBackgroundColor( TRgb( 0xEE, 0xF2, 0xF7 ) );
+     iWidget = CreateGridL(aTemplateLibrary);
+     iWidget->SetListBoxObserver( this );
+     SetRect( aRect ); // Sets rectangle of frame.
+--- a/menufw/menufwui/mmwidgets/src/mmlistboxcontainer.cpp	2026-12-04 00:42:57
++++ b/menufw/menufwui/mmwidgets/src/mmlistboxcontainer.cpp	2026-12-04 00:42:57
+@@ -98,6 +98,9 @@
+     
+     SetMopParent( aObjectProvider );
+     CreateWindowL(); // Creates window.
++    // FP_Symbian (2026-12-03): the window cleared to the skin's background colour, not white: the menu starts in
++    // the background, and the first time it came to the front its windows showed white until it drew
++    Window().SetBackgroundColor( TRgb( 0xEE, 0xF2, 0xF7 ) );
+     iWidget = CreateListboxL( aTemplateLibrary );
+     iWidget->SetListBoxObserver( this );
+     SetRect( aRect ); // Sets rectangle of frame.

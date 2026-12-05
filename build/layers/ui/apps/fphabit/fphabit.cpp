@@ -262,7 +262,7 @@ private:
 		for (TInt i = 0; i < iCount && body.iTl.iY + lh <= body.iBr.iY; i++)
 			{
 			TRect row(body.iTl.iX, body.iTl.iY, body.iBr.iX, body.iTl.iY + lh);
-			if (i == iSel) FpUi::Fill(gc, row, FpUi::Selection());
+			if (i == iSel) FpUi::Highlight(gc, row);
 
 			// checkbox
 			TBool done = HasDate(iHabits[i], today);
@@ -273,7 +273,7 @@ private:
 
 			// name
 			FpUi::Text(gc, *font, TRect(TPoint(row.iTl.iX+32, row.iTl.iY), TSize(row.Width()-32-streakW, lh)),
-					iHabits[i].iName, -1, i==iSel ? KRgbWhite : FpUi::Text());
+					iHabits[i].iName, -1, i==iSel ? FpUi::SelectedText() : FpUi::Text());
 
 			// 7-day streak dots
 			TInt dx = row.iBr.iX - streakW;

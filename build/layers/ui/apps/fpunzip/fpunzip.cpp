@@ -416,7 +416,7 @@ private:
 			{
 			const TZipEntry& e = iEntries[i];
 			TRect row(TPoint(body.iTl.iX, body.iTl.iY + (i - iTop) * lh), TSize(body.Width(), lh));
-			if (i == iSel) FpUi::Fill(gc, row, FpUi::Selection());
+			if (i == iSel) FpUi::Highlight(gc, row);
 
 			const TInt ix = row.iTl.iX + 6, iy = row.iTl.iY + lh / 2 - 5;
 			if (e.iDir)
@@ -444,7 +444,7 @@ private:
 			TPtrC name(e.iName);
 			while (name.Length() > 1 && font->TextWidthInPixels(name) > text.Width() - 12)
 				name.Set(name.Left(name.Length() - 1));
-			FpUi::Text(gc, *font, text, name, -1, i == iSel ? KRgbWhite : FpUi::Text());
+			FpUi::Text(gc, *font, text, name, -1, i == iSel ? FpUi::SelectedText() : FpUi::Text());
 			}
 		}
 
@@ -458,12 +458,12 @@ private:
 		for (TInt i = 0; i < iFileList.Count() && i < rows; i++)
 			{
 			TRect row(TPoint(list.iTl.iX, list.iTl.iY + i * lh), TSize(list.Width(), lh));
-			if (i == iPickSel) FpUi::Fill(gc, row, FpUi::Selection());
+			if (i == iPickSel) FpUi::Highlight(gc, row);
 			TParsePtrC p(iFileList[i]);
 			TBuf<50> name;
 			name.Append(p.Drive());
 			name.Append(p.NameAndExt().Left(42));
-			FpUi::Text(gc, font, row, name, -1, i == iPickSel ? KRgbWhite : FpUi::Text());
+			FpUi::Text(gc, font, row, name, -1, i == iPickSel ? FpUi::SelectedText() : FpUi::Text());
 			}
 		}
 

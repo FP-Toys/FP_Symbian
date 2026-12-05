@@ -15,4 +15,4 @@ OS_LAYER_SYSTEMINCLUDE
 START RESOURCE  fpfep.rss
 TARGET          fpfep.rsc
 END
-LIBRARY         euser.lib cone.lib fepbase.lib ecom.lib estor.lib
+LIBRARY         euser.lib cone.lib fepbase.lib ecom.lib estor.lib ws32.lib gdi.lib

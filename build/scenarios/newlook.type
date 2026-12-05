@@ -1,0 +1,27 @@
+# 2026-12-02 checks: the new idle screen (signal, battery), Calculator on the right soft key, SysInfo's version lines,
+# Snake's new look, FP Word (black text, "Mark text" then Bold on the selection only) and Hebrew multitap (# cycles
+# abc / Abc / ABC / 123 / Hebrew; Syborg's keyboard has no '#': fpfep takes the pound sign, shift-3, as well).
+# On the keypad kp_8 is up and kp_2 down. The menu opens 6 s after the select key: fphome starts it in the background
+# at boot (2026-12-02; it took up to 45 s on its first opening)
+SECS=580
+DELAY=60
+MEM=64
+wait:5 shot:home
+f7 wait:15 shot:calc-softkey
+kp_1 wait:5 shot:home-after-calc
+f6 wait:6 shot:menu
+kp_8 kp_8 kp_6 f6 wait:15 shot:sysinfo
+kp_1 wait:5 f6 wait:6
+kp_4 f6 wait:15 shot:snake
+f6 wait:2 shot:snake-play kp_2 wait:1 kp_4 wait:2 shot:snake-turn
+kp_1 wait:5 f6 wait:6
+kp_2 kp_2 kp_6 kp_6 f6 wait:15 shot:word
+2 wait:2 2 2 wait:2 2 2 2 wait:2 0 wait:2 3 wait:2 3 3 wait:2 3 3 3 wait:3 shot:word-typed
+f5 wait:3 shot:word-options f6 wait:3
+kp_4 kp_4 kp_4 wait:2 shot:word-marked
+f5 wait:3 kp_2 kp_2 kp_2 kp_2 kp_2 wait:2 shot:word-menu-bold f6 wait:3 shot:word-bold
+kp_6 wait:2 f5 wait:3 f6 wait:3
+shift-3 wait:1 shift-3 wait:1 shift-3 wait:1 shift-3 wait:2
+0 wait:2 3 wait:2 5 wait:2 6 wait:2 7 wait:2 7 7 wait:3 shot:hebrew
+kp_1 wait:5 shot:home-end
+f6 wait:6 kp_2 kp_2 wait:2 shot:menu-java f6 wait:12 shot:java

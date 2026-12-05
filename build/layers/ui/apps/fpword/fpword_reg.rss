@@ -5,4 +5,5 @@ UID3 0xE0FB0080
 RESOURCE APP_REGISTRATION_INFO
 	{
 	app_file = "fpword";
+	localisable_resource_file = "\\resource\\apps\\fpword_loc";
 	}

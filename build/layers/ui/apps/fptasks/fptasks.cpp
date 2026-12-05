@@ -229,8 +229,8 @@ private:
 			if (row.iBr.iY > body.iBr.iY - line)
 				break;
 			if (i == iSel)
-				FpUi::Fill(gc, row, FpUi::Selection());
-			FpUi::Text(gc, font, row, iTasks[i].iName, -1, i == iSel ? KRgbWhite : FpUi::Text());
+				FpUi::Highlight(gc, row);
+			FpUi::Text(gc, font, row, iTasks[i].iName, -1, i == iSel ? FpUi::SelectedText() : FpUi::Text());
 			}
 		TInt freeRam = 0, ram = 0;
 		HAL::Get(HALData::EMemoryRAMFree, freeRam);

@@ -250,7 +250,7 @@ private:
 		const TInt line = FpUi::LineHeight(font);
 		static const TText* const KTitles[EPageCount] =
 			{ (const TText*)L"< Clock >", (const TText*)L"< Stopwatch >", (const TText*)L"< Timer >", (const TText*)L"< World >" };
-		TPtrC left(KNullDesC), right(_L("Back")), middle(KNullDesC);
+		TPtrC left(KNullDesC), right(_L("Exit")), middle(KNullDesC);	// Exit, as every application's main screen (2026-12-03)
 		if (iPage == EPageStopwatch)
 			{
 			left.Set(iSwRunning ? _L("Stop") : _L("Start"));
@@ -272,7 +272,7 @@ private:
 			DrawWorld(gc, font, body, line);
 		else if (iPage == EPageStopwatch)
 			{
-			DrawDuration(gc, body, body.iTl.iY + 30, Stopwatch(), ETrue, KRgbWhite);
+			DrawDuration(gc, body, body.iTl.iY + 30, Stopwatch(), ETrue, FpUi::Strong());
 			for (TInt i = 0; i < iLaps.Count(); ++i)
 				{
 				const TInt64 lapTenths = iLaps[i] / 100000;
@@ -292,10 +292,10 @@ private:
 			const TBool flashOn = iAlarm && (iFlash & 4);
 			if (flashOn)
 				FpUi::Fill(gc, body, FpUi::Band());
-			DrawDuration(gc, body, body.iTl.iY + 30, us, EFalse, iAlarm ? KRgbWhite : (showDigits ? FpUi::Accent() : KRgbWhite));
+			DrawDuration(gc, body, body.iTl.iY + 30, us, EFalse, iAlarm ? FpUi::Strong() : (showDigits ? FpUi::Accent() : FpUi::Strong()));
 			const TRect info(TPoint(body.iTl.iX, body.iTl.iY + 110), TSize(body.Width(), line));
 			if (iAlarm)
-				FpUi::Text(gc, font, info, _L("Time's up! Press a key"), 0, KRgbWhite);
+				FpUi::Text(gc, font, info, _L("Time's up! Press a key"), 0, FpUi::Strong());
 			else if (showDigits)
 				FpUi::Text(gc, font, info, _L("Digits: minutes and seconds"), 0, FpUi::Dim());
 			else if (!iTmRunning)
@@ -328,7 +328,7 @@ private:
 				FpUi::Fill(gc, TRect(x + 3, y + 2 * dh / 3 - 4, x + 11, y + 2 * dh / 3 + 4), FpUi::Accent());
 				x += colon + gap;
 				}
-			FpUi::SegmentDigit(gc, TRect(x, y, x + dw, y + dh), t, digits[i], KRgbWhite);
+			FpUi::SegmentDigit(gc, TRect(x, y, x + dw, y + dh), t, digits[i], FpUi::Strong());
 			x += dw + gap;
 			}
 		// the seconds
@@ -376,7 +376,7 @@ private:
 			{
 			const TRect row(TPoint(aBody.iTl.iX, aBody.iTl.iY + (i - iCityTop) * aLine), TSize(aBody.Width(), aLine));
 			if (i == iCity)
-				FpUi::Fill(aGc, row, FpUi::Selection());
+				FpUi::Highlight(aGc, row);
 			const TTime there = utc + TTimeIntervalMinutes(KCities[i].iOffsetMin);
 			const TDateTime dt = there.DateTime();
 			const TInt days = TTime(TDateTime(dt.Year(), dt.Month(), dt.Day(), 0, 0, 0, 0)).DaysFrom(homeDate).Int();
@@ -387,7 +387,7 @@ private:
 				time.Append(days > 0 ? _L(" +") : _L(" "));
 				time.AppendNum(days);
 				}
-			const TRgb colour = i == iCity ? KRgbWhite : FpUi::Text();
+			const TRgb colour = i == iCity ? FpUi::SelectedText() : FpUi::Text();
 			FpUi::Text(aGc, aFont, row, TPtrC(KCities[i].iName), -1, colour);
 			FpUi::Text(aGc, aFont, row, time, 1, colour);
 			}

@@ -4,4 +4,5 @@ UID3 0xE0FB0062
 RESOURCE APP_REGISTRATION_INFO
 	{
 	app_file = "fppdf";
+	localisable_resource_file = "\\resource\\apps\\fppdf_loc";
 	}

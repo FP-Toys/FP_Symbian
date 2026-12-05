@@ -1,0 +1,6 @@
+# the matrix menu's start only (a diagnostic run: CATCH_GDB with a leave catcher)
+SECS=170
+DELAY=60
+MEM=64
+wait:5 f7 wait:6
+m a t r i x m e n u ret wait:45 shot:mm-1

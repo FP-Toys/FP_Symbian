@@ -6,4 +6,5 @@ UID3 0xE0FB0032
 RESOURCE APP_REGISTRATION_INFO
 	{
 	app_file = "fpclock";
+	localisable_resource_file = "\\resource\\apps\\fpclock_loc";
 	}

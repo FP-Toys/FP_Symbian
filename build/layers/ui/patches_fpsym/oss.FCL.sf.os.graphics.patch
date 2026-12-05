@@ -164,3 +164,184 @@
  	iMux->MakeRequest(this);
  	}
  
+--- a/windowing/windowserver/minigui/src/econswserv.cpp	2026-12-02 09:50:15
++++ b/windowing/windowserver/minigui/src/econswserv.cpp	2026-12-02 09:50:23
+@@ -106,6 +106,7 @@
+ 	virtual void ClearScreen();
+ 	virtual void ClearToEndOfLine();
+ 	virtual TSize ScreenSize() const;
++	void DrawSoftBand();	// FP_Symbian
+ 	virtual TKeyCode KeyCode() const;
+ 	virtual TUint KeyModifiers() const;
+ 
+@@ -141,6 +142,10 @@
+ 
+ 	// font stuff
+ 	CFont* iFont;
++	// FP_Symbian (2026-12-02): the soft-key band at the bottom, as in our applications: its height and its font
++	// (one of the screen device: the window's gc cannot use the bitmap device's)
++	TInt iSoftBand;
++	CFont* iBandFont;
+ 	TSize iCharSize;
+ 	TInt iFontAscent;
+ 	TInt iFontDescent;
+@@ -410,6 +415,8 @@
+ 		iBitDev->ReleaseFont(iFont);
+ 		}
+ 
++	if (iBandFont)
++		iMux->Screen().ReleaseFont(iBandFont);	// FP_Symbian
+ 	delete iBitGc;
+ 	delete iBitDev;
+ 	delete iBitmap;	
+@@ -467,7 +474,13 @@
+ 	iCursorPos = TPoint(1,1);
+ 	// console size in number of characters and lines
+ 	iSizeInChars.iWidth = iWindowSize.iWidth / iCharSize.iWidth;
+-	iSizeInChars.iHeight = iWindowSize.iHeight / iCharSize.iHeight;
++	// FP_Symbian: the text stops above the soft-key band (DrawNow draws it)
++	iSoftBand = iCharSize.iHeight + 8;
++	iSizeInChars.iHeight = (iWindowSize.iHeight - iSoftBand) / iCharSize.iHeight;
++	TFontSpec bandSpec(_L("DejaVu Sans"), 12);
++	bandSpec.iFontStyle.SetStrokeWeight(EStrokeWeightBold);
++	if (iMux->Screen().GetNearestFontToDesignHeightInPixels(iBandFont, bandSpec) != KErrNone)
++		iBandFont = NULL;
+ 	
+ 	iTextCursor.iType = TTextCursor::ETypeRectangle;
+ 	iTextCursor.iHeight = iCharSize.iHeight;
+@@ -767,11 +780,43 @@
+ 	iWin.BeginRedraw();
+ 	iMux->Gc().Activate(iWin);
+ 	iMux->Gc().BitBlt(TPoint(0,0), iBitmap);
++	DrawSoftBand();
+ 	iMux->Gc().Deactivate();
+ 	iWin.EndRedraw();
+ 	iMux->Session().Flush();
+ 	}
+ 
++// FP_Symbian (2026-12-02): the soft-key band, as FpUi::Frame draws it in our applications (apps/common/fpui.h): a
++// light gradient, a line on top, "Clear" on the left (Escape: eshell clears its line) and "Exit" on the right
++// (Backspace, or "exit" on an empty line)
++void CWsConsole::DrawSoftBand()
++	{
++	CWindowGc& gc = iMux->Gc();
++	const TRect band(0, iWindowSize.iHeight - iSoftBand, iWindowSize.iWidth, iWindowSize.iHeight);
++	const TRgb top(0xED, 0xF1, 0xF6), bottom(0xCA, 0xD5, 0xE3);
++	gc.SetBrushStyle(CGraphicsContext::ENullBrush);
++	gc.SetPenStyle(CGraphicsContext::ESolidPen);
++	const TInt h = band.Height();
++	for (TInt y = 0; y < h; ++y)
++		{
++		gc.SetPenColor(TRgb(top.Red() + (bottom.Red() - top.Red()) * y / h, top.Green() + (bottom.Green() - top.Green()) * y / h,
++			top.Blue() + (bottom.Blue() - top.Blue()) * y / h));
++		gc.DrawLine(TPoint(0, band.iTl.iY + y), TPoint(band.iBr.iX, band.iTl.iY + y));
++		}
++	gc.SetPenColor(TRgb(0xA9, 0xB7, 0xC9));
++	gc.DrawLine(band.iTl, TPoint(band.iBr.iX, band.iTl.iY));
++	if (!iBandFont)
++		return;
++	gc.UseFont(iBandFont);
++	gc.SetPenColor(TRgb(0x4B, 0x58, 0x79));
++	const TInt base = band.iTl.iY + (h + iBandFont->AscentInPixels() - iBandFont->DescentInPixels()) / 2;
++	_LIT(KLeft, "Clear");
++	_LIT(KRight, "Exit");
++	gc.DrawText(KLeft, TPoint(6, base));
++	gc.DrawText(KRight, TPoint(band.iBr.iX - 6 - iBandFont->TextWidthInPixels(KRight), base));
++	gc.DiscardFont();
++	}
++
+ void CWsConsole::Scroll()
+ 	{
+ 	TRect r(0, iCharSize.iHeight, iWindowSize.iWidth, iSizeInChars.iHeight * iCharSize.iHeight);
+--- a/openvg/openvgrefimplementation/sfopenvg/sfopenvg/symbian/riEGLOS.cpp	2026-12-02 10:51:22
++++ b/openvg/openvgrefimplementation/sfopenvg/sfopenvg/symbian/riEGLOS.cpp	2026-12-02 10:51:22
+@@ -192,7 +192,7 @@
+ 			f = VG_sARGB_8888;
+ 			break;
+ 		case EColor16MU:
+-			f = VG_sRGBX_8888;
++			f = VG_sXRGB_8888;		// FP_Symbian (after Phorepoc): see OSGetNativePixmapInfo
+ 			break;
+ 		case EColor64K:
+ 			f = VG_sRGB_565;
+@@ -220,10 +220,10 @@
+ 	switch(mode)
+ 	{
+ 	case EColor16MA:
+-		*format = VG_sRGBA_8888;
++		*format = VG_sARGB_8888;	// FP_Symbian: EColor16MA is the word 0xAARRGGBB = sARGB
+ 		break;
+ 	case EColor16MU:
+-		*format = VG_sRGBX_8888;
++		*format = VG_sXRGB_8888;	// FP_Symbian: EColor16MU is 0xXXRRGGBB = sXRGB
+ 		break;
+ 	case EColor64K:
+ 		*format = VG_sRGB_565;
+--- a/openvg/openvgrefimplementation/sfopenvg/group/vgi.mmp	2026-12-02 10:57:43
++++ b/openvg/openvgrefimplementation/sfopenvg/group/vgi.mmp	2026-12-02 10:57:43
+@@ -13,7 +13,7 @@
+ * Description:
+ * vgi mmp file
+ */
+-#include <egl\egluids.hrh> // For UID2 uid
++#include <egl/egluids.hrh> // FP_Symbian: "/" (cpp on Linux keeps a "\" in the name) // For UID2 uid
+ 
+ target          libvgi.dll		// Destination filename
+ targettype      dll				// Binary build type
+--- a/openvg/openvgrefimplementation/sfopenvg/group/sfopenvg.mmp	2026-12-02 10:57:43
++++ b/openvg/openvgrefimplementation/sfopenvg/group/sfopenvg.mmp	2026-12-02 10:57:43
+@@ -13,7 +13,7 @@
+ * Description:
+ * sfopenvg mmp file
+ */
+-#include <vg\openvguids.hrh> // For uids
++#include <vg/openvguids.hrh> // FP_Symbian: "/" (cpp on Linux keeps a "\" in the name) // For uids
+ 
+ target          sflibopenvgrefimpl.dll		// Destination filename
+ 
+--- a/openvg/openvgrefimplementation/sfopenvg/group/openvg.mmp	2026-12-02 10:57:43
++++ b/openvg/openvgrefimplementation/sfopenvg/group/openvg.mmp	2026-12-02 10:57:43
+@@ -13,7 +13,7 @@
+ * Description:
+ * openvg mmp file
+ */
+-#include <vg\openvguids.hrh> // For uids
++#include <vg/openvguids.hrh> // FP_Symbian: "/" (cpp on Linux keeps a "\" in the name) // For uids
+ 
+ target          libopenvg_sw.dll		// Destination filename
+ 
+--- a/openvg/openvgrefimplementation/sfopenvg/group/openvgu.mmp	2026-12-02 10:57:43
++++ b/openvg/openvgrefimplementation/sfopenvg/group/openvgu.mmp	2026-12-02 10:57:43
+@@ -13,7 +13,7 @@
+ * Description:
+ * openvgu mmp file
+ */
+-#include <vg\openvguids.hrh> // For uids
++#include <vg/openvguids.hrh> // FP_Symbian: "/" (cpp on Linux keeps a "\" in the name) // For uids
+ 
+ target          libopenvgu_sw.dll		// Destination filename
+ targettype      dll				// Binary build type
+--- a/openvg/openvgrefimplementation/sfopenvg/group/egl.mmp	2026-12-02 10:57:43
++++ b/openvg/openvgrefimplementation/sfopenvg/group/egl.mmp	2026-12-02 10:57:43
+@@ -14,7 +14,7 @@
+ * egl mmp file
+ */
+ 
+-#include <egl\egluids.hrh> // For uids
++#include <egl/egluids.hrh> // FP_Symbian: "/" (cpp on Linux keeps a "\" in the name) // For uids
+ 
+ target          libEGL_sw.dll 		// Destination filename
+ 
+--- a/openvg/openvgrefimplementation/sfopenvg/vgi/vgi.cpp	2026-12-02 10:59:10
++++ b/openvg/openvgrefimplementation/sfopenvg/vgi/vgi.cpp	2026-12-02 10:59:10
+@@ -15,8 +15,8 @@
+ */
+ 
+ #include <e32std.h>
+-#include <vg\vgcontext.h>
+-#include <vg\vgcontext_symbian.h>
++#include <vg/vgcontext.h> // FP_Symbian: "/" for cpp on Linux
++#include <vg/vgcontext_symbian.h> // FP_Symbian: "/" for cpp on Linux
+ #include <egl.h>
+ 
+ #define MAX_WIDTH 		640 //*4 // in bytes

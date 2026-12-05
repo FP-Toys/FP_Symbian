@@ -33,6 +33,7 @@ namespace
 const TUid KUidFpExplorer = { 0xE0FB0060 };
 _LIT(KInstaller, "fpinstall.exe");
 _LIT(KEditor, "fpedit.exe");
+_LIT(KGallery, "fpgallery.exe");
 _LIT(KWordEditor, "fpword.exe");
 _LIT(KInstallResult, "c:\\fpinstall.txt");
 _LIT(KTitle, "Files");
@@ -366,6 +367,16 @@ private:
 			ls.StartApp(*cmd);
 			CleanupStack::PopAndDestroy(cmd);
 			}
+		else if (IsImage(parse.Ext()))
+			{
+			// a picture: the Gallery shows it (2026-12-03: pictures in Files did not open)
+			CApaCommandLine* cmd = CApaCommandLine::NewLC();
+			cmd->SetExecutableNameL(KGallery);
+			cmd->SetDocumentNameL(aFull);
+			cmd->SetCommandL(EApaCommandOpen);
+			ls.StartApp(*cmd);
+			CleanupStack::PopAndDestroy(cmd);
+			}
 		else if (IsText(parse.Ext()))
 			{
 			CApaCommandLine* cmd = CApaCommandLine::NewLC();
@@ -381,6 +392,19 @@ private:
 			ls.StartDocument(aFull, thread);
 			}
 		ls.Close();
+		}
+
+	static TBool IsImage(const TDesC& aExt)
+		{
+		static const TText* const KExts[] =
+			{
+			(const TText*)L".jpg", (const TText*)L".jpeg", (const TText*)L".png", (const TText*)L".gif",
+			(const TText*)L".bmp", (const TText*)L".mbm"
+			};
+		for (TInt i = 0; i < TInt(sizeof(KExts) / sizeof(KExts[0])); i++)
+			if (aExt.CompareF(TPtrC(KExts[i])) == 0)
+				return ETrue;
+		return EFalse;
 		}
 
 	static TBool IsText(const TDesC& aExt)
@@ -830,7 +854,7 @@ private:
 			{
 			const TDriveItem& d = iDrives[i];
 			const TRect row(TPoint(body.iTl.iX, body.iTl.iY + (i - iTop) * lh), TSize(body.Width(), lh));
-			if (i == iSel) FpUi::Fill(gc, row, FpUi::Selection());
+			if (i == iSel) FpUi::Highlight(gc, row);
 
 			// drive icon
 			const TInt ix = row.iTl.iX + 6, iy = row.iTl.iY + lh / 2 - 5;
@@ -838,15 +862,16 @@ private:
 
 			TRect text(row);
 			text.iTl.iX += 22;
-			FpUi::Text(gc, font, text, d.iLabel, -1, i == iSel ? KRgbWhite : FpUi::Text());
-
+			// the free space at the right, and the drive's name cut to the room left of it
+			TBuf<20> sz;
 			if (d.iTotal > 0)
 				{
-				TBuf<20> sz;
 				FormatSize(sz, d.iFree);
 				sz.Append(_L(" free"));
 				FpUi::Text(gc, font, text, sz, 1, FpUi::Dim());
 				}
+			const TInt room = text.Width() - 12 - (sz.Length() ? font.TextWidthInPixels(sz) + 10 : 0);
+			FpUi::TextFit(gc, font, text, d.iLabel, -1, i == iSel ? FpUi::SelectedText() : FpUi::Text(), room);
 			}
 		}
 
@@ -861,7 +886,7 @@ private:
 			{
 			const TFileItem& item = iFiles[i];
 			const TRect row(TPoint(body.iTl.iX, body.iTl.iY + (i - iTop) * lh), TSize(body.Width(), lh));
-			if (i == iSel) FpUi::Fill(gc, row, FpUi::Selection());
+			if (i == iSel) FpUi::Highlight(gc, row);
 
 			// icon
 			const TInt ix = row.iTl.iX + 6, iy = row.iTl.iY + lh / 2 - 5;
@@ -887,7 +912,7 @@ private:
 			TPtrC name(item.iName);
 			while (name.Length() > 1 && font.TextWidthInPixels(name) > text.Width() - 12)
 				name.Set(name.Left(name.Length() - 1));
-			FpUi::Text(gc, font, text, name, -1, i == iSel ? KRgbWhite : FpUi::Text());
+			FpUi::Text(gc, font, text, name, -1, i == iSel ? FpUi::SelectedText() : FpUi::Text());
 			}
 		}
 
@@ -898,14 +923,14 @@ private:
 		const TInt lh = FpUi::LineHeight(font);
 		const TInt menuH = count * lh + 4;
 		const TRect bg(TPoint(body.iTl.iX + 4, body.iBr.iY - menuH - 2), TSize(body.Width() - 8, menuH));
-		FpUi::Fill(gc, bg, TRgb(0x14, 0x1C, 0x30));
+		FpUi::PopupPanel(gc, bg);
 		gc.SetPenColor(FpUi::Accent());
 		gc.DrawRect(bg);
 		for (TInt i = 0; i < count; i++)
 			{
 			const TRect row(TPoint(bg.iTl.iX + 2, bg.iTl.iY + 2 + i * lh), TSize(bg.Width() - 4, lh));
-			if (i == iMenuSel) FpUi::Fill(gc, row, FpUi::Selection());
-			FpUi::Text(gc, font, row, TPtrC(menu[i].iLabel), -1, i == iMenuSel ? KRgbWhite : FpUi::Text());
+			if (i == iMenuSel) FpUi::Highlight(gc, row);
+			FpUi::Text(gc, font, row, TPtrC(menu[i].iLabel), -1, i == iMenuSel ? FpUi::SelectedText() : FpUi::Text());
 			}
 		}
 
@@ -915,7 +940,7 @@ private:
 		const TInt lh = FpUi::LineHeight(font);
 		TRect box(TPoint(body.iTl.iX + 8, body.iTl.iY + body.Height() / 2 - lh),
 				TSize(body.Width() - 16, lh * 3));
-		FpUi::Fill(gc, box, TRgb(0x14, 0x1C, 0x30));
+		FpUi::PopupPanel(gc, box);
 		gc.SetPenColor(FpUi::Accent());
 		gc.DrawRect(box);
 		FpUi::Text(gc, font, TRect(box.iTl, TSize(box.Width(), lh)), aPrompt, 0, FpUi::Text());
@@ -937,7 +962,7 @@ private:
 		const TInt lh = FpUi::LineHeight(font);
 		TRect box(TPoint(body.iTl.iX + 4, body.iTl.iY + body.Height() / 2 - lh * 2),
 				TSize(body.Width() - 8, lh * 4));
-		FpUi::Fill(gc, box, TRgb(0x14, 0x1C, 0x30));
+		FpUi::PopupPanel(gc, box);
 		gc.SetPenColor(FpUi::Accent());
 		gc.DrawRect(box);
 		FpUi::Text(gc, font, TRect(box.iTl, TSize(box.Width(), lh)), aPrompt, -1, FpUi::Dim());

@@ -1,0 +1,10 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// msvstd.hrh -- a stand-in for the messaging store's constants header (mw.messagingmw is not in this build), with what
+// Avkon's soft notification plug-in (aknoldstylenotif, AknSoftNotificationPlugin.cpp) uses of it: the global inbox
+// entry's id, which the "new messages" soft note opens. The value is the release's (2026-12-02, ui-roadmap.md 2.1)
+#ifndef FPSYM_MSVSTD_HRH
+#define FPSYM_MSVSTD_HRH
+
+#define KMsvGlobalInBoxIndexEntryIdValue 0x1002
+
+#endif

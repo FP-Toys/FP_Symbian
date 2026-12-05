@@ -8,6 +8,12 @@
 #     65ea2d646a31 bash -s < build/layers/ui/apps/xplore/build-xplore.sh
 # xplore-prep.py copies the source into the volume with its #include lines fixed and xplore-fpsym.patch applied.
 set -u
+# Not in the ROM: the user's decision for v0.2 (2026-12-01), and again on 2026-12-02 ("take it out and do not put it
+# back"). This script registers X-plore in the volume's components_ui.py, and the next ROM would carry it
+if [ "${XPLORE_OK:-0}" != 1 ]; then
+	echo "build-xplore: X-plore is out of the ROM (the user's decision); XPLORE_OK=1 only if the user asks for it" >&2
+	exit 1
+fi
 cd /build
 . /build/board/board.env
 export QB PSL

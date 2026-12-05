@@ -253,7 +253,7 @@ private:
 		for (TInt i = iTop; i < iCount && i < iTop + rows; i++)
 			{
 			TRect row(TPoint(body.iTl.iX, body.iTl.iY + (i - iTop) * lh), TSize(body.Width(), lh));
-			if (i == iSel) FpUi::Fill(gc, row, FpUi::Selection());
+			if (i == iSel) FpUi::Highlight(gc, row);
 
 			TBuf<KMaxText + 4> display;
 			display.Append(iTasks[i].iDone ? _L("[x] ") : _L("[ ] "));

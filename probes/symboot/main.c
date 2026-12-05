@@ -3,10 +3,10 @@
  *   libc_server -- [phone options] symboot          (workdir must hold ums9117.rom)
  * Stage S3b (next-steps.md, task 2.3) of FP_Symbian.
  *
- * 1. Reads ums9117.rom from the PC (libc_server workdir) straight to 0x83000000, with the MMU and caches on
+ * 1. Reads ums9117.rom from the PC (libc_server workdir) straight to 0x82000000, with the MMU and caches on
  *    (without caches the CPU is about 38 times slower: probes/symload/RESULTS.md).
  *    FPDoom's malloc is first-fit from the bottom of the heap, so this program's own allocations stay just above its
- *    image (0x801xxxxx); 0x83000000 is the middle of the big free block. The heap's end marker at 0x83FFFFF8 is only
+ *    image (0x801xxxxx); 0x82000000 is well inside the big free block. The heap's end marker at 0x83FFFFF8 is only
  *    overwritten by the bootstrap, after the jump.
  * 2. Checks the image before jumping, and refuses to jump if any check fails:
  *    - its size: at least 4KB, a multiple of 4, and it must end below 0x83F80000 (the bootstrap's framebuffer);
@@ -16,7 +16,7 @@
  *    - the bootstrap is the ums9117 one: CFG_HWVD 0x09117001 is in its first 8KB. A Syborg ROM would write Syborg
  *      addresses with the MMU off.
  * 3. Turns off the MMU, the caches and branch prediction with the sequence of probes/symload (mmu_off_call: flush
- *    with the D-cache on, D-cache off, flush again without the stack, then M/I/Z off), and jumps to 0x83000000.
+ *    with the D-cache on, D-cache off, flush again without the stack, then M/I/Z off), and jumps to 0x82000000.
  *    It does not return.
  * The GIC is left alone: FPDoom never enables it (probes/symprobe: GICD_CTLR = 0), and interrupts stay masked into
  * the bootstrap (ResetEntry sets 0xd3). The LCD is not prepared either: the bootstrap points the LCDC at its own
@@ -84,7 +84,9 @@ static void out(uint16_t c, const char *fmt, ...) {
 
 #define MEM4(a) (*(volatile uint32_t*)(a))
 #define SYSCNT (0x40230000 + 0x0c)          /* 1 kHz */
-#define ROM_PHYS 0x83000000u                 /* bootstrap-design.md, section 6 */
+#define ROM_PHYS 0x82000000u                 /* bootstrap-design.md, section 6. Was 0x83000000 (15.5MB of room) until
+                                               2026-12-02: the ROM with SVG and Java is 17.7MB. The kernel finds the
+                                               ROM by the PC and excises it from RAM wherever it is (bootmain.s) */
 #define ROM_LIMIT 0x83F80000u                /* the bootstrap's framebuffer starts here */
 #define ROM_NAME "ums9117.rom"
 #define HWVD_UMS9117 0x09117001u             /* build/boards/ums9117/config.inc CFG_HWVD */

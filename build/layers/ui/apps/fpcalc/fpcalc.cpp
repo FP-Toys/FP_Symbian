@@ -272,19 +272,24 @@ private:
 				x -= gap;
 				}
 			}
-		// the key help
-		const TInt line = FpUi::LineHeight(font);
-		TInt y = panel.iBr.iY + 14;
+		// the key help, in a smaller font (the system font, wider since 2026-12-03, cut the third line)
+		CWsScreenDevice& dev = *iCoeEnv->ScreenDevice();
+		CFont* small = FpUi::ScaledFont(dev, font, 80);
+		const CFont& hf = small ? *small : font;
+		const TInt line = FpUi::LineHeight(hf);
+		TInt y = panel.iBr.iY + 10;
 		const TText* help[] =
 			{
 			(const TText*)L"Up +    Down -",
 			(const TText*)L"Left x    Right /",
-			(const TText*)L"* next operation    # point",
-			(const TText*)L"Select =",
+			(const TText*)L"* next operation",
+			(const TText*)L"# point    Select =",
 			};
 		for (TInt i = 0; i < 4 && y + line <= body.iBr.iY; ++i, y += line)
-			FpUi::Text(gc, font, TRect(TPoint(body.iTl.iX, y), TSize(body.Width(), line)), TPtrC(help[i]), 0,
+			FpUi::TextFit(gc, hf, TRect(TPoint(body.iTl.iX, y), TSize(body.Width(), line)), TPtrC(help[i]), 0,
 					FpUi::Dim());
+		if (small)
+			dev.ReleaseFont(small);
 		}
 
 	TBuf<KMaxDigits + 4> iEntry;	// the number being typed

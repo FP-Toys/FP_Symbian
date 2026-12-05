@@ -664,9 +664,9 @@ private:
 			for (TInt i = 0; i < iFileList.Count() && i < rows; i++)
 				{
 				TRect row(TPoint(list.iTl.iX, list.iTl.iY + i * lh), TSize(list.Width(), lh));
-				if (i == iPickSel) FpUi::Fill(gc, row, FpUi::Selection());
+				if (i == iPickSel) FpUi::Highlight(gc, row);
 				TParsePtrC p(iFileList[i]);
-				FpUi::Text(gc, *font, row, p.NameAndExt(), -1, i == iPickSel ? KRgbWhite : FpUi::Text());
+				FpUi::Text(gc, *font, row, p.NameAndExt(), -1, i == iPickSel ? FpUi::SelectedText() : FpUi::Text());
 				}
 			return;
 			}
@@ -718,12 +718,12 @@ private:
 		for (TInt i = iTop; i < iEntries.Count() && i < iTop + rows; i++)
 			{
 			TRect row(TPoint(body.iTl.iX, body.iTl.iY + (i - iTop) * lh), TSize(body.Width(), lh));
-			if (i == iSel) FpUi::Fill(gc, row, FpUi::Selection());
+			if (i == iSel) FpUi::Highlight(gc, row);
 			const TKdbEntry& e = iEntries[i];
 			TBuf<60> display;
 			display.Append(e.iTitle.Left(30));
 			if (e.iUser.Length()) { display.Append(_L(" (")); display.Append(e.iUser.Left(20)); display.Append(')'); }
-			FpUi::Text(gc, *font, row, display, -1, i == iSel ? KRgbWhite : FpUi::Text());
+			FpUi::Text(gc, *font, row, display, -1, i == iSel ? FpUi::SelectedText() : FpUi::Text());
 			}
 		}
 

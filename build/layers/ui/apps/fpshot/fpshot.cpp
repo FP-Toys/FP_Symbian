@@ -222,10 +222,10 @@ private:
 		for (TInt i = 0; i < iShotList.Count() && i < rows; i++)
 			{
 			TRect row(TPoint(body.iTl.iX, body.iTl.iY + i * lh), TSize(body.Width(), lh));
-			if (i == iShotSel) FpUi::Fill(gc, row, FpUi::Selection());
+			if (i == iShotSel) FpUi::Highlight(gc, row);
 			TParsePtrC p(iShotList[i]);
 			FpUi::Text(gc, *font, row, p.NameAndExt(), -1,
-					i == iShotSel ? KRgbWhite : FpUi::Text());
+					i == iShotSel ? FpUi::SelectedText() : FpUi::Text());
 			}
 		}
 

@@ -61,6 +61,7 @@ enum TAfter { EAfterNothing, EAfterExit, EAfterOpen, EAfterNew };
 enum TQuestion { EQuestionSaveChanges, EQuestionReplace };
 enum TMenuItem
 	{
+	EMenuMark,
 	EMenuOpen, EMenuSave, EMenuSaveAs, EMenuNew,
 	EMenuSep1,
 	EMenuBold, EMenuItalic, EMenuUnderline, EMenuStrike,
@@ -77,6 +78,7 @@ enum TMenuItem
 	};
 const TText* const KMenu[EMenuCount] =
 	{
+	(const TText*)L"Mark text",
 	(const TText*)L"Open", (const TText*)L"Save", (const TText*)L"Save as", (const TText*)L"New",
 	(const TText*)L"----------",
 	(const TText*)L"Bold", (const TText*)L"Italic", (const TText*)L"Underline", (const TText*)L"Strikethrough",
@@ -440,6 +442,8 @@ public:
 	~CWordView()
 		{
 		delete iEditor;
+		if (iFontFileId)
+			iCoeEnv->ScreenDevice()->RemoveFile(iFontFileId);
 		delete iInput;
 		delete iMessageTimer;
 		iPick.ResetAndDestroy();
@@ -448,15 +452,62 @@ public:
 	void ConstructL(const TRect& aRect)
 		{
 		CreateWindowL();
+		// ClearlyU, the bitmap font with the Hebrew letters, for the document only: from a folder fbserv does not scan
+		// at boot (in \resource\fonts it became every application's font: the nearest to what Avkon asks for), added
+		// while FP Word runs. Without it the document falls back to the system font
+		// (on C:, not in the ROM: the font store's XIP-ROM path has an alignment bug, Phorepoc's build-steps.sh)
+		// The ROM carries a copy in Z:\resource\fpfonts (only as a file: fbserv never opens it there). A C: made before
+		// the font existed (the phone's E:\FPSYM\C.IMG) gets it the first time FP Word runs (2026-12-02: the phone
+		// showed boxes for the Hebrew letters)
+		_LIT(KFontC, "C:\\resource\\fpfonts\\clearlyu.gdr");
+		_LIT(KFontZ, "Z:\\resource\\fpfonts\\clearlyu.gdr");
+		RFs& fs = iCoeEnv->FsSession();
+		TEntry entry;
+		if (fs.Entry(KFontC, entry) != KErrNone)
+			{
+			fs.MkDirAll(KFontC);
+			CFileMan* fm = NULL;
+			TRAPD(err, fm = CFileMan::NewL(fs));
+			if (err == KErrNone)
+				{
+				err = fm->Copy(KFontZ, KFontC);
+				delete fm;
+				}
+			RDebug::Print(_L("fpword: copied the Hebrew font to C: (%d)"), err);
+			}
+		if (iCoeEnv->ScreenDevice()->AddFile(KFontC, iFontFileId) != KErrNone)
+			iFontFileId = 0;
 		iEditor = new (ELeave) CEikRichTextEditor;
 		iEditor->SetContainerWindowL(*this);
 		iEditor->ConstructL(this, 0, 0, CEikEdwin::ENoAutoSelection | CEikEdwin::EAllowUndo, 0, 0);
 		iEditor->SetEdwinObserver(this);
+		// the document's default text colour: black (2026-12-02: it was the UI's default control text colour, green)
+			{
+			TCharFormat cf;
+			TCharFormatMask cm;
+			cf.iFontPresentation.iTextColor = KRgbBlack;
+			cm.SetAttrib(EAttColor);
+			// ClearlyU (Z:\resource\fonts\clearlyu.gdr): the one font with Hebrew letters as well as Latin ones
+			cf.iFontSpec.iTypeface.iName = _L("ClearlyU");
+			cm.SetAttrib(EAttFontTypeface);
+			CCharFormatLayer* layer = CCharFormatLayer::NewL(cf, cm);
+			iEditor->SetCharFormatLayer(layer);	// the editor owns it
+			}
 		iInput = new (ELeave) CEikEdwin;
 		iInput->SetContainerWindowL(*this);
 		iInput->ConstructL(CEikEdwin::ENoAutoSelection | CEikEdwin::ENoLineOrParaBreaks, 0, 255, 1);
 		iInput->SetEdwinObserver(this);
 		iInput->MakeVisible(EFalse);
+		// the prompt (a file name, a search) in the system font, which has the Hebrew letters: its default format
+		// fell on the bitmap font without them, and a Hebrew file name showed as squares (the phone, 2026-12-03)
+		{
+		TCharFormat inputFormat;
+		TCharFormatMask inputMask;
+		inputFormat.iFontSpec = iCoeEnv->NormalFont()->FontSpecInTwips();
+		inputMask.SetAttrib(EAttFontTypeface);
+		inputMask.SetAttrib(EAttFontHeight);
+		iInput->SetCharFormatLayer(CCharFormatLayer::NewL(inputFormat, inputMask));	// the editor owns it
+		}
 		iMessageTimer = CPeriodic::NewL(CActive::EPriorityStandard);
 		SetRect(aRect);
 		ActivateL();
@@ -594,8 +645,23 @@ private:
 				}
 			if (code == EKeyDevice1)
 				{
+				if (iMarking)
+					{
+					// Back while marking ends the marking (the selection stays for the next format)
+					iMarking = EFalse;
+					Message(_L("Marking off"));
+					return EKeyWasConsumed;
+					}
 				ExitL();
 				return EKeyWasConsumed;
+				}
+			if (iMarking && (code == EKeyLeftArrow || code == EKeyRightArrow || code == EKeyUpArrow
+					|| code == EKeyDownArrow))
+				{
+				// marking: the arrows extend the selection, as Shift and the arrows do in an S60 editor
+				TKeyEvent shifted = aKey;
+				shifted.iModifiers |= EModifierShift | EModifierLeftShift;
+				return iEditor->OfferKeyEventL(shifted, aType);
 				}
 			return iEditor->OfferKeyEventL(aKey, aType);
 		case EMenu:
@@ -697,9 +763,9 @@ private:
 		for (TInt i = iMenuTop; i < menuItems && i < iMenuTop + visibleRows; ++i)
 			{
 			const TRect row(TPoint(box.iTl.iX, box.iTl.iY + (i - iMenuTop) * aLine), TSize(box.Width(), aLine));
-			if (i == iMenuSel) FpUi::Fill(aGc, row, FpUi::Selection());
+			if (i == iMenuSel) FpUi::Highlight(aGc, row);
 			TBuf<40> item(TPtrC(KMenu[i]));
-			TRgb col = (i == iMenuSel) ? KRgbWhite : FpUi::Text();
+			TRgb col = (i == iMenuSel) ? FpUi::SelectedText() : FpUi::Text();
 			// separators are dim
 			if (i == EMenuSep1 || i == EMenuSep2 || i == EMenuSep3 || i == EMenuSep4)
 				col = FpUi::Dim();
@@ -1414,31 +1480,38 @@ private:
 		ApplyCurrentFormatToSelectionL();
 		}
 
-	void ApplyCurrentFormatToSelectionL()
+	// a character format for the selected text; with no selection, for the text typed next at the cursor (the
+	// insert format), not the whole document (2026-12-02)
+	void ApplyCharFormatHereL(const TCharFormat& aFormat, const TCharFormatMask& aMask)
 		{
 		CRichText& rt = *iEditor->RichText();
 		TCursorSelection sel = iEditor->Selection();
-		TInt lower = Min(sel.iCursorPos, sel.iAnchorPos);
-		TInt length = sel.Length();
-		if (length == 0)
-			{ lower = 0; length = rt.DocumentLength(); }
+		const TInt lower = Min(sel.iCursorPos, sel.iAnchorPos);
+		const TInt length = sel.Length();
 		if (length > 0)
 			{
-			TCharFormat fmt;
-			TCharFormatMask mask;
-			fmt.iFontSpec.iFontStyle.SetStrokeWeight(iFormatBold ? EStrokeWeightBold : EStrokeWeightNormal);
-			mask.SetAttrib(EAttFontStrokeWeight);
-			fmt.iFontSpec.iFontStyle.SetPosture(iFormatItalic ? EPostureItalic : EPostureUpright);
-			mask.SetAttrib(EAttFontPosture);
-			fmt.iFontPresentation.iUnderline = iFormatUnderline ? EUnderlineOn : EUnderlineOff;
-			mask.SetAttrib(EAttFontUnderline);
-			fmt.iFontPresentation.iStrikethrough = iFormatStrike ? EStrikethroughOn : EStrikethroughOff;
-			mask.SetAttrib(EAttFontStrikethrough);
-			rt.ApplyCharFormatL(fmt, mask, lower, length);
+			rt.ApplyCharFormatL(aFormat, aMask, lower, length);
 			iEditor->HandleTextChangedL();
 			iModified = ETrue;
 			}
+		else
+			rt.SetInsertCharFormatL(aFormat, aMask, iEditor->CursorPos());
 		DrawDeferred();
+		}
+
+	void ApplyCurrentFormatToSelectionL()
+		{
+		TCharFormat fmt;
+		TCharFormatMask mask;
+		fmt.iFontSpec.iFontStyle.SetStrokeWeight(iFormatBold ? EStrokeWeightBold : EStrokeWeightNormal);
+		mask.SetAttrib(EAttFontStrokeWeight);
+		fmt.iFontSpec.iFontStyle.SetPosture(iFormatItalic ? EPostureItalic : EPostureUpright);
+		mask.SetAttrib(EAttFontPosture);
+		fmt.iFontPresentation.iUnderline = iFormatUnderline ? EUnderlineOn : EUnderlineOff;
+		mask.SetAttrib(EAttFontUnderline);
+		fmt.iFontPresentation.iStrikethrough = iFormatStrike ? EStrikethroughOn : EStrikethroughOff;
+		mask.SetAttrib(EAttFontStrikethrough);
+		ApplyCharFormatHereL(fmt, mask);
 		}
 
 	void SetAlignmentL(CParaFormat::TAlignment aAlign)
@@ -1472,7 +1545,11 @@ private:
 		TInt from = Min(sel.iCursorPos, sel.iAnchorPos);
 		TInt length = sel.Length();
 		if (length == 0)
-			{ from = 0; length = rt.DocumentLength(); }
+			{
+			// no selection: the paragraph of the cursor (2026-12-02: was the whole document)
+			const TInt para = rt.CharPosOfParagraph(length, rt.ParagraphNumberForPos(from));
+			from = para;
+			}
 		if (length == 0) length = 1;
 		TCharFormat fmt;
 		TCharFormatMask mask;
@@ -1519,23 +1596,11 @@ private:
 
 	void SetFontSizeL(TInt aTwips)
 		{
-		CRichText& rt = *iEditor->RichText();
-		TCursorSelection sel = iEditor->Selection();
-		TInt lower = Min(sel.iCursorPos, sel.iAnchorPos);
-		TInt length = sel.Length();
-		if (length == 0)
-			{ lower = 0; length = rt.DocumentLength(); }
-		if (length > 0)
-			{
-			TCharFormat fmt;
-			TCharFormatMask mask;
-			fmt.iFontSpec.iHeight = aTwips;
-			mask.SetAttrib(EAttFontHeight);
-			rt.ApplyCharFormatL(fmt, mask, lower, length);
-			iEditor->HandleTextChangedL();
-			iModified = ETrue;
-			}
-		DrawDeferred();
+		TCharFormat fmt;
+		TCharFormatMask mask;
+		fmt.iFontSpec.iHeight = aTwips;
+		mask.SetAttrib(EAttFontHeight);
+		ApplyCharFormatHereL(fmt, mask);
 		TBuf<16> msg;
 		msg.Format(_L("Size: %d pt"), aTwips / 20);
 		Message(msg);
@@ -1543,23 +1608,11 @@ private:
 
 	void SetTextColorL(TRgb aColor)
 		{
-		CRichText& rt = *iEditor->RichText();
-		TCursorSelection sel = iEditor->Selection();
-		TInt lower = Min(sel.iCursorPos, sel.iAnchorPos);
-		TInt length = sel.Length();
-		if (length == 0)
-			{ lower = 0; length = rt.DocumentLength(); }
-		if (length > 0)
-			{
-			TCharFormat fmt;
-			TCharFormatMask mask;
-			fmt.iFontPresentation.iTextColor = aColor;
-			mask.SetAttrib(EAttColor);
-			rt.ApplyCharFormatL(fmt, mask, lower, length);
-			iEditor->HandleTextChangedL();
-			iModified = ETrue;
-			}
-		DrawDeferred();
+		TCharFormat fmt;
+		TCharFormatMask mask;
+		fmt.iFontPresentation.iTextColor = aColor;
+		mask.SetAttrib(EAttColor);
+		ApplyCharFormatHereL(fmt, mask);
 		}
 
 	void ToggleBulletL()
@@ -1631,6 +1684,10 @@ private:
 		SetMode(EEdit);
 		switch (aItem)
 			{
+		case EMenuMark:
+			iMarking = !iMarking;
+			Message(iMarking ? _L("Marking: arrows select") : _L("Marking off"));
+			break;
 		case EMenuOpen:   AskSaveThenL(EAfterOpen); break;
 		case EMenuSave:   SaveOrAskNameL(); break;
 		case EMenuSaveAs:
@@ -1755,8 +1812,11 @@ private:
 			name.Append(text->Left(name.MaxLength() - name.Length() - 6));
 			if (!TParsePtrC(name).ExtPresent())
 				{
-				if (iIsDocx) name.Append(KDocxExt);
-				else name.Append(KTxtExt);
+				// .docx by default (the user, 2026-12-03); .txt only for a document opened from a .txt
+				if (!iIsDocx && iFile.Length() && TParsePtrC(iFile).Ext().CompareF(KTxtExt) == 0)
+					name.Append(KTxtExt);
+				else
+					name.Append(KDocxExt);
 				}
 			TEntry e;
 			if (name.CompareF(iFile) != 0 && iCoeEnv->FsSession().Entry(name, e) == KErrNone)
@@ -1928,13 +1988,13 @@ private:
 		for (TInt i = iPickTop; i < iPick.Count() && i < iPickTop + rows; ++i)
 			{
 			const TRect row(TPoint(aBody.iTl.iX, aBody.iTl.iY + (i - iPickTop + 1) * aLine), TSize(aBody.Width(), aLine));
-			if (i == iPickSel) FpUi::Fill(aGc, row, FpUi::Selection());
+			if (i == iPickSel) FpUi::Highlight(aGc, row);
 			TFileName name(iPick[i]->iName);
 			if (iPick[i]->iFolder && iPickFolder.Length()) name.Insert(0, _L("[ ] "));
 			TPtrC shown(name);
 			while (shown.Length() > 1 && aFont.TextWidthInPixels(shown) > row.Width() - 12)
 				shown.Set(shown.Left(shown.Length() - 1));
-			FpUi::Text(aGc, aFont, row, shown, -1, i == iPickSel ? KRgbWhite : FpUi::Text());
+			FpUi::Text(aGc, aFont, row, shown, -1, i == iPickSel ? FpUi::SelectedText() : FpUi::Text());
 			}
 		}
 
@@ -1958,6 +2018,8 @@ private:
 	TAfter iAfter;
 	TQuestion iQuestion;
 	TBool iFormatBold;
+	TBool iMarking;			// "Mark text": the arrows extend the selection
+	TInt iFontFileId;		// ClearlyU, added to the font server while the view lives (0: not added)
 	TBool iFormatItalic;
 	TBool iFormatUnderline;
 	TBool iFormatStrike;

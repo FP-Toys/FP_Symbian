@@ -23,3 +23,467 @@
  
  	onkeydata=FEP_ON_OR_OFF_KEY_DATA
  		{
+--- a/uifw/AvKon/src/AknEcs.cpp	2026-12-02 06:55:26
++++ b/uifw/AvKon/src/AknEcs.cpp	2026-12-02 06:55:26
+@@ -344,7 +344,11 @@
+     {
+     iEmergencyCallObserver = new (ELeave) CPhCltEmergencyCallObserver( this );
+     // Phone client interface
+-    iPhCltEmergencyCall = CPhCltEmergencyCall::NewL( iEmergencyCallObserver );
++    // FP_Symbian (2026-12-02): no phone stack in this build (no modem; phoneclient needs the Orbit UI libraries):
++    // no emergency-number client. The queue already looks numbers up only when there is one, so nothing matches
++    // and nothing is dialled. Its constructor was a link stub, and the keylock and global note notifiers
++    // (aknoldstylenotif) create this detector when they load
++    iPhCltEmergencyCall = NULL;
+     iQueue = new (ELeave) CAknMatchingCharacterQueue(iPhCltEmergencyCall);
+     iQueue->ConstructL();
+ 
+@@ -662,7 +666,11 @@
+     RDebug::Print(KDebugAttemptEmergencyCall);
+ #endif
+ 
+-    TRAPD( err, iPhCltEmergencyCall->DialEmergencyCallL( CurrentMatch() ) );
++    TInt err( KErrNotSupported );
++    if ( iPhCltEmergencyCall )
++        {
++        TRAP( err, iPhCltEmergencyCall->DialEmergencyCallL( CurrentMatch() ) );
++        }
+     __ASSERT_DEBUG( err==KErrNone, Panic( EAknEcsPanicDialLLeft ) );
+     if(err != KErrNone)
+         {
+--- a/uifw/EikStd/coctlsrc/eikcba.cpp
++++ b/uifw/EikStd/coctlsrc/eikcba.cpp
+@@ -4236,6 +4236,30 @@
+                         iExtension->iRightFrameMask );
+                 }
+             }
++        else
++            {
++            // FP_Symbian (2026-12-03): a keypad phone, and a window server without an alpha channel. The Clear() above
++            // (a transparent black, for NGA's composition on a touch S^3 phone) left the softkeys under a popup (the
++            // Options menu's) opaque black, and this branch drew nothing more. The skin's background now, or a light
++            // band in the default skin's control-pane colours (fpskin.py) when the skin has none for it
++            gc.SetDrawMode( CGraphicsContext::EDrawModePEN );
++            if ( !cc || !AknsDrawUtils::Background( skin, cc, this, gc, rect ) )
++                {
++                const TRgb top( 0xE9, 0xEE, 0xF5 );
++                const TRgb bottom( 0xD3, 0xDC, 0xE8 );
++                const TInt h = rect.Height();
++                gc.SetBrushStyle( CGraphicsContext::ENullBrush );
++                gc.SetPenStyle( CGraphicsContext::ESolidPen );
++                for ( TInt y = 0; y < h; ++y )
++                    {
++                    const TInt d = h > 1 ? h - 1 : 1;
++                    gc.SetPenColor( TRgb( top.Red() + ( bottom.Red() - top.Red() ) * y / d,
++                        top.Green() + ( bottom.Green() - top.Green() ) * y / d,
++                        top.Blue() + ( bottom.Blue() - top.Blue() ) * y / d ) );
++                    gc.DrawLine( TPoint( rect.iTl.iX, rect.iTl.iY + y ), TPoint( rect.iBr.iX, rect.iTl.iY + y ) );
++                    }
++                }
++            }
+         } //ECbaEmbedded
+     else if  ( AknLayoutFlags() & EAknLayoutCbaInControlPane )
+         {
+--- a/uifw/AknGlobalUI/AknCapServer/src/AknFastswapWindowControl.cpp	2026-12-03 13:22:08
++++ b/uifw/AknGlobalUI/AknCapServer/src/AknFastswapWindowControl.cpp	2026-12-03 13:38:34
+@@ -286,6 +286,12 @@
+     SAlwaysShownAppInfo fixedAppInfo;
+     for ( TInt index = 0; index < KAlwaysShownAppCount; index++)
+         {
++        // FP_Symbian (2026-12-03): the menu is not always shown either (the user: it showed in the list with no
++        // reason, as the Applications icon); with a window group it is left out below as well
++        if ( uidArray[index] == KMenuAppUid )
++            {
++            continue;
++            }
+         // if exists in phone rom
+         if (  iParent.iAppArcSession.GetAppInfo(applicationInfo, uidArray[index]) != KErrNotFound )
+             {
+@@ -788,7 +794,10 @@
+             // beginning of their start for a while in FSW (even they should be hidden all the time)
+             // temporary solution since application shell is normally hidden from tasklist
+             // and in the new solution it should be shown
++            // FP_Symbian (2026-12-03): not the menu (matrixmenu, 0x101F4CD2) either: it is where Active applications
++            // is opened from, and the user saw it in the list as one more application
+             else if ( !windowName->Hidden() && !iAppUi.HiddenFromFSW(applicationUid.iUid) &&
++                applicationUid.iUid != 0x101F4CD2 &&
+                 ( appScreen == 0 || appScreen == -1 ) ) // appScreen == -1 is used for console applications
+                 {
+                 SWindowGroupInfo wgInfo = { wgId, windowName->IsSystem() };
+--- a/uifw/AvKon/src/aknlists.cpp	2026-12-03 14:50:40
++++ b/uifw/AvKon/src/aknlists.cpp	2026-12-03 14:50:40
+@@ -5743,4 +5743,11 @@
+     CAknSingle2GraphicListBoxItemDrawer* d = static_cast<CAknSingle2GraphicListBoxItemDrawer*>(iItemDrawer);
+     d->UseEmptyIconSpace( aUse );
+     }
++// FP_Symbian (2026-12-03): the template's three instances that AVKONU.def exports, made here. RVCT made them where
++// they were used and exported them; GCC makes none, so they were link stubs, and the menu's list view
++// (mmwidgets, CMmListBox::NewL) ended with EUSRNIMP (the phone: "change to list" and the menu never opened again)
++template class AknListBoxLinesTemplate<CAknColumnListBox>;
++template class AknListBoxLinesTemplate<CEikSettingsListBox>;
++template class AknListBoxLinesTemplate<CEikFormattedCellListBox>;
++
+ // End of File
+--- a/uifw/AknGlobalUI/AknCapServer/src/AknFastswapWindowControl.cpp	2026-12-03 14:51:48
++++ b/uifw/AknGlobalUI/AknCapServer/src/AknFastswapWindowControl.cpp	2026-12-03 14:51:48
+@@ -568,12 +568,10 @@
+     
+     CleanupStack::Pop();    // clean fast swap cleanup item
+     
+-    // if the grid creation failed, fsw closes
++    // FP_Symbian (2026-12-03): with no application open (the menu and the home screen are not listed) the window
++    // stays open and shows its empty text; it closed at once before, and Active applications seemed to do nothing
+     if ( iGrid->Model()->NumberOfItems() == 0 )
+         {
+-        // if memory runs out, FSW uses what it has 
+-        // and continues (should never happen)
+-        CloseFastSwap(); 
+         }    
+     else 
+         {
+@@ -693,12 +691,9 @@
+         delete iConfirmCloseDialog;
+         iConfirmCloseDialog = NULL;
+         }
+-    // if the grid creation failed, fsw closes
++    // FP_Symbian (2026-12-03): an empty list stays open (its empty text), as above
+     if ( iGrid->Model()->NumberOfItems() == 0 )
+         {
+-        // if memory runs out, FSW uses what it has 
+-        // and continues 
+-        CloseFastSwap(); 
+         }    
+     else 
+         {
+@@ -1550,6 +1545,8 @@
+     iGrid->SetLayoutL( KVerticalOrientation, KLeftToRight,
+         KTopToBottom, numberOfGridColumns, NumberOfVisibleRows(), IconSize() );
+     iGrid->SetObserver( this );
++    // FP_Symbian (2026-12-03): the text of an empty list (no application open)
++    iGrid->SetEmptyGridTextL( _L("No open applications") );
+     
+     // CAknGrid creates a window owning scroll bar. This causes flickering of
+     // the scroll bar when fast swap window is opened. Create a non window
+@@ -2048,6 +2045,13 @@
+     _AKNTRACE( "[%s] aIndex = %d", __FUNCTION__, aIndex );
+     // abort FSW transition when item chosen (case when choosing quickly)
+     GfxTransEffect::Abort();
++    // FP_Symbian (2026-12-03): nothing chosen in an empty list: the window closes
++    if ( aIndex < 0 || aIndex >= iShownWgIds->Count() )
++        {
++        SwitchToTask( iBackgroundWgId );
++        _AKNTRACE_FUNC_EXIT;
++        return;
++        }
+     TInt wgId = (*iShownWgIds)[ aIndex ].iWgId;
+ 
+     // launches application and closes fastswap
+--- a/uifw/AknGlobalUI/NotifierWrapper/src/AknNotifierAppServerSession.cpp	2026-12-04 01:33:25
++++ b/uifw/AknGlobalUI/NotifierWrapper/src/AknNotifierAppServerSession.cpp	2026-12-04 01:33:25
+@@ -68,73 +68,73 @@
+         return;
+         }
+             
+-    /* Disable showing notifiers. CR #541 */
++    // FP_Symbian (2026-12-04): the notifiers shown again. Symbian^3's release commented this switch out ("CR
++    // #541") and completed every request at once: no global note, query or progress note was ever shown
+ 
+-    /* switch ( aMessage.Function() ) */
+-    /*     { */
+-    /*     case EStartNotifier: */
+-    /*          { */
+-    /*          ResolveBuffersL(aMessage); */
+-    /*          TPtr8 ptr = iReplyBuf->Des(); */
+-    /*          iOwner.StartNotifierL(TUid::Uid(aMessage.Int0()),*iInputBuf, ptr); */
+-    /*          WriteReplyL(aMessage); */
+-    /*          break;    */
+-    /*          } */
+-    /*     case EUpdateNotifier: */
+-    /*          { */
+-    /*          ResolveBuffersL(aMessage); */
+-    /*          TPtr8 ptr2 = iReplyBuf->Des(); */
+-    /*          iOwner.UpdateNotifierL(TUid::Uid(aMessage.Int0()),*iInputBuf, ptr2); */
+-    /*          WriteReplyL(aMessage); */
+-    /*          break; */
+-    /*          } */
+-    /*     case ECancelNotifier: */
+-    /*          { */
+-    /*          iOwner.CancelNotifier(TUid::Uid(aMessage.Int0()));                  */
+-    /*          aMessage.Complete(KErrNone); */
+-    /*          break; */
+-    /*          } */
+-    /*     case EStartNotifierAndGetResponse: */
+-    /*          { */
+-    /*          if (appUi && appUi->EikSrvBlocked()) */
+-    /*              { */
+-    /*              CleanupStack::PopAndDestroy(); // Free eikon server  */
+-    /*              } */
++    switch ( aMessage.Function() )
++        {
++        case EStartNotifier:
++             {
++             ResolveBuffersL(aMessage);
++             TPtr8 ptr = iReplyBuf->Des();
++             iOwner.StartNotifierL(TUid::Uid(aMessage.Int0()),*iInputBuf, ptr);
++             WriteReplyL(aMessage);
++             break;   
++             }
++        case EUpdateNotifier:
++             {
++             ResolveBuffersL(aMessage);
++             TPtr8 ptr2 = iReplyBuf->Des();
++             iOwner.UpdateNotifierL(TUid::Uid(aMessage.Int0()),*iInputBuf, ptr2);
++             WriteReplyL(aMessage);
++             break;
++             }
++        case ECancelNotifier:
++             {
++             iOwner.CancelNotifier(TUid::Uid(aMessage.Int0()));                 
++             aMessage.Complete(KErrNone);
++             break;
++             }
++        case EStartNotifierAndGetResponse:
++             {
++             if (appUi && appUi->EikSrvBlocked())
++                 {
++                 CleanupStack::PopAndDestroy(); // Free eikon server 
++                 }
+                     
+-    /*          ResolveBuffersL(aMessage); */
++             ResolveBuffersL(aMessage);
+              
+-    /*          iOwner.StartNotifierAndGetResponseL( */
+-    /*              TUid::Uid(aMessage.Int0()),  */
+-    /*              *iInputBuf,  */
+-    /*              aMessage,  */
+-    /*              KREPLYSLOT);  */
++             iOwner.StartNotifierAndGetResponseL(
++                 TUid::Uid(aMessage.Int0()), 
++                 *iInputBuf, 
++                 aMessage, 
++                 KREPLYSLOT); 
+                 
+-    /*          break; */
+-    /*          } */
+-    /*     case EUpdateNotifierAndGetResponse: */
+-    /*          { */
+-    /*          if (appUi && appUi->EikSrvBlocked()) */
+-    /*              { */
+-    /*              CleanupStack::PopAndDestroy(); // Free eikon server  */
+-    /*              } */
++             break;
++             }
++        case EUpdateNotifierAndGetResponse:
++             {
++             if (appUi && appUi->EikSrvBlocked())
++                 {
++                 CleanupStack::PopAndDestroy(); // Free eikon server 
++                 }
+                     
+-    /*          ResolveBuffersL(aMessage); */
++             ResolveBuffersL(aMessage);
+              
+-    /*          iOwner.UpdateNotifierAndGetResponseL( */
+-    /*             TUid::Uid(aMessage.Int0()),  */
+-    /*             *iInputBuf,  */
+-    /*             aMessage,  */
+-    /*             KREPLYSLOT);  */
++             iOwner.UpdateNotifierAndGetResponseL(
++                TUid::Uid(aMessage.Int0()), 
++                *iInputBuf, 
++                aMessage, 
++                KREPLYSLOT); 
+                 
+-    /*          break; */
+-    /*          } */
+-    /*     default: */
+-    /*         { */
+-    /*         CAknAppServiceBase::ServiceL(aMessage);            */
+-    /*         } */
+-    /*     } */        
++             break;
++             }
++        default:
++            {
++            CAknAppServiceBase::ServiceL(aMessage);           
++            }
++        }
+     
+-    aMessage.Complete(KErrNone);    
+ 
+     if (appUi && appUi->EikSrvBlocked())
+         {
+--- a/uifw/EikStd/coctlsrc/eikcba.cpp
++++ b/uifw/EikStd/coctlsrc/eikcba.cpp
+@@ -4379,6 +4379,23 @@
+             }
+         else
+             {
++            // FP_Symbian (2026-12-04): the light band first, as for an embedded CBA above: a global progress note's
++            // softkeys (AknCapServer) drew nothing over the transparent black Clear() (its background context laid
++            // out while the note was hidden), and came out black. The skin's background goes over it when it has one
++            gc.SetDrawMode( CGraphicsContext::EDrawModePEN );
++            const TRgb top( 0xE9, 0xEE, 0xF5 );
++            const TRgb bottom( 0xD3, 0xDC, 0xE8 );
++            const TInt h = rect.Height();
++            gc.SetBrushStyle( CGraphicsContext::ENullBrush );
++            gc.SetPenStyle( CGraphicsContext::ESolidPen );
++            for ( TInt y = 0; y < h; ++y )
++                {
++                const TInt d = h > 1 ? h - 1 : 1;
++                gc.SetPenColor( TRgb( top.Red() + ( bottom.Red() - top.Red() ) * y / d,
++                    top.Green() + ( bottom.Green() - top.Green() ) * y / d,
++                    top.Blue() + ( bottom.Blue() - top.Blue() ) * y / d ) );
++                gc.DrawLine( TPoint( rect.iTl.iX, rect.iTl.iY + y ), TPoint( rect.iBr.iX, rect.iTl.iY + y ) );
++                }
+             if ( !AknsDrawUtils::Background( skin, cc, this, gc, rect ) )
+                 {
+                 CEikControlGroup::Draw( aRect );
+--- a/uifw/EikStd/srvuisrc/EIKSRVUI.CPP
++++ b/uifw/EikStd/srvuisrc/EIKSRVUI.CPP
+@@ -16,6 +16,8 @@
+ */
+ 
+ #ifdef SYMBIAN_ENABLE_SPLIT_HEADERS
++#include <AknGlobalNote.h>
++#include <e32debug.h>
+ #include <uikon/eiknotifyalert.h>
+ #include <viewclipartner.h>
+ #include <uiklaf/private/pluginuid.hrh>
+@@ -1097,16 +1099,24 @@
+ 
+     TBool rdSupport = BaflUtils::FileExists( iEikonEnv->FsSession(), KRDSupport );
+ 
+-    // Show panic notes only if that feature is enabled.
+-    if ( exitType == EExitPanic && ( rdSupport || FeatureManager::FeatureSupported( 
+-        KFeatureIdShowPanics )) )
++    // FP_Symbian (2026-12-04): S60's "Program closed" note for every panic, a global error note (AknCapServer draws it)
++    // (S^3 left the line that showed it in a comment). S^3 showed it, only with the feature KFeatureIdShowPanics, through
++    // Qt's device dialog (ShowNotificationDialog), which is not in this build. The panic is written to the log as well
++    if ( exitType == EExitPanic )
+         {
++        TFullName threadName( aThread.FullName() );
++        TExitCategoryName category( aThread.ExitCategory() );
++        RDebug::Print( _L( "eiksrv: %S panicked: %S %d" ), &threadName, &category, aThread.ExitReason() );
++
+         // Construct text for a panic note.
+         HBufC* panicText = ConstructPanicTextLC( aThread, rdSupport );
+         
+-        /* iAknCapServerClient.ShowGlobalNoteL(panicText->Des(), EAknGlobalErrorNote); */
+-
+-        ShowNotificationDialog( panicText->Des() );
++        // a timed error note, without softkeys: RAknUiServer::ShowGlobalNoteL's note waits for OK, and a global
++        // note's softkeys are not drawn yet (2026-12-04, the emulator: the note stayed, with no OK shown)
++        TRAP_IGNORE(
++            CAknGlobalNote* note = CAknGlobalNote::NewLC();
++            note->ShowNoteL( EAknGlobalErrorNote, panicText->Des() );
++            CleanupStack::PopAndDestroy( note ); );
+ 
+         CleanupStack::PopAndDestroy(); // panicText
+         }
+--- a/uifw/AvKon/src/AknKeyLock.cpp
++++ b/uifw/AvKon/src/AknKeyLock.cpp
+@@ -61,8 +61,9 @@
+ 
+ EXPORT_C TBool RAknKeyLock::IsKeyLockEnabled()
+ 	{
++	// FP_Symbian (2026-12-04): S60's way again, the status AknCapServer's keylock notifier publishes. S^3 asked its
++	// lock application (CKeyguardAccessApi, CDevicelockAccessApi), which is not in this build: a stub, a panic
+ 	TInt value;
+-	/*
+ 	TInt err = RProperty::Get(KPSUidAvkonDomain, KAknKeyguardStatus, value);
+ 	if ( err != KErrNone ) 
+ 	    return EFalse;
+@@ -75,22 +76,6 @@
+ 	    default:
+ 	        return EFalse;
+ 	    }
+-	*/
+-
+-	TInt valueKeyguard;
+-	CKeyguardAccessApi* iKeyguardAccess = CKeyguardAccessApi::NewL( );
+-	valueKeyguard = iKeyguardAccess->IsKeyguardEnabled( );
+-	delete iKeyguardAccess;
+-
+-	TInt valueDevicelock;
+-	CDevicelockAccessApi* iDevicelockAccess = CDevicelockAccessApi::NewL( );
+-	valueDevicelock = iDevicelockAccess->IsDevicelockEnabled( );
+-	delete iDevicelockAccess;
+-
+-	value = EFalse;
+-	if( valueKeyguard || valueDevicelock )
+-		value = ETrue;
+-	return value;
+ 	}
+ 
+ EXPORT_C void RAknKeyLock::EnableSoftNotifications(TBool aEnable)
+@@ -122,66 +107,15 @@
+ 
+ void RAknKeyLock::SendMessage(TKeyLockNotifierReason aMessage)
+ 	{
+-
+-		switch(aMessage)
+-		{
+-			case ELockEnabled:
+-				{
+-				CKeyguardAccessApi* iKeyguardAccess = CKeyguardAccessApi::NewL( );
+-				iKeyguardAccess->EnableKeyguard( ETrue );
+-				delete iKeyguardAccess;
+-				}
+-				break;
+-			case EEnableWithoutNote:
+-				{
+-				CKeyguardAccessApi* iKeyguardAccess = CKeyguardAccessApi::NewL( );
+-				iKeyguardAccess->EnableKeyguard( EFalse );
+-				delete iKeyguardAccess;
+-				}
+-				break;
+-			case ELockDisabled:
+-				{
+-				CKeyguardAccessApi* iKeyguardAccess = CKeyguardAccessApi::NewL( );
+-				iKeyguardAccess->DisableKeyguard( ETrue );
+-				delete iKeyguardAccess;
+-				}
+-				break;
+-			case EDisableWithoutNote:
+-				{
+-				CKeyguardAccessApi* iKeyguardAccess = CKeyguardAccessApi::NewL( );
+-				iKeyguardAccess->DisableKeyguard( EFalse );
+-				delete iKeyguardAccess;
+-				}
+-				break;
+-			case EOfferKeylock:
+-				{
+-				CKeyguardAccessApi* iKeyguardAccess = CKeyguardAccessApi::NewL( );
+-				iKeyguardAccess->OfferKeyguard( );
+-				delete iKeyguardAccess;
+-				}
+-				break;
+-			case EEnableAutoLockEmulation:
+-				{
+-				CDevicelockAccessApi* iDevicelockAccess = CDevicelockAccessApi::NewL( );
+-				iDevicelockAccess->OfferDevicelock( );	// TODO maybe EnableDevicelock ?
+-				delete iDevicelockAccess;
+-				}
+-				break;
+-			default:
+-				{
+-				}
+-				break;
+-		}
+-	/*
+-	This is the old method. Not used anymore because now KeyguardAccessApi and DeviceLockAccessApi send the requests to Autolock
+-	
++	// FP_Symbian (2026-12-04): S60's way again, AknCapServer's keylock notifier (S^3 left it in a comment and sent
++	// the requests to its lock application through CKeyguardAccessApi, which is not in this build: fphome's keypad lock
++	// panicked EUSRNIMP in EnableKeyLock)
+ 	TPckgBuf<SAknNotifierPackage<SAknKeyLockNotifierParams> > data;
+ 	TRequestStatus status;
+ 	data().iParamData.iReason = aMessage;
+ 	StartNotifierAndGetResponse(status,KAknKeyLockNotifierUid, data, data);
+ 	User::WaitForRequest(status);
+ 	CancelNotifier(KAknKeyLockNotifierUid);
+-	*/
+ 	}
+ 
+ // RAknKeyLock2

@@ -27,6 +27,8 @@
 #include <aknappui.h>
 #include <coecntrl.h>
 #include <eikedwin.h>
+#include <txtfrmat.h>
+#include <txtfmlyr.h>
 #include <eikedwob.h>
 #include <eikenv.h>
 #include <eikon.hrh>
@@ -285,6 +287,18 @@ public:
 		iPick.ResetAndDestroy();
 		}
 
+	void SetEditorFontL(CEikEdwin& aEditor)
+		{
+		const CFont* normal = iCoeEnv->NormalFont();
+		TCharFormat format;
+		TCharFormatMask mask;
+		format.iFontSpec = normal->FontSpecInTwips();
+		mask.SetAttrib(EAttFontTypeface);
+		mask.SetAttrib(EAttFontHeight);
+		CCharFormatLayer* layer = CCharFormatLayer::NewL(format, mask);
+		aEditor.SetCharFormatLayer(layer);		// takes it
+		}
+
 	void ConstructL(const TRect& aRect)
 		{
 		CreateWindowL();
@@ -297,6 +311,10 @@ public:
 		iInput->ConstructL(CEikEdwin::ENoAutoSelection | CEikEdwin::ENoLineOrParaBreaks, 0, 255, 1);
 		iInput->SetEdwinObserver(this);
 		iInput->MakeVisible(EFalse);
+		// the text in the system font at its normal size: the editors' default format (a size in twips) came out at
+		// about 8 pixels here, too small to read Hebrew (DejaVu Sans Condensed, 2026-12-03)
+		SetEditorFontL(*iEditor);
+		SetEditorFontL(*iInput);
 		iMessageTimer = CPeriodic::NewL(CActive::EPriorityStandard);
 		iEnc = EUtf8;
 		iCrLf = ETrue;
@@ -440,7 +458,7 @@ private:
 			if (iModified)
 				title.Append('*');
 			}
-		TPtrC left(_L("Options")), right(iEditor->TextLength() ? _L("Clear") : _L("Back"));
+		TPtrC left(_L("Options")), right(iEditor->TextLength() ? _L("Clear") : _L("Exit"));	// Exit on the main screen, as every application (2026-12-03)
 		switch (iMode)
 			{
 		case EMenu:
@@ -469,12 +487,12 @@ private:
 				{
 				const TRect row(TPoint(box.iTl.iX, box.iTl.iY + i * line), TSize(box.Width(), line));
 				if (i == iMenuSel)
-					FpUi::Fill(gc, row, FpUi::Selection());
+					FpUi::Highlight(gc, row);
 				TBuf<24> item;
 				item.AppendNum(i + 1);
 				item.Append(_L("  "));
 				item.Append(TPtrC(KMenu[i]));
-				FpUi::Text(gc, font, row, item, -1, i == iMenuSel ? KRgbWhite : FpUi::Text());
+				FpUi::Text(gc, font, row, item, -1, i == iMenuSel ? FpUi::SelectedText() : FpUi::Text());
 				}
 			}
 		else if (iMode == EPrompt || iMode == EQuestion)
@@ -892,14 +910,14 @@ private:
 			{
 			const TRect row(TPoint(aBody.iTl.iX, aBody.iTl.iY + (i - iPickTop + 1) * aLine), TSize(aBody.Width(), aLine));
 			if (i == iPickSel)
-				FpUi::Fill(aGc, row, FpUi::Selection());
+				FpUi::Highlight(aGc, row);
 			TFileName name(iPick[i]->iName);
 			if (iPick[i]->iFolder && iPickFolder.Length())
 				name.Insert(0, _L("[ ] "));
 			TPtrC shown(name);
 			while (shown.Length() > 1 && aFont.TextWidthInPixels(shown) > row.Width() - 12)
 				shown.Set(shown.Left(shown.Length() - 1));
-			FpUi::Text(aGc, aFont, row, shown, -1, i == iPickSel ? KRgbWhite : FpUi::Text());
+			FpUi::Text(aGc, aFont, row, shown, -1, i == iPickSel ? FpUi::SelectedText() : FpUi::Text());
 			}
 		}
 

@@ -18,7 +18,7 @@ for l in lines:
     if s.startswith("STATICLIBRARY"):
         continue
     if s.startswith("LIBRARY"):
-        res.append("LIBRARY         euser.lib efsrv.lib hal.lib ws32.lib fbscli.lib")
+        res.append("LIBRARY         euser.lib efsrv.lib hal.lib ws32.lib fbscli.lib gdi.lib")   # gdi: phehost's loading screen (CFont)
         continue
     if s.startswith("TARGET ") or s.startswith("TARGET\t"):
         res.append("TARGET          fpjava.exe")

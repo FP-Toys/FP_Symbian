@@ -717,7 +717,9 @@ private:
 			User::Leave(KErrCorrupt);
 		TFileName name;
 		ToText(target, name);
-		if ((op != EOpInstall && op != EOpRun) || !name.Length())
+		// operation 0 counts as install: DEdit's package (2026-12-01) has it on every language variant of its
+		// resource file (the files of its if-blocks), and skipping them left DEdit without DEdit.RSC (USER 23)
+		if ((op != 0 && op != EOpInstall && op != EOpRun) || !name.Length())
 			{
 			RDebug::Print(_L("fpinstall: skip (operation %d) %S"), op, &name);
 			return;
@@ -879,6 +881,21 @@ void Result(const TDesC& aLine)
 	}
 
 // a MIDlet suite (fpjinstall.cpp), to the memory card when there is one, else to C:
+// the installed MIDlets as applications of their own: fpmidlet registers new ones in apparc and takes gone ones out
+// (apps/fpmidlet, 2026-12-03); waited for, so that the menu sees the change at once
+void SyncMidlets()
+	{
+	RProcess p;
+	if (p.Create(_L("fpmidlet.exe"), _L("-sync")) != KErrNone)
+		return;
+	TRequestStatus s;
+	p.Logon(s);
+	p.Resume();
+	User::WaitForRequest(s);
+	RDebug::Printf("fpinstall: MIDlet registrations -> %d", s.Int());
+	p.Close();
+	}
+
 TInt RunMidlet(const TDesC& aPackage)
 	{
 	RFs fs;
@@ -905,6 +922,8 @@ TInt RunMidlet(const TDesC& aPackage)
 	else
 		line.Format(_L("Not installed (error %d)"), err);
 	RDebug::Print(_L("fpinstall: %S"), &line);
+	if (err == KErrNone)
+		SyncMidlets();		// the new MIDlets into apparc: the menu's Applications folder shows them
 	Result(line);
 	return err;
 	}
@@ -919,6 +938,31 @@ TInt RunRemove(const TDesC& aFile)
 	TInt err = fs.Connect();
 	if (err != KErrNone)
 		return err;
+	// a MIDlet's name from apparc (fpmidlet: <drive>:\fpjava\<suite>\midlet<n>): its suite goes, folder and all, and
+	// its registrations with it. Not a suite in the ROM
+	const TInt java = aFile.FindF(_L("\\fpjava\\"));
+	if (java == 2 && aFile.Length() > 2 && TChar(aFile[0]).GetUpperCase() != 'Z')
+		{
+		TPtrC rest(aFile.Mid(java + 8));
+		const TInt end = rest.Locate('\\');
+		TFileName suite(aFile.Left(java + 8 + (end > 0 ? end + 1 : rest.Length())));
+		TInt r = KErrArgument;
+		if (end > 0)
+			{
+			CFileMan* fm = NULL;
+			TRAP(r, fm = CFileMan::NewL(fs));
+			if (r == KErrNone)
+				{
+				r = fm->RmDir(suite);
+				delete fm;
+				}
+			}
+		fs.Close();
+		RDebug::Print(_L("fpinstall: remove the MIDlet suite %S -> %d"), &suite, r);
+		SyncMidlets();
+		Result(r == KErrNone ? _L("Removed the Java application") : _L("Not removed"));
+		return r;
+		}
 	TBuf<64> name;
 	TInt removed = 0;
 	TBool found = EFalse;
@@ -1008,6 +1052,8 @@ TInt RunRemove(const TDesC& aFile)
 		err = KErrNotFound;
 		}
 	RDebug::Print(_L("fpinstall: %S"), &line);
+	if (err == KErrNone)
+		SyncMidlets();
 	Result(line);
 	return err;
 	}
@@ -1052,6 +1098,10 @@ TInt Run()
 GLDEF_C TInt E32Main()
 	{
 	__UHEAP_MARK;
+	// the background's priority: the installing keeps the processor busy, and at a foreground priority it starved
+	// AknCapServer, which draws the progress note (2026-12-04, the emulator: the note came up only once the files
+	// were written, its bar not moving, and from eshell not at all)
+	RProcess().SetPriority(EPriorityBackground);
 	CTrapCleanup* cleanup = CTrapCleanup::New();
 	TInt err = KErrNoMemory;
 	if (cleanup)

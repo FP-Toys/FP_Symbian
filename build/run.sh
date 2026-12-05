@@ -8,13 +8,34 @@
 # Same as symbian-2010's boot.sh + run-syborg, except that the RAM size is a parameter (run-syborg has -m 128).
 set -eu
 BOARD=${1:?usage: sh build/run.sh <board> [ram MB] [c drive image]}
-MEM=${2:-128}
 HERE=$(cd "$(dirname "$0")" && pwd)
+# SCENARIO=<name>: build/scenarios/<name>.type holds the keys (the TYPE tokens below, over any number of lines, '#'
+# starts a comment) and defaults as NAME=value lines (SECS, DELAY, MEM, CDRIVE, relative to the repo root). Variables
+# set in the environment and the command line's arguments win over the file's (2026-12-01)
+SC_MEM=128; SC_CDRIVE=""
+if [ -n "${SCENARIO:-}" ]; then
+	SCF="$HERE/scenarios/$SCENARIO.type"
+	[ -f "$SCF" ] || { echo "no scenario $SCF" >&2; exit 1; }
+	SC_TYPE=""
+	while IFS= read -r line || [ -n "$line" ]; do
+		line=${line%%#*}
+		case "$line" in
+		SECS=*) SECS=${SECS:-${line#SECS=}} ;;
+		DELAY=*) DELAY=${DELAY:-${line#DELAY=}} ;;
+		MEM=*) SC_MEM=${line#MEM=} ;;
+		CDRIVE=*) SC_CDRIVE="$HERE/../${line#CDRIVE=}" ;;
+		*) SC_TYPE="$SC_TYPE $line" ;;
+		esac
+	done < "$SCF"
+	TYPE=${TYPE:-$(echo $SC_TYPE)}
+	echo "scenario $SCENARIO"
+fi
+MEM=${2:-$SC_MEM}
 FPSYM_VOL=${FPSYM_VOL:-/Volumes/FPSym}
 [ "$(uname)" = Darwin ] && DEFROOT=$FPSYM_VOL || DEFROOT=$HOME
 S2010=${S2010:-$DEFROOT/symbian-2010}
 OUT="$HERE/out/$BOARD"
-CDRIVE=${3:-$OUT/c_drive.img}
+CDRIVE=${3:-${SC_CDRIVE:-$OUT/c_drive.img}}
 SECS=${SECS:-90}; DELAY=${DELAY:-55}
 QEMU_IMAGE=${QEMU_IMAGE:-ghcr.io/phorepoc/qemu-syborg@sha256:393ae84c9b0302a381acb3f9c03078767d5db4c8147b30dd2af30a2c44f39cb8}
 BUILD_IMAGE=${BUILD_IMAGE:-ghcr.io/phorepoc/base@sha256:65ea2d646a312c0e42a95bf5b960ec77d903fc560472c810512f2692d3add4c5}
@@ -69,14 +90,15 @@ if [ "$CATCH" = 1 ]; then
 fi
 # TYPE may also hold wait:<seconds> (a pause, e.g. for an app to start), shot:<name> (the current screen to
 # shot-<name>.ppm in the run directory, from the frame run-in-qemu.sh copies out every second) and mon:<command> (a
-# QEMU monitor command, '_' for a space, e.g. mon:info_registers: its output goes to qemu-monitor.log)
+# QEMU monitor command, '_' for a space and '~' for an underscore, e.g. mon:info_registers, or a key held 1.5 s:
+# mon:sendkey_kp~multiply_1500; its output goes to qemu-monitor.log)
 T0=$(date +%s)
 { sleep "$DELAY"
   for k in $TYPE; do
 	case "$k" in
 	wait:*) sleep "${k#wait:}" ;;
 	shot:*) sleep 1.5; cp "$R/fb.ppm" "$R/shot-${k#shot:}.ppm" 2>/dev/null || true ;;
-	mon:*) echo "${k#mon:}" | tr '_' ' '; sleep 0.5 ;;
+	mon:*) echo "${k#mon:}" | tr '_~' ' _'; sleep 0.5 ;;
 	*) echo "sendkey $k"; sleep 0.5 ;;
 	esac
   done

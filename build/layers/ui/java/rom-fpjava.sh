@@ -14,7 +14,7 @@ if "phejava" not in t:
     old = "    --data 'Private\\10202be9\\10272618.txt=toolchain/shims_ui/10272618.txt' \\\n"
     assert t.count(old) == 1
     add = "    --data 'phejava\\hello.jar=/build/jrt/j3/data/hello.jar' \\\n"
-    for f in sorted(os.listdir("/build/jrt/j3/data/cfg")):
+    for f in sorted(n for n in os.listdir("/build/jrt/j3/data/cfg") if not n.endswith(".orig")):   # skin-patch.py keeps the originals
         add += f"    --data 'phejava\\cfg\\{f}=/build/jrt/j3/data/cfg/{f}' \\\n"
     t = t.replace(old, old + add)
     open(p, "w").write(t)

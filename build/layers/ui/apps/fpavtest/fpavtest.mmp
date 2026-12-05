@@ -1,0 +1,25 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpavtest.mmp -- a plain Avkon application, kept in the ROM as a test of the Avkon chrome (fpavtest.cpp)
+#include <platform_paths.hrh>
+TARGET          fpavtest.exe
+TARGETTYPE      exe
+UID             0x100039CE 0xE0FB0081
+VENDORID        0
+CAPABILITY      None
+EPOCSTACKSIZE   0x5000
+EPOCHEAPSIZE    0x1000 0x100000
+SOURCEPATH      .
+SOURCE          fpavtest.cpp
+USERINCLUDE     . ../common
+APP_LAYER_SYSTEMINCLUDE
+MW_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+LIBRARY         euser.lib apparc.lib cone.lib eikcore.lib eikcoctl.lib eikctl.lib eikdlg.lib avkon.lib aknnotify.lib
+LIBRARY         aknicon.lib egul.lib fbscli.lib bafl.lib
+START RESOURCE  fpavtest.rss
+HEADER
+TARGETPATH      \resource\apps
+END
+START RESOURCE  fpavtest_reg.rss
+TARGETPATH      \private\10003a3f\apps
+END

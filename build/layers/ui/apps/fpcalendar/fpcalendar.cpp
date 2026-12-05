@@ -131,7 +131,7 @@ private:
 			TBool isSel = (d == iDay);
 
 			if (isSel)
-				FpUi::Fill(gc, cell, FpUi::Selection());
+				FpUi::Highlight(gc, cell);
 			else if (isToday)
 				FpUi::Fill(gc, cell, TRgb(0x1E, 0x40, 0x60));
 

@@ -1,3 +1,5 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpgallery.mmp -- the gallery and the home screen's wallpaper (fpgallery.cpp says what it does).
 #include <platform_paths.hrh>
 TARGET          fpgallery.exe
 TARGETTYPE      exe
@@ -14,6 +16,10 @@ MW_LAYER_SYSTEMINCLUDE_SYMBIAN
 OS_LAYER_SYSTEMINCLUDE_SYMBIAN
 SYSTEMINCLUDE   ../../oss.FCL.sf.mw.appsupport/appfw/apparchitecture/inc
 LIBRARY         euser.lib efsrv.lib apparc.lib cone.lib eikcore.lib avkon.lib ws32.lib gdi.lib bafl.lib fbscli.lib hal.lib
+LIBRARY         bitgdi.lib imageconversion.lib
 START RESOURCE  fpgallery_reg.rss
 TARGETPATH      \private\10003a3f\apps
+END
+START RESOURCE  fpgallery_loc.rss
+TARGETPATH      \resource\apps
 END

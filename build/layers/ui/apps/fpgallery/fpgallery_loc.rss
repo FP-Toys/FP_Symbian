@@ -1,0 +1,16 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpgallery_loc.rss -- the application's name and icon for apparc (2026-12-03): the task switcher, the status pane and
+// a menu whose own data does not list the application showed an empty name and the default icon. The icon is
+// menu/fpmenuicons.py's drawing, alone in its file (apply.sh)
+#include <appinfo.rh>
+
+RESOURCE LOCALISABLE_APP_INFO
+	{
+	short_caption = "Gallery";
+	caption_and_icon = CAPTION_AND_ICON_INFO
+		{
+		caption = "Gallery";
+		number_of_icons = 1;
+		icon_file = "\\resource\\apps\\fp_gallery.mif";
+		};
+	}

@@ -1,5 +1,7 @@
 // FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE. TConnPref's functions
-// are the 2010 esock's (datacommsserver/esockserver/csock/ConnPref.cpp, Symbian Foundation, EPL-1.0), as they are.
+// are the 2010 esock's (datacommsserver/esockserver/csock/ConnPref.cpp, Symbian Foundation, EPL-1.0), as they are,
+// and so are TSockAddr's (csock/CS_NET.CPP, Nokia, EPL-1.0), added 2026-12-03: estlib builds a TSockAddr in every
+// process that uses it, and fbserv with the FreeType rasterizer ended in EUSRNIMP at boot on its constructor.
 // esock_fpsym.cpp -- a stand-in esock.dll for old .sis apps: a phone with no network to connect to.
 //
 // Why (2026-11-30, docs/work-plan.md task 14): this build has no comms framework (no socket server, C32, CommsDat).
@@ -14,6 +16,56 @@
 #include <e32base.h>
 #include <e32debug.h>
 #include "fpsym_net.h"
+
+// TSockAddr: as esock's (CS_NET.CPP)
+EXPORT_C TSockAddr::TSockAddr()
+	: TBuf8<KMaxSockAddrSize>()
+	{
+	SetLength(KMaxSockAddrSize);
+	SetFamily(KAFUnspec);
+	}
+
+EXPORT_C TSockAddr::TSockAddr(TUint aFamily)
+	: TBuf8<KMaxSockAddrSize>()
+	{
+	SetLength(KMaxSockAddrSize);
+	SetFamily(aFamily);
+	}
+
+EXPORT_C TUint TSockAddr::Family() const
+	{
+	return BasePtr()->iFamily;
+	}
+
+EXPORT_C void TSockAddr::SetFamily(TUint aFamily)
+	{
+	BasePtr()->iFamily = aFamily;
+	}
+
+EXPORT_C void TSockAddr::SetPort(TUint aPort)
+	{
+	BasePtr()->iPort = aPort;
+	}
+
+EXPORT_C TUint TSockAddr::Port() const
+	{
+	return BasePtr()->iPort;
+	}
+
+EXPORT_C TBool TSockAddr::CmpPort(const TSockAddr& anAddr) const
+	{
+	return (BasePtr()->iFamily == anAddr.BasePtr()->iFamily) && (BasePtr()->iPort == anAddr.BasePtr()->iPort);
+	}
+
+EXPORT_C void TSockAddr::SetUserLen(TInt aLen)
+	{
+	SetLength(aLen + Align4(sizeof(SSockAddr)));
+	}
+
+EXPORT_C TInt TSockAddr::GetUserLen()
+	{
+	return Length() - Align4(sizeof(SSockAddr));
+	}
 
 // TConnPref: as esock's
 EXPORT_C TConnPref::TConnPref()
