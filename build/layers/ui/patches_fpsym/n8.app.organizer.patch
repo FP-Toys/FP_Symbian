@@ -1,0 +1,892 @@
+--- a/organizer/notepad/notepad1/LibSrc/NpdViewerDialog.cpp
++++ b/organizer/notepad/notepad1/LibSrc/NpdViewerDialog.cpp
+@@ -115,7 +115,7 @@ EXPORT_C CNotepadViewerDialog::~CNotepadViewerDialog()
+         }
+     delete iFilename;
+     delete iSendUi;
+-    iAutoFinder->SetItemFinderObserverL (0);
++    // FP_Symbian (2026-12-07): not in the 2010 CItemFinder (ours, apps/commonuisubst, finds nothing): iAutoFinder->SetItemFinderObserverL (0);
+     delete iAutoFinder;
+     delete iFindMenu;
+     if( iNotifier )
+@@ -246,7 +246,7 @@ EXPORT_C void CNotepadViewerDialog::LoadFileL()
+     iEditor->SetAmountToFormat(iEditor->Text()->DocumentLength());
+     iEditor->HandleTextChangedL();
+     iAutoFinder->SetEditor((CEikRichTextEditor**)&iEditor);
+-    iAutoFinder->SetItemFinderObserverL( this );
++    // FP_Symbian (2026-12-07): not in the 2010 CItemFinder (ours, apps/commonuisubst, finds nothing): iAutoFinder->SetItemFinderObserverL( this );
+     RefreshTitleL();
+     }
+ 
+@@ -273,7 +273,7 @@ EXPORT_C void CNotepadViewerDialog::LoadFileL(RFile& aFile)
+     iEditor->SetAmountToFormat(iEditor->Text()->DocumentLength()); 
+     iEditor->HandleTextChangedL();
+     iAutoFinder->SetEditor((CEikRichTextEditor**)&iEditor);
+-    iAutoFinder->SetItemFinderObserverL( this );
++    // FP_Symbian (2026-12-07): not in the 2010 CItemFinder (ours, apps/commonuisubst, finds nothing): iAutoFinder->SetItemFinderObserverL( this );
+     RefreshTitleL();
+     if( error != KErrNone)
+         {     
+@@ -553,7 +553,7 @@ void CNotepadViewerDialog::ActivateL()
+         iEditor->SetAmountToFormat(iContent.Length()); // Will ensure first Format in SetTextL is in correct mode
+         iEditor->HandleTextChangedL();
+         iAutoFinder->SetEditor((CEikRichTextEditor**)&iEditor);
+-        iAutoFinder->SetItemFinderObserverL( this );
++        // FP_Symbian (2026-12-07): not in the 2010 CItemFinder (ours, apps/commonuisubst, finds nothing): iAutoFinder->SetItemFinderObserverL( this );
+         RefreshTitleL();
+         iEditor->EnableKineticScrollingL( ETrue );
+         }
+@@ -642,7 +642,7 @@ void CNotepadViewerDialog::HandleDialogPointerEventL( const TPointerEvent& aPoin
+     		break;
+     	case TPointerEvent::EButton1Up:
+     		{
+-    		fbLogicalType = ETouchFeedbackIncreasingPopUp;
++    		fbLogicalType = ETouchFeedbackPopUp /* FP_Symbian: IncreasingPopUp is not in 2010 */;
+     		fbType = ETouchFeedbackVibra;
+     		}
+     		break;
+@@ -997,7 +997,7 @@ void CNotepadViewerDialog::NotifyCompletedL( TInt aErrCode )
+         iEditor->SetAmountToFormat(iEditor->Text()->DocumentLength());
+         iEditor->HandleTextChangedL();
+         iAutoFinder->SetEditor((CEikRichTextEditor**)&iEditor);
+-        iAutoFinder->SetItemFinderObserverL( this );
++        // FP_Symbian (2026-12-07): not in the 2010 CItemFinder (ours, apps/commonuisubst, finds nothing): iAutoFinder->SetItemFinderObserverL( this );
+         RefreshTitleL();
+         }
+     // load file cancel
+--- a/organizer/notepad/notepad1/LibSrc/NpdDialogBase.cpp
++++ b/organizer/notepad/notepad1/LibSrc/NpdDialogBase.cpp
+@@ -37,13 +37,12 @@
+ #include <featmgr.h>
+ #include <hlplch.h>
+ 
+-#include <MsgAttachmentUtils.h>
++// FP_Symbian (2026-12-07, the 2010 Avkon): no messaging editor model: include <MsgAttachmentUtils.h>
+ #include <apparc.h>
+ #include <CMessageData.h>
+-#include <smut.h>
++// FP_Symbian (2026-12-07): no messaging headers (smut.h, mmsconst.h, miutset.h); what Notepad needs of them
++// (the MMS upload services it dims in the Send query) is in SendUiConsts.h
+ #include <bautils.h>
+-#include <mmsconst.h>
+-#include <miutset.h>
+ #include "NpdLib.hrh"
+ #include "NpdLib.h"
+ #include "NpdDialogBase.h"
+@@ -676,11 +675,11 @@ void CNotepadDialogBase::CTemporaryFiles::AppendL(const CPlainText& aText)
+     _LIT(KDrive, "C:");
+     iEnv.FsSession().PrivatePath(path);
+    	iEnv.FsSession().CreatePrivatePath(KDefaultDrive);
+-    MsgAttachmentUtils::GetFileNameFromBuffer(
++    /* // FP_Symbian (2026-12-07, the 2010 Avkon): no MsgAttachmentUtils; the default name below */ /* MsgAttachmentUtils::GetFileNameFromBuffer(
+         fileName, buf, 
+         KSentMemoMaxNameLength + 
+             KNotepadFileExtension().Length(), 
+-        &KNotepadFileExtension );
++        &KNotepadFileExtension ); */
+     if ( fileName.Length() == 0 ) 
+         {
+         __ASSERT_DEBUG( KDefaultMemoNameMaxlength + 
+--- a/organizer/notepad/notepad1/LibSrc/NpdEditorDialog.cpp
++++ b/organizer/notepad/notepad1/LibSrc/NpdEditorDialog.cpp
+@@ -646,12 +646,9 @@ TBool CNotepadEditorDialog::OkToExitL( TInt aButtonId )
+         {
+ 		//MSK       
+ 	   	case EAknSoftkeyContextOptions:
+-	   		{
+-	   	
+-	   		iFlags |= ENotepadMenuByOkKey;
+-	   		DisplayMenuL();
+-	   		isOk= EFalse;
+-	   		}
++	   		// FP_Symbian (2026-12-08, the user: saving a note is "Options, Exit"): the middle key saves the note and
++	   		// goes back to the list, as Done does (the right soft key deletes while typing: fpfep)
++	   		SaveOnExitL( ETrue );
+ 	   		break;
+         case EAknSoftkeyDone:
+             SaveOnExitL(ETrue);
+@@ -716,8 +713,10 @@ TKeyResponse CNotepadEditorDialog::OfferKeyEventL(
+         !( aKeyEvent.iModifiers & (EAllStdModifiers|EModifierSpecial) ) &&
+         ( aKeyEvent.iCode  == EKeyOK ) )
+         {
+-        iFlags |= ENotepadMenuByOkKey;
+-        DisplayMenuL();
++        // FP_Symbian (2026-12-08, the user: "saving a note is clumsy, it is Options, Exit"): the middle key saves
++        // the note and goes back to the list, as Done does. The right soft key deletes while typing (fpfep: the
++        // Nokia 215 has no clear key), so Done was not at hand; the menu the middle key opened is the Options menu
++        TryExitL( EAknSoftkeyDone );
+         }
+     else
+         {
+@@ -1205,7 +1204,7 @@ TInt CNotepadEditorDialog::PreviousKeyInSequence() const
+ TInt CNotepadEditorDialog::DoSearchL(CFindItemEngine::TFindItemSearchCase aCase)
+     {
+     CFindItemDialog* dialog = CFindItemDialog::NewL( iEditor->Text()->Read( 0 ), aCase );
+-    dialog->EnableSingleClick( ETrue );
++    /* // FP_Symbian (2026-12-07, the 2010 Avkon): no single click */
+     TInt ret = dialog->ExecuteLD();
+     return ret;
+     }
+--- a/organizer/notepad/notepad1/LibSrc/NpdExternalTextEditorDialog.cpp
++++ b/organizer/notepad/notepad1/LibSrc/NpdExternalTextEditorDialog.cpp
+@@ -415,7 +415,7 @@ void CNotepadExternalTextDialog::DynInitMenuBarL(TInt aResourceId, CEikMenuBar*
+ TInt CNotepadExternalTextDialog::DoSearchL(CFindItemEngine::TFindItemSearchCase aCase)
+ 	{
+ 		CFindItemDialog* dialog = CFindItemDialog::NewL( iEditor->Text()->Read(0), aCase );
+-	    dialog->EnableSingleClick( ETrue );
++	    /* // FP_Symbian (2026-12-07, the 2010 Avkon): no single click */
+ 	    TInt ret = dialog->ExecuteLD();
+ 	    TBuf<128> test = _L("FI returned: ");
+ 	    test.AppendNum(ret);
+--- a/organizer/notepad/notepad1/LibSrc/NpdListDialog.cpp
++++ b/organizer/notepad/notepad1/LibSrc/NpdListDialog.cpp
+@@ -357,7 +357,7 @@ void CNotepadListDialog::OnCmdDeleteL()
+     {
+     TInt markCount( iListBox->SelectionIndexes()->Count() );
+     //For clear key,if nothing can be deleted ,do not handle the clear key
+-    if ( iModel->MdcaCount() == 0 || ( markCount == 0 && !iListBox->IsHighlightEnabled() ) ) 
++    if ( iModel->MdcaCount() == 0 || ( markCount == 0 && !ETrue /* FP_Symbian: the 2010 list box always highlights (keypad) */ ) ) 
+         {
+         return;
+         }
+@@ -372,7 +372,7 @@ void CNotepadListDialog::OnCmdDeleteL()
+     SaveCurrentAndSelectionsL();
+     
+     TInt deleteCount;
+-    if ( iListBox->IsHighlightEnabled() && markCount == 0 )
++    if ( ETrue /* FP_Symbian: the 2010 list box always highlights (keypad) */ && markCount == 0 )
+         {
+         //for an Item highlighted and no Item marked
+         deleteCount = 1;
+--- a/organizer/notepad/notepad1/LibSrc/NpdListBox.cpp
++++ b/organizer/notepad/notepad1/LibSrc/NpdListBox.cpp
+@@ -22,6 +22,8 @@
+ #include <touchlogicalfeedback.h>
+ #include <NpdLib.rsg>
+ #include "NpdListBox.h"
++#include <AknUtils.h>   // FP_Symbian: AknLayoutUtils::LayoutMirrored
++#include <eikclbd.h>   // FP_Symbian: CColumnListBoxData
+ #include "NpdListDialog.h"
+ 
+ // ============================ MEMBER FUNCTIONS ===============================
+@@ -50,6 +52,17 @@ void CNotepadListBox::LoadMarginsL()
+ void CNotepadListBox::SizeChanged()
+     {
+     CAknSingleHeadingStyleListBox::SizeChanged();
++    // FP_Symbian (2026-12-07): with a right-to-left layout (Hebrew) the heading list draws its columns mirrored, but
++    // keeps their alignment (left): a memo's title stood at the left end of its column, and the time beside it at
++    // the middle of the row (the phone: "aligned to the left side of the screen"; the emulator's column values:
++    // heading 151..223, text 5..144, both left). Both aligned right: the title at the right edge, the time next to it
++    if ( AknLayoutUtils::LayoutMirrored() )
++        {
++        CColumnListBoxData* data = ItemDrawer()->ColumnData();
++        TRAP_IGNORE(
++            data->SetColumnAlignmentL( 0, CGraphicsContext::ERight );
++            data->SetColumnAlignmentL( 1, CGraphicsContext::ERight ) );
++        }
+     }
+ 
+ void CNotepadListBox::HandlePointerEventL( const TPointerEvent& aPointerEvent )
+--- a/organizer/notepad/notepad1/LibSrc/NpdModel.cpp
++++ b/organizer/notepad/notepad1/LibSrc/NpdModel.cpp
+@@ -17,6 +17,7 @@
+ 
+ 
+ // INCLUDE FILES
++#include <AknUtils.h>		// FP_Symbian: AknLayoutUtils::LayoutMirrored
+ #include <e32std.h>
+ #include <gulutil.h>
+ #include <sysutil.h>
+@@ -628,9 +629,20 @@ void CNotepadModel::BuildItemArrayL( const TBool aForceSync )
+ 		{
+ 		TBuf<256> buf;
+ 		_LIT( KBlankSpace, "   " );
++		// FP_Symbian (2026-12-08, the user: "Add new note" is on the left in Hebrew): right to left, the text goes in
++		// the heading column, which is the right one there; in the text column it was cut and stood left of the middle
++		if ( AknLayoutUtils::LayoutMirrored() )
++			{
++			buf.Append( *iFixedFirstNote );
++			buf.Append( KColumnListSeparator );
++			buf.Append( KBlankSpace );
++			}
++		else
++			{
+ 		buf.Append( KBlankSpace );	
+ 		buf.Append( KColumnListSeparator );
+ 		buf.Append( *iFixedFirstNote );
++			}
+ 		iItemArray->AppendL( buf );
+ 		//default key for New note, -2 is never used for normal keys.
+ 		iKeyArray.Append( -2 );
+--- a/organizer/alarmui/src/AlmAlarmControl.cpp
++++ b/organizer/alarmui/src/AlmAlarmControl.cpp
+@@ -806,6 +806,13 @@ void CAlmAlarmControl::HandlePropertyChange(const TUid aCategory, const TUint aK
+ void CAlmAlarmControl::NoteCompleted(TInt aNoteId, TInt aCommand)
+ {
+     TRACE_ENTRY_POINT;
++    // FP_Symbian (2026-12-08, the user: the middle key confirms the alarm): the middle key is "Open" for a
++    // Calendar alarm, which opened Calendar's alarm viewer (its stop and snooze go back through the context
++    // framework, which this build has not). Here it stops the alarm, as the left key does
++    if( aCommand == EAlertOpen )
++        {
++        aCommand = EAlertStop;
++        }
+     if( aNoteId != iGlobalNoteId )  // Valid note?
+     {
+         TRACE_EXIT_POINT;
+--- a/organizer/alarmui/src/alarmutils.cpp
++++ b/organizer/alarmui/src/alarmutils.cpp
+@@ -110,7 +110,9 @@ void CAlarmUtils::ConstructL()
+     iAlarmInfo = new( ELeave )CAlmAlarmInfo( this );
+ 
+     // we can still work without profile engine
+-    PIM_TRAPD_ASSERT( iProfileEng = CreateProfileEngineL(); )
++    // FP_Symbian (2026-12-08): and this build has none (profileeng is not built: its call would be a link stub,
++    // which panics, in the Eikon server). The alarm plays the default tone at the default volume
++    iProfileEng = NULL;
+ 
+     iNotifierDialogController = ((CAknCapServer*)CEikonEnv::Static()->AppServer())->GlobalNoteControllerL();
+     iNotifierDialogController->SetNoteObserver( iAlarmControl );
+@@ -126,7 +128,8 @@ void CAlarmUtils::ConstructL()
+ 
+     //RD_ALMALERT__ACCESSORY_STOP removed as a fix for ABAA-74R757
+     // accessory observer
+-    iRemConHandler = CAlarmRemConEventsHandler::NewL( *iAlarmControl );
++    // FP_Symbian (2026-12-08): no remote control framework (RemCon) in this build, and no accessories
++    iRemConHandler = NULL;
+     
+     iCalendarAlarmViewer = EFalse;
+ 
+@@ -1123,7 +1126,10 @@ void CAlarmUtils::CancelAutoSnooze()
+ void CAlarmUtils::StartAccessoryObserver()
+     {
+     TRACE_ENTRY_POINT;    
+-    PIM_TRAPD_ASSERT( iRemConHandler->StartL(); )    
++    if( iRemConHandler )                // FP_Symbian: none (ConstructL)
++        {
++        PIM_TRAPD_ASSERT( iRemConHandler->StartL(); )
++        }
+     TRACE_EXIT_POINT;
+     }
+ 
+@@ -1134,7 +1140,10 @@ void CAlarmUtils::StartAccessoryObserver()
+ void CAlarmUtils::StopAccessoryObserver()
+     {
+     TRACE_ENTRY_POINT;    
+-    iRemConHandler->Stop();    
++    if( iRemConHandler )                // FP_Symbian: none (ConstructL)
++        {
++        iRemConHandler->Stop();
++        }
+     TRACE_EXIT_POINT;
+     }
+ 
+@@ -1145,7 +1154,8 @@ void CAlarmUtils::StopAccessoryObserver()
+ void CAlarmUtils::StartCFObserverL()
+     {
+     TRACE_ENTRY_POINT;
+-    #ifdef RD_ALMALERT__SENSOR_SUPPORT
++    // FP_Symbian (2026-12-08): no context framework (cfclient) in this build: CCFClient::NewL would be a link stub
++    #if 0
+     if( !iCFSupport )
+         {
+         /**
+--- a/organizer/calendarengines/agnversit2/inc/CleanupPointerArray.inl
++++ b/organizer/calendarengines/agnversit2/inc/CleanupPointerArray.inl
+@@ -35,7 +35,7 @@ Takes a pointer to an RPointerArray and calls ResetAndDestroy on it.
+ @internalTechnology
+ */
+ template <class T>
+-inline void TCleanupPointerArray<class T>::ResetAndDestroy(TAny* aPtr)
++inline void TCleanupPointerArray<T>::ResetAndDestroy  /* FP_Symbian: <class T> is an error in GCC */(TAny* aPtr)
+ 	{
+ 	reinterpret_cast<T *>(aPtr)->ResetAndDestroy();
+ 	}
+--- a/organizer/calendarengines/caleninterimutils/src/CalenInterimUtils2Impl.cpp
++++ b/organizer/calendarengines/caleninterimutils/src/CalenInterimUtils2Impl.cpp
+@@ -37,7 +37,7 @@
+ #include <MeetingRequestUids.hrh>
+ #include <ecom/ecom.h>
+ #include <utf.h>
+-#include <openssl/md5.h>
++// FP_Symbian: no OpenSSL (libcrypto) in this build: see GlobalUidL below
+ #include <string.h>
+ 
+ #include "CleanupResetAndDestroy.h"
+@@ -55,7 +55,7 @@ const TUint16 UUIDS_PER_TICK = 80;
+ /// Unnamed namespace for local definitions
+ namespace {
+ 
+-#ifdef __WINSCW__
++#if 1    // FP_Symbian: the fake IMEI on the phone too (GetImeiL)
+     _LIT( KEmulatorImei, "123456789012345" );
+ #endif
+ 
+@@ -437,14 +437,13 @@ HBufC8* CCalenInterimUtils2Impl::DoCreateUidLC( const TUint32& aClockSeq,
+         mask = mask >> 8;
+         }
+ 
+-    //md5 context   
+-    MD5_CTX context;
+-    //initialize the context
+-    MD5_Init(&context);
+-    //Append a string to the message
+-    MD5_Update(&context, &uuid, sizeof(uuid) );
+-    //Finish the message and return the digest.
+-    MD5_Final(hash, &context );
++    // FP_Symbian (2026-12-08): the UUID's own 16 bytes, not their MD5 (libcrypto, which this build does not have:
++    // every new entry would have called a stub). Unique all the same: the time stamp and the clock sequence
++    const TUint8* raw = reinterpret_cast<const TUint8*>( &uuid );
++    for ( TInt b = 0; b < 16; ++b )
++        {
++        hash[b] = b < (TInt)sizeof( uuid ) ? raw[b] : 0;
++        }
+     // Add the version field in the msb 4 bits. The value of version is 3.
+     hash[6] = hash[6] & 0x0F;
+     hash[6] |= (3 << 4);
+@@ -511,7 +510,10 @@ void CCalenInterimUtils2Impl::GetImeiL( TDes& aImei )
+     {
+     TRACE_ENTRY_POINT;
+     
+-    #ifndef __WINSCW__
++    // FP_Symbian (2026-12-08): no telephony server (ETel) in this build, and Connect failed: every new entry left
++    // here (its global UID is made from the IMEI) and the editor never opened. The emulator's fake IMEI, as Nokia's
++    // own emulator build did; the UID stays unique by its time stamp and clock sequence
++    #if 0
+ 
+     RTelServer telServer;
+     User::LeaveIfError( telServer.Connect() );
+--- a/organizer/calendarui/commonutils/src/calencustomnavilabel.cpp
++++ b/organizer/calendarui/commonutils/src/calencustomnavilabel.cpp
+@@ -15,6 +15,7 @@
+  *
+ */
+ 
++#include <aknlayoutscalable_avkon.cdl.h>  // FP_Symbian: navi_text_pane_t1
+ #include "calencustomnavilabel.h"
+ #include "calendarui_debug.h"
+ 
+@@ -126,17 +127,22 @@ void CCustomNaviControl::Draw(const TRect& /*aRect*/) const
+     TSize navi_pane_size;
+     AknLayoutUtils::LayoutMetricsSize (AknLayoutUtils::ENaviPane, navi_pane_size);
+     TRect navi_pane(navi_pane_size);
+-    TAknLayoutRect navi_cale_icon_pane;
+-    navi_cale_icon_pane.LayoutRect(navi_pane, 
+-                        AknLayoutScalable_Apps::navi_pane_bcale_mc_g1().LayoutLine() );
+-    TRect navi_cale_icon_ev2_pane = navi_cale_icon_pane.Rect();
++    // FP_Symbian (2026-12-08): navi_pane_bcale_mc_g1 and _t1 are the N8's layout, not in the 2010 one: a square for
++    // the calendar's colour at the start of the pane, and its name after it in the pane's own text line
++    const TInt side = Max( navi_pane.Height() - 6, 4 );
++    const TBool rtl = AknLayoutUtils::LayoutMirrored();
++    TRect navi_cale_icon_ev2_pane( TPoint( rtl ? navi_pane.iBr.iX - side - 3 : 3, ( navi_pane.Height() - side ) / 2 ),
++                                   TSize( side, side ) );
+     
+     CWindowGc& gc = SystemGc();
+     AknIconUtils::SetSize(iBitmap, navi_cale_icon_ev2_pane.Size());
+     AknIconUtils::SetIconColor(iBitmap,iCalendarColor);
+     gc.BitBlt(navi_cale_icon_ev2_pane.iTl,iBitmap);
+-    TAknTextLineLayout navi_cale_text_pane_t1 = 
+-                        AknLayoutScalable_Apps::navi_pane_bcale_mc_t1(0).LayoutLine();
++    TAknTextLineLayout navi_cale_text_pane_t1 = AknLayoutScalable_Avkon::navi_text_pane_t1().LayoutLine();
++    if ( rtl )
++        navi_cale_text_pane_t1.ir += side + 6;
++    else
++        navi_cale_text_pane_t1.il += side + 6;
+ 
+     // Get heading layout properties
+     // from field_cale_ev2_pane_t1 with list_cale_ev2_pane as parent
+--- a/organizer/calendarui/commonutils/src/calenlocationutil.cpp
++++ b/organizer/calendarui/commonutils/src/calenlocationutil.cpp
+@@ -35,6 +35,12 @@ const TInt KArrayGranularity = 5;
+ EXPORT_C TBool CCalenLocationUtil::IsMapProviderAvailableL()
+ 	{
+ 	TBool providerAvailable = EFalse;
++	// FP_Symbian (2026-12-08): no map providers (the maps and navigation framework, mnclientlib, is not built:
++	// MnProviderFinder::FindProvidersL is a link stub, and the Calendar panicked in its editor). No map commands
++	if (providerAvailable == EFalse)
++		{
++		return EFalse;
++		}
+ 	RPointerArray<CMnProvider> providers;
+ 	const CMnProvider::TServices neededServices = CMnProvider::EServiceNavigation |
+     											  CMnProvider::EServiceMapView ; 
+--- a/organizer/calendarui/controller/data/calencommonui.rss
++++ b/organizer/calendarui/controller/data/calencommonui.rss
+@@ -30,6 +30,16 @@
+ #include <calencommands.hrh>
+ 
+ #include "calendar.hrh"
++// FP_Symbian (2026-12-08): two labels the N8's headers define and the 2010 ones here do not
++#ifndef text_memory_card_root_path
++#define text_memory_card_root_path "E:\\"   // pathconfiguration.hrh (N8)
++#endif
++#ifndef text_phone_memory_root_path
++#define text_phone_memory_root_path "C:\\Data\\"   // pathconfiguration.hrh (N8)
++#endif
++#ifndef qtn_chat_set_colour_default
++#define qtn_chat_set_colour_default "Default"   // chatclientng.loc (N8)
++#endif
+ 
+ NAME    CACU
+ RESOURCE RSS_SIGNATURE { }
+--- a/organizer/calendarui/controller/src/calenalarmmanager.cpp
++++ b/organizer/calendarui/controller/src/calenalarmmanager.cpp
+@@ -315,13 +315,19 @@ void CCalenAlarmManager::HandleNotificationL( TCalenNotification aNotification )
+         case ECalenNotifyAlarmStopped:
+             {
+             // notify alarmui through the context framework          
+-            iContextFWListener->AlarmStopL();
++            if( iContextFWListener )      // FP_Symbian: none (StartAlarmContextListenerL)
++                {
++                iContextFWListener->AlarmStopL();
++                }
+             }
+             break;      
+         case ECalenNotifyAlarmSnoozed: 
+             {
+             // notify alarmui through the context framework           
+-          	iContextFWListener->AlarmSnoozeL();
++            if( iContextFWListener )      // FP_Symbian: none (StartAlarmContextListenerL)
++                {
++                iContextFWListener->AlarmSnoozeL();
++                }
+             }
+             break;        
+         case ECalenNotifyEntryClosed:
+@@ -445,7 +451,9 @@ void CCalenAlarmManager::StartAlarmContextListenerL()
+     TRACE_ENTRY_POINT;
+     
+     //if in alarm viewer mode: 
+-    iContextFWListener = CCalenContextFWListener::NewL(*this);
++    // FP_Symbian (2026-12-08): no context framework (cfclient) in this build: CCFClient::NewL is a link stub, and
++    // Calendar panicked when it opened an alarm (the alarm's "Open"). No listener: the alarm is stopped in AlarmUI
++    iContextFWListener = NULL;
+     // raise calendar priority as the topmost window (alarmui is left at the background)
+     RWindowGroup& windowGroup = CCoeEnv::Static()->RootWin();
+     iOrigWGPos = windowGroup.OrdinalPosition();
+--- a/organizer/calendarui/globaldata/src/calenglobaldata.cpp
++++ b/organizer/calendarui/globaldata/src/calenglobaldata.cpp
+@@ -830,6 +830,23 @@ EXPORT_C TBool CCalenGlobalData::ConstructFileMappingL()
+     TRACE_ENTRY_POINT;
+     iCalendarsSession = CCalSession::NewL();
+     
++    // FP_Symbian (2026-12-08): the default calendar (c:calendar) first, made here when it is missing. On S60 the
++    // Calendar server (CalenSvr, its boot manager) made it at start-up, which this build does not run: with no
++    // calendar file the list below was empty and the application had no calendar to show. A session of its own,
++    // closed again, so that the loop below opens it as it did on S60 (CalSessionL)
++        {
++        CCalSession* session = CCalSession::NewL();
++        CleanupStack::PushL(session);
++        TRAPD(err, session->OpenL(KCalendarDatabaseFilePath));
++        if (err == KErrNotFound)
++            {
++            CCalCalendarInfo* calendarInfo = GetDefaultCalendarInfoL();
++            CleanupStack::PushL(calendarInfo);
++            session->CreateCalFileL(KCalendarDatabaseFilePath, *calendarInfo);
++            CleanupStack::PopAndDestroy(calendarInfo);
++            }
++        CleanupStack::PopAndDestroy(session);
++        }
+     ConstructCalendarsListL();
+     
+     iFileMappingArray.Reset();
+--- a/organizer/calendarui/settings/settingsui/src/CalenFileListSettingItem.cpp
++++ b/organizer/calendarui/settings/settingsui/src/CalenFileListSettingItem.cpp
+@@ -253,6 +253,18 @@ void CCalenFileListSettingItem::EditItemL( TBool /*aCalledFromMenu*/ )
+ 
+     CleanupStack::PopAndDestroy( filelist ); // filelist
+ #else
++    // FP_Symbian (2026-12-08): no media file list (mediafilelist) in this build: CMediaFileList is a link stub, and
++    // choosing the alarm tone panicked the Calendar. The setting toggles between the default tone and off
++    TBool ok( ETrue );
++    if( IsOffTone( iToneFile ) )
++        {
++        iToneFile = iDefaultToneFile;
++        }
++    else
++        {
++        iToneFile = iOffToneFile;
++        }
++#if 0
+     CMediaFileList* list = CMediaFileList::NewL();
+     CleanupStack::PushL(list);
+     
+@@ -298,6 +310,7 @@ void CCalenFileListSettingItem::EditItemL( TBool /*aCalledFromMenu*/ )
+     
+     
+     CleanupStack::PopAndDestroy(list);    
++#endif  // 0
+ #endif
+     if( ok )
+         {
+--- a/organizer/calendarui/views/src/calendaycontainer.cpp
++++ b/organizer/calendarui/views/src/calendaycontainer.cpp
+@@ -1247,9 +1247,13 @@ void CCalenDayContainer::ConstructImplL()
+     CAknIconArray* iconList = CreateIconsL( iIconIndices );
+     iListBox->ItemDrawer()->ColumnData()->SetIconArray( iconList );
+     
+-    iGestureHelper = GestureHelper::CGestureHelper::NewL( *this );
+-    iGestureHelper->SetHoldingEnabled( EFalse );
+-    iGestureHelper->SetDoubleTapEnabled( EFalse );
++    // FP_Symbian (2026-12-08): gestures only with a touch screen: this build has no gesture helper library
++    if ( AknLayoutUtils::PenEnabled() )
++        {
++        iGestureHelper = GestureHelper::CGestureHelper::NewL( *this );
++        iGestureHelper->SetHoldingEnabled( EFalse );
++        iGestureHelper->SetDoubleTapEnabled( EFalse );
++        }
+     
+     TRACE_EXIT_POINT;
+     }
+--- a/organizer/calendarui/views/src/caleneventviewcontainer.cpp
++++ b/organizer/calendarui/views/src/caleneventviewcontainer.cpp
+@@ -2763,7 +2763,7 @@ void CCalenEventViewContainer::OnCmdFindPhoneNumL()
+     BuildSearchBufferL();
+     MCalenToolbar* toolbar = iServices.ToolbarOrNull();
+     CFindItemDialog* finder = CFindItemDialog::NewL( *iSearchBuf, CFindItemEngine::EFindItemSearchPhoneNumberBin);
+-    finder->EnableSingleClick(ETrue);
++    // FP_Symbian: CFindItemDialog::EnableSingleClick is not in the 2010 Avkon (a touch feature)
+     toolbar->SetToolbarVisibilityL(EFalse);
+     finder->ExecuteLD();
+     toolbar->SetToolbarVisibilityL(ETrue);
+@@ -2783,7 +2783,7 @@ void CCalenEventViewContainer::OnCmdFindUrlL()
+     BuildSearchBufferL();
+     MCalenToolbar* toolbar = iServices.ToolbarOrNull();
+     CFindItemDialog* finder = CFindItemDialog::NewL( *iSearchBuf, CFindItemEngine::EFindItemSearchURLBin);
+-    finder->EnableSingleClick(ETrue);
++    // FP_Symbian: CFindItemDialog::EnableSingleClick is not in the 2010 Avkon (a touch feature)
+     toolbar->SetToolbarVisibilityL(EFalse);
+     finder->ExecuteLD();
+     toolbar->SetToolbarVisibilityL(ETrue);
+@@ -2802,7 +2802,7 @@ void CCalenEventViewContainer::OnCmdFindEmailL()
+     BuildSearchBufferL();
+     MCalenToolbar* toolbar = iServices.ToolbarOrNull();
+     CFindItemDialog* finder = CFindItemDialog::NewL( *iSearchBuf, CFindItemEngine::EFindItemSearchMailAddressBin);
+-    finder->EnableSingleClick(ETrue);
++    // FP_Symbian: CFindItemDialog::EnableSingleClick is not in the 2010 Avkon (a touch feature)
+     toolbar->SetToolbarVisibilityL(EFalse);
+     finder->ExecuteLD();
+     toolbar->SetToolbarVisibilityL(ETrue);
+--- a/organizer/calendarui/views/src/calenmonthcelllistboxitemdrawer.cpp
++++ b/organizer/calendarui/views/src/calenmonthcelllistboxitemdrawer.cpp
+@@ -99,7 +99,7 @@ void CCalenMonthCellListBoxItemDrawer::DrawItemText(TInt aItemIndex, const TRect
+             AknsUtils::GetCachedColor(AknsUtils::SkinInstance(), 
+                                       seeThroughBack, 
+                                       KAknsIIDQsnOtherColors,
+-                                      EAknsCIQsnOtherColorsCG24);
++                                      EAknsCIQsnOtherColorsCG16);   // FP_Symbian: CG24 (today's cell) is newer than this Avkon
+             iGc->SetBrushColor(seeThroughBack);
+             iGc->SetPenColor(seeThroughBack);
+             iGc->SetBrushStyle(CGraphicsContext::ESolidBrush);
+@@ -119,7 +119,7 @@ void CCalenMonthCellListBoxItemDrawer::DrawItemText(TInt aItemIndex, const TRect
+          AknsUtils::GetCachedColor(AknsUtils::SkinInstance(), 
+                                    colors.iText, 
+                                    KAknsIIDQsnTextColors, 
+-                                   EAknsCIQsnTextColorsCG85);
++                                   EAknsCIQsnTextColorsCG6);   // FP_Symbian: CG85 is newer than this Avkon
+     	  }
+ 		else if(aItemIsSelected)
+         { 
+--- a/organizer/calendarui/views/src/calenmonthcontainer.cpp
++++ b/organizer/calendarui/views/src/calenmonthcontainer.cpp
+@@ -1096,9 +1096,13 @@ void CCalenMonthContainer::ConstructImplL()
+     iGrid->View()->SetDisableRedraw(ETrue);
+     
+ 
+-    iGestureControl = GestureHelper::CGestureHelper::NewL( *this );
+-    iGestureControl->SetDoubleTapEnabled( EFalse );
+-    iGestureControl->SetHoldingEnabled( EFalse );
++    // FP_Symbian (2026-12-08): gestures only with a touch screen: this build has no gesture helper library
++    if ( AknLayoutUtils::PenEnabled() )
++        {
++        iGestureControl = GestureHelper::CGestureHelper::NewL( *this );
++        iGestureControl->SetDoubleTapEnabled( EFalse );
++        iGestureControl->SetHoldingEnabled( EFalse );
++        }
+ 
+ 
+     PIM_TRAPD_HANDLE( ConstructBackgroundContextL() );
+--- a/organizer/calendarui/views/src/calenweekcontainer.cpp
++++ b/organizer/calendarui/views/src/calenweekcontainer.cpp
+@@ -1287,9 +1287,13 @@ void CCalenWeekContainer::ConstructImplL()
+     iRow = EFalse;
+     iTopRowDefault =  EFalse;
+ 
+-    iGestureControl = GestureHelper::CGestureHelper::NewL( *this );
+-    iGestureControl->SetDoubleTapEnabled( EFalse );
+-    iGestureControl->SetHoldingEnabled( EFalse );
++    // FP_Symbian (2026-12-08): gestures only with a touch screen: this build has no gesture helper library
++    if ( AknLayoutUtils::PenEnabled() )
++        {
++        iGestureControl = GestureHelper::CGestureHelper::NewL( *this );
++        iGestureControl->SetDoubleTapEnabled( EFalse );
++        iGestureControl->SetHoldingEnabled( EFalse );
++        }
+ 
+     TRACE_EXIT_POINT;
+     }
+--- a/organizer/pimappservices/calendar/client/src/calcalendariteratorimpl.cpp
++++ b/organizer/pimappservices/calendar/client/src/calcalendariteratorimpl.cpp
+@@ -38,6 +38,12 @@ CCalCalendarIteratorImpl::CCalCalendarIteratorImpl(CCalSession& aSession)
+ void CCalCalendarIteratorImpl::ConstructL()
+     {    
+     iCalendarFiles = iSession.Impl().Server().ListAgendaFilesL();
++    if (!iCalendarFiles)
++        {
++        // FP_Symbian (2026-12-08): the server lists no files as NULL; FirstL and NextL took it for an array
++        // (KERN-EXEC 3 in the Calendar's start, before its default file was made)
++        iCalendarFiles = new (ELeave) CDesCArrayFlat(1);
++        }
+     }
+ 
+ CCalCalendarIteratorImpl::~CCalCalendarIteratorImpl()
+--- a/organizer/calendarui/commonutils/src/CalenStatusPaneUtilsImpl.cpp
++++ b/organizer/calendarui/commonutils/src/CalenStatusPaneUtilsImpl.cpp
+@@ -190,6 +190,22 @@
+ // (other items were commented in a header).
+ // -----------------------------------------------------------------------------
+ //
++// FP_Symbian (2026-12-09, the emulator: Exit in the Calendar's editor panicked KERN-EXEC 3 in
++// CCalenTitlePane::SetUnderLine): iTitlePane is the title control the status pane had when this object was made. When
++// the application closes, the status pane gets its own title control back and the Calendar's is deleted, but the views
++// still set the title as they are deactivated, through this pointer. The title is only touched while it is still the
++// status pane's title control
++static TBool FpSymTitleIsCurrent( CEikStatusPane* aStatusPane, CCoeControl* aTitlePane )
++    {
++    if ( !aStatusPane || !aTitlePane )
++        {
++        return EFalse;
++        }
++    CCoeControl* current = NULL;
++    TRAPD( err, current = aStatusPane->ControlL( TUid::Uid( EEikStatusPaneUidTitle ) ) );
++    return err == KErrNone && current == aTitlePane;
++    }
++
+ CCalenStatusPaneUtilsImpl* CCalenStatusPaneUtilsImpl::NewL( CEikStatusPane* aStatusPane )
+     {
+     TRACE_ENTRY_POINT;
+@@ -295,6 +311,10 @@
+     // Instead, Avkon.loc contains month numbers for month names.
+     // They are defined as latin numbers. 
+     // We need to convert number to display digits (e.g. Arabic-Indic) 
++    if ( !FpSymTitleIsCurrent( iStatusPane, iTitlePane ) )    // FP_Symbian: see FpSymTitleIsCurrent
++        {
++        return;
++        }
+     AknTextUtils::DisplayTextLanguageSpecificNumberConversion( aText );
+     TBool isOneRowTitle = iTitlePane->MaxNumberOfVisibleTextRows() == 1;
+     if ( isOneRowTitle )
+@@ -320,6 +340,11 @@
+     // Instead, Avkon.loc contains month numbers for month names.
+     // They are defined as latin numbers. 
+     // We need to convert number to display digits (e.g. Arabic-Indic) 
++    if ( !FpSymTitleIsCurrent( iStatusPane, iTitlePane ) )    // FP_Symbian: see FpSymTitleIsCurrent
++        {
++        delete aText;    // the title pane would have taken it
++        return;
++        }
+     TPtr ptr( aText->Des() );
+     AknTextUtils::DisplayTextLanguageSpecificNumberConversion( ptr );
+     TBool isOneRowTitle = iTitlePane->MaxNumberOfVisibleTextRows() == 1;
+@@ -343,7 +368,10 @@
+     TRACE_ENTRY_POINT;
+     
+     // Only CCalenTitlePane can SetUnderLine
+-    iTitlePane->SetUnderLine( aUnderLine );
++    if ( FpSymTitleIsCurrent( iStatusPane, iTitlePane ) )    // FP_Symbian: see FpSymTitleIsCurrent
++        {
++        iTitlePane->SetUnderLine( aUnderLine );
++        }
+     
+     TRACE_EXIT_POINT;
+     }
+@@ -410,7 +438,9 @@
+         CDesCArrayFlat* array = new(ELeave)CDesCArrayFlat(2);
+         CleanupStack::PushL(array);
+         TBuf<KWeekTitleSize> tmp;
+-        TBool isOneRowTitle = iTitlePane->MaxNumberOfVisibleTextRows() == 1;
++        // FP_Symbian: see FpSymTitleIsCurrent (the text is set through SetTitleTextL, which checks again)
++        TBool isOneRowTitle = !FpSymTitleIsCurrent( iStatusPane, iTitlePane ) ||
++                              iTitlePane->MaxNumberOfVisibleTextRows() == 1;
+ 
+         const TDesC& fmt = isOneRowTitle ? 
+                                 *iNoYearDateFormat : *iShortDateFormat;
+--- a/organizer/calendarui/editors/src/calenunifiededitor.cpp
++++ b/organizer/calendarui/editors/src/calenunifiededitor.cpp
+@@ -484,6 +484,37 @@
+     return entry;
+     }
+ 
++// FP_Symbian (2026-12-09, the emulator: Options > Exit in the editor saved the entry, then panicked KERN-EXEC 3 in
++// CONE's MObjectProvider::FindParent): OkToExitL issued the application's Exit to the controller there and then,
++// while the editor was still open and waiting to return from ExecuteLD. The controller took the views down (the
++// editor's object provider parents among them), and the editor, closing afterwards, walked its object provider chain
++// into them. Here the Exit is issued once the editor has closed: from the active scheduler, after ExecuteLD has
++// returned, to the application UI, as the views' own Exit does (CCalenAppUi::HandleCommandL tells the views first,
++// ECalenNotifyDeleteInstanceView; going to the controller directly, as here before, still panicked)
++class CFpSymDeferredAppExit : public CActive
++    {
++public:
++    CFpSymDeferredAppExit( TInt aCmd )
++        : CActive( EPriorityStandard ), iCmd( aCmd )
++        {
++        CActiveScheduler::Add( this );
++        TRequestStatus* status = &iStatus;
++        SetActive();
++        User::RequestComplete( status, KErrNone );
++        }
++    ~CFpSymDeferredAppExit() { Cancel(); }
++private:
++    void RunL()
++        {
++        const TInt cmd = iCmd;
++        delete this;
++        TRAP_IGNORE( CEikonEnv::Static()->EikAppUi()->ProcessCommandL( cmd ) );   // this is gone: nothing may leave out of RunL
++        }
++    TInt RunError( TInt /*aError*/ ) { return KErrNone; }
++    void DoCancel() {}
++    TInt iCmd;
++    };
++
+ // -----------------------------------------------------------------------------
+ // CCalenUnifiedEditor::OkToExitL
+ // Handles exiting of the unified editor
+@@ -609,7 +640,7 @@
+                  iCheck = EFalse;
+                  }
+              if(EAknSoftkeyExit == aButtonId)
+-                 iServices->IssueCommandL(aButtonId);
++                 new (ELeave) CFpSymDeferredAppExit( EAknCmdExit );   // FP_Symbian: was iServices->IssueCommandL(aButtonId), see above
+              
+              break;
+              }
+--- a/organizer/calendarui/editors/inc/calenunifiededitor.h
++++ b/organizer/calendarui/editors/inc/calenunifiededitor.h
+@@ -25,6 +25,7 @@
+ #include <calcommon.h>
+ #include <calentry.h>
+ #include <fepbase.h>
++#include <coemain.h>    // FP_Symbian: MCoeMessageMonitorObserver
+ #include <calennotificationhandler.h>
+ 
+ // user includes
+@@ -48,7 +49,8 @@
+ NONSHARABLE_CLASS( CCalenUnifiedEditor ) : public CAknForm,
+                                            public MAgnEntryUi, 
+                                            public MCalenNotificationHandler,
+-                                           public MCoeFepObserver
++                                           public MCoeFepObserver,
++                                           public MCoeMessageMonitorObserver   // FP_Symbian: End, see the .cpp
+     {
+     public: // Constructors
+     
+@@ -821,6 +823,11 @@
+         TBool isReplaceLocation;        
+         
+         CAsyncCallBack* iAsyncCallback; 
++        // FP_Symbian (2026-12-09): the home screen's End (see FpSymEndKeyTick in the .cpp)
++        void MonitorWsMessage( const TWsEvent& aEvent );
++        static TInt FpSymEndKeyTick( TAny* aSelf );
++        CPeriodic* iFpSymEndKey;
++        TInt iFpSymEndKeyTries;
+         
+     };
+ 
+--- a/organizer/calendarui/editors/src/calenunifiededitor.cpp
++++ b/organizer/calendarui/editors/src/calenunifiededitor.cpp
+@@ -34,6 +34,7 @@
+ 
+ // system includes
+ #include <coemain.h>
++#include <e32debug.h>    // FP_Symbian: RDebug
+ #include <eikdialg.h>
+ #include <bacntf.h>
+ #include <eikspane.h>
+@@ -171,6 +172,9 @@
+     
+     iAsyncCallback->Cancel();
+     delete iAsyncCallback;
++    
++    iCoeEnv->RemoveMessageMonitorObserver( *this );    // FP_Symbian: End, see FpSymEndKeyTick
++    delete iFpSymEndKey;
+     
+     TRACE_EXIT_POINT;
+     }
+@@ -295,7 +299,11 @@
+     TCallBack callback(CCalenUnifiedEditor::AsyncProcessCommandL,this);
+     iAsyncCallback = new(ELeave) CAsyncCallBack(callback,CActive::EPriorityStandard);
+     
++    // FP_Symbian: End, see FpSymEndKeyTick
++    iFpSymEndKey = CPeriodic::NewL( CActive::EPriorityStandard );
++    iCoeEnv->AddMessageMonitorObserverL( *this );
+     
++    
+     iIdle = CIdle::NewL( CActive::EPriorityUserInput );
+     iIdle->Start( TCallBack( KeyCallBack, this) );
+     iCoeEnv->AddFepObserverL( *this );
+@@ -514,6 +522,48 @@
+     void DoCancel() {}
+     TInt iCmd;
+     };
++
++// FP_Symbian (2026-12-09, the phone: Calendar alarms never came): End sends the application in front to the
++// background (fphome, the user's rule) instead of closing it, so an editor left open was never saved, and its alarm
++// never set; closing the Calendar used to save it (EEikBidCancel, TryToSaveNoteOnForcedExitL), as the red key does
++// on S60. fphome now sends the application's window group KFpSymEndKeyEvent first, and the open editor closes as on
++// a forced exit: the entry saved, with its values made valid (ForceValidValuesL: an alarm later than the start too).
++// Only while the editor itself has the focus; what is open over it is closed with Escape first. Every 200 ms, for
++// up to 3 s
++const TInt KFpSymEndKeyEvent = 0x46500100;   // EEventUser and up; the same number in fphome.cpp
++
++void CCalenUnifiedEditor::MonitorWsMessage( const TWsEvent& aEvent )
++    {
++    if ( aEvent.Type() == KFpSymEndKeyEvent && iFpSymEndKey && !iFpSymEndKey->IsActive() )
++        {
++        iFpSymEndKeyTries = 0;
++        iFpSymEndKey->Start( 0, 200000, TCallBack( FpSymEndKeyTick, this ) );
++        }
++    }
++
++TInt CCalenUnifiedEditor::FpSymEndKeyTick( TAny* aSelf )
++    {
++    CCalenUnifiedEditor* self = static_cast<CCalenUnifiedEditor*>( aSelf );
++    if ( self->IsFocused() )
++        {
++        self->iFpSymEndKey->Cancel();
++        RDebug::Printf( "calendar: End: the open editor saved and closed" );
++        TRAP_IGNORE( self->TryExitL( EEikBidCancel ) );   // may delete the editor: nothing after this
++        return 0;
++        }
++    // something is open over the editor (its menu, a choice list, a query, the note of a "Done" just refused: the
++    // phone, 2026-12-09): closed with Escape first, as S60's red key does (CAknShutter), then the editor is tried again
++    if ( ++self->iFpSymEndKeyTries >= 15 )
++        {
++        RDebug::Printf( "calendar: End: the editor stayed under a menu or a dialog, not saved" );
++        self->iFpSymEndKey->Cancel();
++        return 0;
++        }
++    RDebug::Printf( "calendar: End: closing what is over the editor" );
++    TKeyEvent escape = { EKeyEscape, EStdKeyEscape, 0, 0 };
++    TRAP_IGNORE( self->iCoeEnv->SimulateKeyEventL( escape, EEventKey ) );
++    return 0;
++    }
+ 
+ // -----------------------------------------------------------------------------
+ // CCalenUnifiedEditor::OkToExitL
+@@ -746,6 +796,16 @@
+                 // NOTE: This was changed from EAknCmdExit to ECalenCmdCloseDialog since launching
+                 // the calanedar from cmd line or opening missed alarm view while calendar editor is
+                 // opened is closing the application.
++                // FP_Symbian: after End, the Escape that closed what was over the editor can reach the editor
++                // too (a choice list passes it on): then the editor closes as on a forced exit, saved
++                if ( iFpSymEndKey && iFpSymEndKey->IsActive() )
++                    {
++                    iFpSymEndKey->Cancel();
++                    RDebug::Printf( "calendar: End: the open editor saved and closed (Escape)" );
++                    TryExitL( EEikBidCancel );
++                    keyResponse = EKeyWasConsumed;
++                    break;
++                    }
+                 TryExitL( ECalenCmdCloseDialog );
+                 keyResponse = EKeyWasConsumed;
+                 break;

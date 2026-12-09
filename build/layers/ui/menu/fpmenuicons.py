@@ -131,6 +131,39 @@ def p_picture():
     return union(frame, sun, hills)
 
 
+def p_capture():
+    """A screenshot: the four corners of a frame, and a lens in the middle."""
+    w = 0.06
+    corners = []
+    for x0, x1, y0, y1 in ((0.24, 0.40, 0.24, 0.40), (0.76, 0.60, 0.24, 0.40), (0.24, 0.40, 0.76, 0.60),
+                           (0.76, 0.60, 0.76, 0.60)):
+        corners += [seg(x0, y0, x1, y0, w), seg(x0, y0, x0, y1, w)]
+    return union(*corners, ring(0.5, 0.5, 0.13, 0.05), circle(0.5, 0.5, 0.04))
+
+
+def p_chart():
+    """Performance: three bars and a line over them."""
+    bars = [rrect(0.26 + 0.17 * i, 0.70 - h, 0.38 + 0.17 * i, 0.74, 0.02) for i, h in enumerate((0.18, 0.34, 0.24))]
+    return union(*bars, seg(0.26, 0.40, 0.44, 0.30, 0.05), seg(0.44, 0.30, 0.74, 0.22, 0.05))
+
+
+def p_gear():
+    # a gear: a ring with eight teeth (Settings, 2026-12-05)
+    teeth = [seg(0.5 + 0.17 * math.cos(k * math.pi / 4), 0.5 + 0.17 * math.sin(k * math.pi / 4),
+                 0.5 + 0.27 * math.cos(k * math.pi / 4), 0.5 + 0.27 * math.sin(k * math.pi / 4), 0.07)
+             for k in range(8)]
+    return union(ring(0.5, 0.5, 0.17, 0.08), *teeth)
+
+
+def p_calendar():
+    """A calendar page: a header band with two rings over it and a grid of days (S60's Calendar, 2026-12-08)."""
+    page = minus(rrect(0.24, 0.26, 0.76, 0.76, 0.05), rrect(0.29, 0.42, 0.71, 0.71, 0.02))
+    days = [rrect(0.32 + 0.10 * c, 0.46 + 0.08 * r, 0.38 + 0.10 * c, 0.51 + 0.08 * r, 0.01)
+            for r in range(3) for c in range(4)]
+    rings = union(rrect(0.35, 0.20, 0.40, 0.32, 0.02), rrect(0.60, 0.20, 0.65, 0.32, 0.02))
+    return union(page, rings, *days)
+
+
 # name, tile top colour, tile bottom colour, pictogram (the order fixes the MIF ids)
 ICONS = [
     ("files", 0xF6B73C, 0xE0861A, p_folder()),
@@ -145,6 +178,10 @@ ICONS = [
     ("eshell", 0x3E4A5C, 0x1F2733, p_shell()),
     ("java", 0xE8913E, 0xB85A1C, p_java()),      # id 16404 (2026-12-02)
     ("gallery", 0x5FC7B4, 0x2A8F86, p_picture()),  # id 16406 (2026-12-03)
+    ("settings", 0x9AA5B8, 0x5E6B80, p_gear()),    # id 16408 (2026-12-05)
+    ("screenshot", 0xF08AA8, 0xC2486F, p_capture()),  # id 16410 (2026-12-06): Screen grabber
+    ("perfmon", 0x6FD0A0, 0x2E9A6A, p_chart()),      # id 16412 (2026-12-06): Perfmon
+    ("calendar", 0xF2726B, 0xC8413E, p_calendar()),  # id 16414 (2026-12-08): S60's Calendar
 ]
 
 

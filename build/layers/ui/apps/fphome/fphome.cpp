@@ -5,7 +5,7 @@
 // status pane or soft-key bar (our own drawing, apps/common/fpui.h):
 //   the idle screen   the time in large digits and the date. The soft keys, by the user's rule (no "Names": this
 //                     phone has no contacts):
-//                       left soft key    the file manager, "Files" (apps/fpexplorer)
+//                       left soft key    the file manager (S60's File manager)
 //                       right soft key   eshell, Symbian's command shell
 //                       selection key    the menu
 //   the menu          every application the app list server knows (installed .sis applications too), and every
@@ -21,10 +21,16 @@
 //                       1..9             open the tile at that place on the screen
 //                       right soft key   back to the idle screen
 //   Call (green)      in another application: come back here and leave it open (Tasks switches back to it)
-//   * held 1 second   on the idle screen: the keypad lock (AknCapServer's keylock notifier, "RAknKeyLock"; task 2.4,
-//                     2026-12-04). Unlocked as on S60, the left soft key and then * (the policy in KCRUidLockConf)
-//   End (power)       anywhere: close the application in front and come back here (captured; the user's rule "End
-//                     closes the application"). Asked to close first (TApaTask::EndTask); killed if it is still
+//   End on this screen  (not in the menu or an application; 2026-12-06, the user's rule, in place of * held) the
+//                     screen off: black, and the backlight off on the phone (KFpDisplayHalBacklight, lcd.cpp); and
+//                     locked when the Settings lock (Lock code, or Automatic keypad lock not Off): the code lock, or
+//                     the S60 keypad lock, unlocked as on S60 (left soft key, then *). Any key turns the screen on
+//   automatic lock    after the Settings' "Automatic keypad lock" time without a key press (fpsettings.ini, read
+//                     again when it changes; 2026-12-06), the keypad lock, or the code lock when "Lock code" is on
+//   code lock         "Lock code" on: End, the automatic lock and the start show "Phone locked" here, in front;
+//                     only the code (digits, Delete on the right soft key, OK on the left or the select key) leaves it
+//   End (power)       anywhere: the application in front to the background and back here (captured; from
+//                     2026-12-08, the user's decision; KEndCloses brings back closing it). Closing: asked first (TApaTask::EndTask); killed if it is still
 //                     there after KCloseWaitUs (eshell's console does not answer the request). On the menu: back to
 //                     the idle screen
 // The list is read again whenever the app list server reports a change (CApaAppListNotifier: its first scan of the
@@ -45,18 +51,28 @@
 #include <w32std.h>
 #include <f32file.h>
 #include <hal.h>
+#include <e32svr.h>
+#include <u32hal.h>
 #include <fbs.h>
 #include <akncapserverclient.h>
 #include <e32property.h>
 #include <aknkeylock.h>
+#include "fpsettings.h"
 #include "fpui.h"
 
 const TUid KUidFpHome = { 0xE0FB0015 };
-const TUid KUidFiles = { 0xE0FB0060 };
-const TUid KUidCalculator = { 0xE0FB0031 };	// the right soft key on the home screen (2026-12-02)
-const TInt KLockHoldUs = 1000000;			// * held this long on the idle screen locks the keypad
+const TUid KUidFiles = { 0x101F84EB };		// S60's File manager (2026-12-07: it replaced Files, apps/fpexplorer)
+const TUid KUidCalculator = { 0x10005902 };	// the right soft key on the home screen: S60's Calculator (calcsoft, 2026-12-06)
+const TInt KWakeCheckUs = 250000;			// the screen off: how often a key press is looked for
+const TInt KFpDisplayHalBacklight = 0x46500002;	// the phone's display driver (lcd.cpp): a1 0 off, 1 on
+const TInt KAutoLockCheckUs = 5000000;		// how often the automatic lock looks at the time without a key press
 // the Symbian^3 menu (app.homescreen's matrix menu, docs/ui-roadmap.md step 3): the select key opens it
 const TUid KUidMatrixMenu = { 0x101F4CD2 };
+// End closes the application in front (ETrue) or sends it to the background (EFalse, from 2026-12-08)
+const TBool KEndCloses = EFalse;
+// the event End sends the application it puts in the background (EEventUser and up; the same number in the
+// Calendar's editor, n8.app.organizer.patch)
+const TInt KFpEndKeyEvent = 0x46500100;
 _LIT(KMatrixMenuExe, "matrixmenu.exe");
 const TInt KCloseWaitUs = 3000000;
 const TInt KColumns = 3;
@@ -99,17 +115,16 @@ struct TAppName
 	{
 	TUint iUid;
 	const TText* iName;
+	const TText* iHebrew;	// with the device language Hebrew
 	};
 static const TAppName KNames[] =
 	{
-	{ 0xE0FB0031, (const TText*)L"Calculator" },
-	{ 0xE0FB0032, (const TText*)L"Clock" },
-	{ 0xE0FB0035, (const TText*)L"Notepad" },
-	{ 0xE0FB0037, (const TText*)L"Snake" },
-	{ 0xE0FB0060, (const TText*)L"Files" },
-	{ 0xE0FB0062, (const TText*)L"PDF" },
-	{ 0xE0FB0071, (const TText*)L"SysInfo" },
-	{ 0xE0FB0080, (const TText*)L"Documents" },
+	{ 0xE0FB0032, (const TText*)L"Clock", (const TText*)L"שעון" },
+	{ 0xE0FB0035, (const TText*)L"Notepad", (const TText*)L"הערות" },
+	{ 0xE0FB0037, (const TText*)L"Snake", (const TText*)L"נחש" },
+	{ 0xE0FB0062, (const TText*)L"PDF", (const TText*)L"PDF" },
+	{ 0xE0FB0071, (const TText*)L"SysInfo", (const TText*)L"מידע מערכת" },
+	{ 0xE0FB0080, (const TText*)L"Documents", (const TText*)L"מסמכים" },
 	};
 
 class CHomeView : public CCoeControl, public MApaAppListServObserver
@@ -118,11 +133,12 @@ public:
 	~CHomeView()
 		{
 		delete iNotifier;
-		delete iPrestart;
 		delete iRetry;
 		delete iCloseTimer;
+		delete iPrestart;
 		delete iTick;
-		delete iLockTimer;
+		delete iWakeTimer;
+		delete iAutoLock;
 		delete iWallpaper;
 		iApps.ResetAndDestroy();
 		}
@@ -174,6 +190,121 @@ public:
 		//    the phones: its first opening took tens of seconds (the menu server builds its list then)
 		iPrestart = CPeriodic::NewL(CActive::EPriorityLow);
 		iPrestart->Start(3000000, 2000000, TCallBack(Prestart, this));
+		// 3. our settings (fpsettings.ini): the automatic lock, always running (another application may be in
+		//    front); and the code lock at the start, when there is a lock code
+		ReloadSettings();
+		iAutoLock = CPeriodic::NewL(CActive::EPriorityLow);
+		iAutoLock->Start(KAutoLockCheckUs, KAutoLockCheckUs, TCallBack(AutoLockTick, this));
+		if (iSettings.iLockCode && iSettings.iCodeHash)
+			EnterCodeLock();
+		}
+
+	// the settings file again when it changed since it was last read (the Settings application writes it)
+	void ReloadSettings()
+		{
+		TEntry e;
+		const TBool there = iCoeEnv->FsSession().Entry(KFpSettingsFile, e) == KErrNone;
+		if (there && e.iModified == iSettingsTime && iSettingsRead)
+			return;
+		iSettings.Load(iCoeEnv->FsSession());
+		iSettingsTime = there ? e.iModified : TTime(0);
+		iSettingsRead = ETrue;
+		// the dark look (Settings > Display): this process keeps running, so FpUi's colours follow the file here
+		if (!FpUi::Dark() != !iSettings.iDark)
+			{
+			FpUi::SetDark(iSettings.iDark);
+			DrawDeferred();
+			}
+		// the background behind a menu or a query is faded: the window server's default maps it into 128..255, which
+		// in the dark look made the dark background light grey (2026-12-06, the phone: Screen grabber's menu). Dark:
+		// into 0..140, darker as S60's; light: the default (WriteDeviceData, this program's capability)
+		iCoeEnv->WsSession().SetDefaultFadingParameters(iSettings.iDark ? 0 : 128, iSettings.iDark ? 140 : 255);
+		// the phone's backlight (Settings > Display > Brightness): at the start, and after a change
+		if (iSettings.iBrightness > 0)
+			UserSvr::HalFunction(EHalGroupDisplay, KFpDisplayHalBrightness, (TAny*)iSettings.iBrightness, NULL);
+		}
+
+	// the automatic lock: the time without a key press (User::InactivityTime, which the window server resets on
+	// every key) against the setting; once, until a key is pressed again
+	static TInt AutoLockTick(TAny* aSelf)
+		{
+		CHomeView* self = static_cast<CHomeView*>(aSelf);
+		self->ReloadSettings();
+		const TInt limit = self->iSettings.iAutoLock;
+		const TInt idle = User::InactivityTime().Int();
+		if (limit <= 0 || idle < limit)
+			{
+			self->iAutoLocked = EFalse;
+			return 1;
+			}
+		if (!self->iAutoLocked && !self->iCodeLock)
+			{
+			RDebug::Printf("fphome: %d s without a key: automatic lock", idle);
+			self->iAutoLocked = ETrue;
+			self->Lock();
+			}
+		return 1;
+		}
+
+	// the lock: the code lock when there is a lock code, the S60 keypad lock otherwise
+	void Lock()
+		{
+		if (iSettings.iLockCode && iSettings.iCodeHash)
+			{
+			EnterCodeLock();
+			return;
+			}
+		RAknKeyLock lock;
+		if (lock.Connect() == KErrNone)
+			{
+			if (!lock.IsKeyLockEnabled())
+				lock.EnableKeyLock();
+			lock.Close();
+			}
+		}
+
+	// the code lock: this screen in front, "Phone locked", until the code is typed
+	void EnterCodeLock()
+		{
+		RDebug::Printf("fphome: code lock");
+		iCodeLock = ETrue;
+		iCodeWrong = EFalse;
+		iCode.Zero();
+		iMenu = EFalse;
+		iCoeEnv->RootWin().SetOrdinalPosition(0);
+		DrawDeferred();
+		}
+
+	// a key on the code lock: digits, Delete (right soft key), OK (left soft key, select); every other key nothing
+	void CodeLockKey(TUint aCode)
+		{
+		if (aCode >= '0' && aCode <= '9')
+			{
+			if (iCode.Length() < iCode.MaxLength())
+				iCode.Append(TChar(aCode));
+			iCodeWrong = EFalse;
+			}
+		else if (aCode == EKeyDevice1 || aCode == EKeyBackspace)
+			{
+			if (iCode.Length())
+				iCode.SetLength(iCode.Length() - 1);
+			}
+		else if ((aCode == EKeyDevice0 || FpUi::IsSelect(aCode)) && iCode.Length())
+			{
+			ReloadSettings();
+			if (TFpSettings::Hash(iCode) == iSettings.iCodeHash)
+				{
+				RDebug::Printf("fphome: code lock: unlocked");
+				iCodeLock = EFalse;
+				}
+			else
+				{
+				RDebug::Printf("fphome: code lock: wrong code");
+				iCodeWrong = ETrue;
+				}
+			iCode.Zero();
+			}
+		DrawDeferred();
 		}
 
 	// The Menu Content Service loads its data from C: once it has saved a copy there, and from the ROM only when C:
@@ -290,7 +421,7 @@ public:
 			a->iCaption = info.iCaption.Length() ? info.iCaption : info.iShortCaption;
 			for (TInt i = 0; i < TInt(sizeof(KNames) / sizeof(KNames[0])); ++i)
 				if (KNames[i].iUid == TUint(info.iUid.iUid))
-					a->iCaption = TPtrC(KNames[i].iName);
+					a->iCaption = TPtrC(FpUi::Hebrew() ? KNames[i].iHebrew : KNames[i].iName);
 			iApps.AppendL(a);
 			CleanupStack::Pop(a);
 			}
@@ -409,19 +540,19 @@ public:
 
 	TKeyResponse OfferKeyEventL(const TKeyEvent& aKey, TEventCode aType)
 		{
-		// * held on the idle screen: the keypad lock, a second after it went down (its key-up first: no lock)
-		if (aKey.iScanCode == EStdKeyNkpAsterisk && (aType == EEventKeyDown || aType == EEventKeyUp))
+		// the code lock takes every key (End and Call too: captured here)
+		if (iCodeLock)
 			{
-			if (aType == EEventKeyDown && !iMenu && !iBusy)
-				{
-				if (!iLockTimer)
-					iLockTimer = CPeriodic::NewL(CActive::EPriorityStandard);
-				iLockTimer->Cancel();
-				iLockTimer->Start(KLockHoldUs, KLockHoldUs, TCallBack(LockKeys, this));
-				}
-			else if (iLockTimer)
-				iLockTimer->Cancel();
-			return EKeyWasNotConsumed;
+			if (aType == EEventKey)
+				CodeLockKey(aKey.iCode);
+			return EKeyWasConsumed;
+			}
+		// the screen off: any key turns it on and goes no further (the keypad lock's own note shows as ever)
+		if (iScreenOff)
+			{
+			if (aType == EEventKey)
+				ScreenOn();
+			return EKeyWasConsumed;
 			}
 		if (aType != EEventKey)
 			return EKeyWasNotConsumed;
@@ -436,6 +567,12 @@ public:
 			iMenu = EFalse;
 			iCoeEnv->RootWin().SetOrdinalPosition(0);
 			DrawDeferred();
+			return EKeyWasConsumed;
+			}
+		// End on this screen (in front, not our grid menu): the screen off, and locked when the Settings lock
+		if (code == EKeyNo && !iMenu && iCoeEnv->WsSession().GetFocusWindowGroup() == iCoeEnv->RootWin().Identifier())
+			{
+			ScreenOff();
 			return EKeyWasConsumed;
 			}
 		if (code == EKeyNo)
@@ -582,7 +719,7 @@ private:
 			return;
 		TApp* app = new (ELeave) TApp(*iApps[iSel]);		// the list is read again below
 		CleanupStack::PushL(app);
-		iNote.Format(_L("Removing %S..."), &app->iCaption);
+		iNote.Format(FPTXT("Removing %S...", "מסיר את %S..."), &app->iCaption);
 		iBusy = ETrue;
 		DrawNow();
 		iCoeEnv->WsSession().Flush();
@@ -596,9 +733,9 @@ private:
 			r = fm->RmDir(app->iExe);
 			delete fm;
 			if (r == KErrNone)
-				iNote.Format(_L("Removed %S"), &app->iCaption);
+				iNote.Format(FPTXT("Removed %S", "%S הוסר"), &app->iCaption);
 			else
-				iNote.Format(_L("Not removed (error %d)"), r);
+				iNote.Format(FPTXT("Not removed (error %d)", "לא הוסר (שגיאה %d)"), r);
 			}
 		else
 			{
@@ -614,7 +751,7 @@ private:
 				w->Wait();
 				delete w;
 				p.Close();
-				iNote = _L("Done");
+				iNote = FPTXT("Done", "בוצע");
 				RFile f;
 				if (f.Open(iCoeEnv->FsSession(), KInstallerResult, EFileRead) == KErrNone)
 					{
@@ -625,7 +762,7 @@ private:
 					}
 				}
 			else
-				iNote.Format(_L("Not removed (error %d)"), r);
+				iNote.Format(FPTXT("Not removed (error %d)", "לא הוסר (שגיאה %d)"), r);
 			}
 		RDebug::Print(_L("fphome: %S"), &iNote);
 		iBusy = EFalse;
@@ -694,6 +831,21 @@ private:
 			DrawDeferred();
 			return;
 			}
+		// End sends the application to the background (the user's decision, 2026-12-08): it stays open and
+		// shows in Active applications; Exit in its own Options closes it. KEndCloses brings back the old rule
+		if (!KEndCloses)
+			{
+			RDebug::Printf("fphome: End: window group %d to the background", front);
+			// first the application hears of it (2026-12-09): an open Calendar editor saves its entry and closes, as
+			// on S60's red key (n8.app.organizer.patch, calenunifiededitor.cpp); others ignore an event they do not know
+			TWsEvent endEvent;
+			endEvent.SetType(KFpEndKeyEvent);
+			endEvent.SetTimeNow();
+			ws.SendEventToWindowGroup(front, endEvent);
+			iCoeEnv->RootWin().SetOrdinalPosition(0);
+			DrawDeferred();
+			return;
+			}
 		RDebug::Printf("fphome: End: closing window group %d", task.WgId());
 		task.EndTask();
 		iClosing = task.WgId();
@@ -706,20 +858,49 @@ private:
 		iCloseTimer->Start(KCloseWaitUs, KCloseWaitUs, TCallBack(KillIfStill, this));
 		}
 
-	// the keypad lock: AknCapServer's keylock notifier locks the keys and says so ("RAknKeyLock::EnableKeyLock")
-	static TInt LockKeys(TAny* aSelf)
+	// the screen off (End on this screen): black, the backlight off (the phone), and locked when the Settings lock:
+	// a lock code, or an automatic keypad lock time
+	void ScreenOff()
+		{
+		ReloadSettings();
+		const TBool lock = (iSettings.iLockCode && iSettings.iCodeHash) || iSettings.iAutoLock > 0;
+		RDebug::Printf("fphome: End: screen off%s", lock ? ", locked" : "");
+		if (lock)
+			Lock();
+		iScreenOff = ETrue;
+		iOffAt.UniversalTime();
+		DrawNow();
+		UserSvr::HalFunction(EHalGroupDisplay, KFpDisplayHalBacklight, (TAny*)0, NULL);
+		// a key the keypad lock takes never comes here: the inactivity time, which every key resets, says it
+		if (!iWakeTimer)
+			iWakeTimer = CPeriodic::NewL(CActive::EPriorityStandard);
+		iWakeTimer->Cancel();
+		iWakeTimer->Start(KWakeCheckUs, KWakeCheckUs, TCallBack(WakeCheck, this));
+		}
+
+	void ScreenOn()
+		{
+		if (!iScreenOff)
+			return;
+		RDebug::Printf("fphome: screen on");
+		iScreenOff = EFalse;
+		if (iWakeTimer)
+			iWakeTimer->Cancel();
+		UserSvr::HalFunction(EHalGroupDisplay, KFpDisplayHalBacklight, (TAny*)1, NULL);
+		DrawDeferred();
+		}
+
+	// a key since the screen went off (End's own key-up aside): the inactivity time shorter than the time off
+	static TInt WakeCheck(TAny* aSelf)
 		{
 		CHomeView* self = static_cast<CHomeView*>(aSelf);
-		self->iLockTimer->Cancel();
-		RAknKeyLock lock;
-		TInt r = lock.Connect();
-		if (r == KErrNone)
-			{
-			lock.EnableKeyLock();
-			lock.Close();
-			}
-		RDebug::Printf("fphome: * held: keypad lock (%d)", r);
-		return EFalse;
+		TTime now;
+		now.UniversalTime();
+		TTimeIntervalSeconds off;
+		now.SecondsFrom(self->iOffAt, off);
+		if (off.Int() >= 2 && User::InactivityTime().Int() < off.Int() - 1)
+			self->ScreenOn();
+		return 1;
 		}
 
 	// an application End may close: one apparc lists and does not hide (not this screen, not the menu, not a
@@ -849,7 +1030,7 @@ private:
 		return err;
 		}
 
-	// the file manager, "Files" (apps/fpexplorer)
+	// the file manager: S60's File manager
 	void StartFilesL()
 		{
 		StartUidL(KUidFiles);
@@ -904,6 +1085,12 @@ private:
 
 	void Draw(const TRect& /*aRect*/) const
 		{
+		if (iScreenOff)
+			{
+			CWindowGc& gc = SystemGc();
+			FpUi::Fill(gc, Rect(), KRgbBlack);
+			return;
+			}
 		if (iMenu)
 			DrawMenu();
 		else
@@ -1042,7 +1229,9 @@ private:
 		TTime now;
 		now.HomeTime();
 		const TDateTime dt = now.DateTime();
-		const TBool set = dt.Year() >= 2020;
+		// the time and date as they are, whatever the year: "Time not set" for a year before 2020 stayed after the time
+		// was set in Settings with the date query's year left as it was (the phone, 2026-12-06)
+		const TBool set = ETrue;
 		const TInt dw = 40, dh = 74, t = 8, gap = 9, colon = 14;
 		// the width as drawn: four digits, a gap after each of the first two, the colon and a gap after it, and the gap
 		// before the last digit (3 gaps counted before: the clock sat a few pixels right of centre, 2026-12-03)
@@ -1081,18 +1270,41 @@ private:
 			  (const TText*)L"May", (const TText*)L"June", (const TText*)L"July", (const TText*)L"August",
 			  (const TText*)L"September", (const TText*)L"October", (const TText*)L"November",
 			  (const TText*)L"December" };
+		static const TText* const KDaysHe[7] =
+			{ (const TText*)L"יום שני", (const TText*)L"יום שלישי", (const TText*)L"יום רביעי", (const TText*)L"יום חמישי",
+			  (const TText*)L"יום שישי", (const TText*)L"שבת", (const TText*)L"יום ראשון" };
+		static const TText* const KMonthsHe[12] =
+			{ (const TText*)L"בינואר", (const TText*)L"בפברואר", (const TText*)L"במרץ", (const TText*)L"באפריל",
+			  (const TText*)L"במאי", (const TText*)L"ביוני", (const TText*)L"ביולי", (const TText*)L"באוגוסט",
+			  (const TText*)L"בספטמבר", (const TText*)L"באוקטובר", (const TText*)L"בנובמבר", (const TText*)L"בדצמבר" };
+		const TBool he = FpUi::Hebrew();	// "יום שני", "8 בדצמבר 2026"
 		const TRect dayBand(TPoint(all.iTl.iX, y + dh + 14), TSize(all.Width(), band));
 		const TRect dateBand(TPoint(all.iTl.iX, dayBand.iBr.iY), TSize(all.Width(), band));
 		if (set)
 			{
 			TBuf<32> date;
-			const TPtrC month(KMonths[dt.Month()]);
+			const TPtrC month(he ? KMonthsHe[dt.Month()] : KMonths[dt.Month()]);
 			date.Format(_L("%d %S %d"), dt.Day() + 1, &month, dt.Year());
-			FpUi::Text(gc, font, dayBand, TPtrC(KDays[now.DayNoInWeek()]), 0, light);
+			FpUi::Text(gc, font, dayBand, TPtrC(he ? KDaysHe[now.DayNoInWeek()] : KDays[now.DayNoInWeek()]), 0, light);
 			FpUi::Text(gc, font, dateBand, date, 0, soft);
 			}
 		else
-			FpUi::Text(gc, font, dayBand, _L("Time not set"), 0, soft);
+			FpUi::Text(gc, font, dayBand, FPTXT("Time not set", "השעה לא נקבעה"), 0, soft);
+		// the code lock: a panel over the clock, "Phone locked", the code as stars
+		if (iCodeLock)
+			{
+			const TRect panel(all.iTl.iX + 12, all.iTl.iY + band + 30, all.iBr.iX - 12, all.iTl.iY + band + 30 + 4 * band);
+			FpUi::PopupPanel(gc, panel);
+			TRect line(panel.iTl.iX, panel.iTl.iY + 8, panel.iBr.iX, panel.iTl.iY + 8 + band);
+			FpUi::Text(gc, font, line, FPTXT("Phone locked", "הטלפון נעול"), 0, FpUi::Strong());
+			line.Move(0, band);
+			FpUi::Text(gc, font, line, iCodeWrong ? FPTXT("Wrong code", "קוד שגוי") : FPTXT("Enter lock code:", "הזן קוד נעילה:"), 0,
+				iCodeWrong ? FpUi::Accent() : FpUi::Text());
+			line.Move(0, band);
+			TBuf<8> stars;
+			stars.Fill('*', iCode.Length());
+			FpUi::Text(gc, font, line, stars, 0, FpUi::Strong());
+			}
 		// the soft keys on a dark translucent band
 		const TRect soft_(TPoint(all.iTl.iX, all.iBr.iY - band), all.iBr);
 		gc.SetPenStyle(CGraphicsContext::ESolidPen);
@@ -1112,8 +1324,8 @@ private:
 		for (TInt tries = 0; tries < 8; ++tries)
 			{
 			// "Menu" is centred, the other two at the edges (FpUi::Text): the room on the narrower side of it
-			const TInt half = (soft_.Width() - keys->TextWidthInPixels(_L("Menu"))) / 2;
-			const TInt side = Max(keys->TextWidthInPixels(_L("Files")), keys->TextWidthInPixels(_L("Calculator")));
+			const TInt half = (soft_.Width() - keys->TextWidthInPixels(FPTXT("Menu", "תפריט"))) / 2;
+			const TInt side = Max(keys->TextWidthInPixels(FPTXT("Files", "קבצים")), keys->TextWidthInPixels(FPTXT("Calculator", "מחשבון")));
 			if (half - 6 - side >= 8)
 				break;
 			spec.iHeight = spec.iHeight * 9 / 10;
@@ -1125,9 +1337,17 @@ private:
 			small = next;
 			keys = small;
 			}
-		FpUi::Text(gc, *keys, soft_, _L("Files"), -1, light);
-		FpUi::Text(gc, *keys, soft_, _L("Menu"), 0, light);
-		FpUi::Text(gc, *keys, soft_, _L("Calculator"), 1, light);
+		if (iCodeLock)
+			{
+			FpUi::Text(gc, *keys, soft_, FPTXT("OK", "אישור"), -1, light);
+			FpUi::Text(gc, *keys, soft_, FPTXT("Delete", "מחק"), 1, light);
+			}
+		else
+			{
+			FpUi::Text(gc, *keys, soft_, FPTXT("Files", "קבצים"), -1, light);
+			FpUi::Text(gc, *keys, soft_, FPTXT("Menu", "תפריט"), 0, light);
+			FpUi::Text(gc, *keys, soft_, FPTXT("Calculator", "מחשבון"), 1, light);
+			}
 		if (small)
 			dev.ReleaseFont(small);
 		}
@@ -1136,20 +1356,20 @@ private:
 		{
 		CWindowGc& gc = SystemGc();
 		const CFont& font = *iCoeEnv->NormalFont();
-		TPtrC left(_L("Options")), right(_L("Back"));
+		TPtrC left(FPTXT("Options", "אפשרויות")), right(FPTXT("Back", "חזור"));
 		if (iMode == EOptions)
-			left.Set(_L("Select"));
+			left.Set(FPTXT("Select", "בחר"));
 		else if (iMode == EConfirm)
 			{
-			left.Set(_L("Remove"));
-			right.Set(_L("Cancel"));
+			left.Set(FPTXT("Remove", "הסר"));
+			right.Set(FPTXT("Cancel", "ביטול"));
 			}
-		const TRect body = FpUi::Frame(gc, Rect(), font, _L("Menu"), left, right);
+		const TRect body = FpUi::Frame(gc, Rect(), font, FPTXT("Menu", "תפריט"), left, right);
 		const TInt n = iApps.Count();
 		if (!n)
 			{
 			FpUi::Text(gc, font, TRect(body.iTl, TSize(body.Width(), FpUi::LineHeight(font))),
-					_L("No applications"), 0, FpUi::Dim());
+					FPTXT("No applications", "אין יישומים"), 0, FpUi::Dim());
 			return;
 			}
 		const TInt cellW = body.Width() / KColumns;
@@ -1201,7 +1421,7 @@ private:
 				const TRect row(TPoint(box.iTl.iX, box.iTl.iY + o * line), TSize(box.Width(), line));
 				if (o == iOptSel)
 					FpUi::Highlight(gc, row);
-				FpUi::Text(gc, font, row, o == 0 ? _L("Open") : _L("Remove"), -1, FpUi::Text());
+				FpUi::Text(gc, font, row, o == 0 ? FPTXT("Open", "פתח") : FPTXT("Remove", "הסר"), FpUi::Leading(), FpUi::Text());
 				}
 			}
 		else if (iMode == EConfirm && iSel < n)
@@ -1209,17 +1429,17 @@ private:
 			const TRect box(TPoint(body.iTl.iX, body.iBr.iY - 2 * line), body.iBr);
 			FpUi::Fill(gc, box, FpUi::SoftBand());
 			TBuf<80> q;
-			q.Format(_L("Remove %S?"), &iApps[iSel]->iCaption);
-			FpUi::Text(gc, font, TRect(box.iTl, TSize(box.Width(), line)), q, -1, FpUi::Text());
+			q.Format(FPTXT("Remove %S?", "להסיר את %S?"), &iApps[iSel]->iCaption);
+			FpUi::Text(gc, font, TRect(box.iTl, TSize(box.Width(), line)), q, FpUi::Leading(), FpUi::Text());
 			FpUi::Text(gc, font, TRect(TPoint(box.iTl.iX, box.iTl.iY + line), TSize(box.Width(), line)),
-				iApps[iSel]->iJava ? _L("Its MIDlet suite is deleted") : _L("Its package's files are deleted"), -1,
+				iApps[iSel]->iJava ? FPTXT("Its MIDlet suite is deleted", "חבילת ה-MIDlet שלו תימחק") : FPTXT("Its package's files are deleted", "קובצי החבילה שלו יימחקו"), FpUi::Leading(),
 				FpUi::Dim());
 			}
 		else if (iNote.Length())
 			{
 			const TRect box(TPoint(body.iTl.iX, body.iBr.iY - line), body.iBr);
 			FpUi::Fill(gc, box, FpUi::SoftBand());
-			FpUi::Text(gc, font, box, iNote, -1, FpUi::Accent());
+			FpUi::Text(gc, font, box, iNote, FpUi::Leading(), FpUi::Accent());
 			}
 		}
 
@@ -1237,7 +1457,17 @@ private:
 	CPeriodic* iRetry;
 	CPeriodic* iCloseTimer;
 	CPeriodic* iTick;
-	CPeriodic* iLockTimer;		// * held: the keypad lock after KLockHoldUs
+	CPeriodic* iWakeTimer;		// the screen off: looks for a key (WakeCheck)
+	TBool iScreenOff;			// End on this screen: black, the backlight off
+	TTime iOffAt;
+	CPeriodic* iAutoLock;		// the automatic lock's check (AutoLockTick)
+	TFpSettings iSettings;		// fpsettings.ini, as last read
+	TTime iSettingsTime;		// its time then
+	TBool iSettingsRead;
+	TBool iAutoLocked;			// the automatic lock done, until a key is pressed
+	TBool iCodeLock;			// "Phone locked": the code is asked
+	TBool iCodeWrong;			// the last code typed was wrong
+	TBuf<8> iCode;				// the code being typed
 	TInt iClosing;				// the window group asked to close by End, 0 none
 	CFbsBitmap* iWallpaper;		// the Gallery's wallpaper (C:\Data\fpwallpaper.mbm), NULL: the gradient
 	TTime iWallpaperTime;		// that file's time when it was loaded
@@ -1262,6 +1492,10 @@ public:
 		iEndCapture = iCoeEnv->RootWin().CaptureKey(EKeyNo, 0, 0);
 		// Call too: from another application it brings this screen to the front (2026-11-30)
 		iCallCapture = iCoeEnv->RootWin().CaptureKey(EKeyYes, 0, 0);
+		// and their key down/up events: without these the application in front still got End's down event, and a
+		// list with a find pane (File manager's folders) opened its search field before going to the background
+		iEndUpDown = iCoeEnv->RootWin().CaptureKeyUpAndDowns(EStdKeyNo, 0, 0);
+		iCallUpDown = iCoeEnv->RootWin().CaptureKeyUpAndDowns(EStdKeyYes, 0, 0);
 		RDebug::Printf("fphome: up (End captured: %d, Call: %d)", iEndCapture, iCallCapture);
 		}
 
@@ -1307,6 +1541,10 @@ public:
 			iCoeEnv->RootWin().CancelCaptureKey(iEndCapture);
 		if (iCallCapture > 0)
 			iCoeEnv->RootWin().CancelCaptureKey(iCallCapture);
+		if (iEndUpDown > 0)
+			iCoeEnv->RootWin().CancelCaptureKeyUpAndDowns(iEndUpDown);
+		if (iCallUpDown > 0)
+			iCoeEnv->RootWin().CancelCaptureKeyUpAndDowns(iCallUpDown);
 		if (iView)
 			{
 			RemoveFromStack(iView);
@@ -1327,6 +1565,8 @@ private:
 	CHomeView* iView;
 	TInt32 iEndCapture;
 	TInt32 iCallCapture;
+	TInt32 iEndUpDown;
+	TInt32 iCallUpDown;
 	};
 
 class CHomeDocument : public CAknDocument

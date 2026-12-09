@@ -1,0 +1,51 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpsnake.rss -- Snake's resources, as an S60 game has them (2026-12-09): EIK_APP_INFO (the status pane with the
+// score in the title (only it: a longer title went to the small font), Options/Exit), the Options menu and the texts (fpi18n.py makes the Hebrew fpsnake.r57 from
+// i18n/hebrew.xlsx)
+NAME FPSN
+
+#include <eikon.rh>
+#include <avkon.rh>
+#include <avkon.rsg>
+#include <avkon.hrh>
+#include "fpsnake.hrh"
+
+RESOURCE RSS_SIGNATURE { }
+
+RESOURCE TBUF { buf = "fpsnake"; }
+
+RESOURCE EIK_APP_INFO
+	{
+	menubar = r_fpsnake_menubar;
+	cba = R_AVKON_SOFTKEYS_OPTIONS_EXIT;
+	}
+
+RESOURCE MENU_BAR r_fpsnake_menubar
+	{
+	titles = { MENU_TITLE { menu_pane = r_fpsnake_menu; } };
+	}
+
+// DynInitMenuPaneL shows Start before the first game and Continue in a paused one
+RESOURCE MENU_PANE r_fpsnake_menu
+	{
+	items =
+		{
+		MENU_ITEM { command = EFpSnakeCmdStart; txt = "Start"; },
+		MENU_ITEM { command = EFpSnakeCmdContinue; txt = "Continue"; },
+		MENU_ITEM { command = EFpSnakeCmdNewGame; txt = "New game"; },
+		MENU_ITEM { command = EAknCmdExit; txt = "Exit"; }
+		};
+	}
+
+// TFpSnakeString, in order
+RESOURCE ARRAY r_fpsnake_strings
+	{
+	items =
+		{
+		LBUF { txt = "Snake"; },
+		LBUF { txt = "Score %d"; },
+		LBUF { txt = "Press select to start"; },
+		LBUF { txt = "Paused"; },
+		LBUF { txt = "Game over: %d  Best: %d"; }
+		};
+	}

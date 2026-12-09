@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FP_Symbian (2026), EPL-1.0: the names in menu/matrixmenudata.xml (English). The Menu Content Service reads
+     the DTD from <the XML's folder>\<language, 2 digits or more>\matrixmenudata.dtd (xcfw's CXCFWLocalizer:
+     User::Language(), then its downgrade path), so apply.sh puts this file in Z:\private\200113dd\content\01.
+     Without a 57 one the Hebrew menu showed the entity names raw (2026-12-07). Entity declarations only, one per
+     line, no quotes inside a value (the parser reads up to the next quote) -->
+<!ENTITY qtn_fldr_root_level "Root level">
+<!ENTITY fp_menu_documents "Documents">
+<!ENTITY fp_menu_clock "Clock">
+<!ENTITY fp_menu_snake "Snake">
+<!ENTITY fp_menu_sysinfo "SysInfo">
+<!ENTITY fp_menu_sysinfo_long "System info">
+<!ENTITY fp_menu_gallery "Gallery">
+<!ENTITY fp_menu_settings "Settings">
+<!ENTITY fp_menu_applications "Applications">

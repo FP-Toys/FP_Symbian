@@ -7,7 +7,7 @@ UID             0x100039CE 0xE0FB0069
 VENDORID        0
 CAPABILITY      None
 EPOCSTACKSIZE   0x5000
-EPOCHEAPSIZE    0x1000 0x100000
+EPOCHEAPSIZE    0x1000 0x800000
 SOURCEPATH      .
 SOURCE          fpgallery.cpp
 USERINCLUDE     . ../common
@@ -16,7 +16,11 @@ MW_LAYER_SYSTEMINCLUDE_SYMBIAN
 OS_LAYER_SYSTEMINCLUDE_SYMBIAN
 SYSTEMINCLUDE   ../../oss.FCL.sf.mw.appsupport/appfw/apparchitecture/inc
 LIBRARY         euser.lib efsrv.lib apparc.lib cone.lib eikcore.lib avkon.lib ws32.lib gdi.lib bafl.lib fbscli.lib hal.lib
-LIBRARY         bitgdi.lib imageconversion.lib
+LIBRARY         bitgdi.lib imageconversion.lib eikcoctl.lib eikctl.lib aknicon.lib egul.lib aknskins.lib
+START RESOURCE  fpgallery.rss
+HEADER
+TARGETPATH      \resource\apps
+END
 START RESOURCE  fpgallery_reg.rss
 TARGETPATH      \private\10003a3f\apps
 END

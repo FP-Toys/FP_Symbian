@@ -51,6 +51,7 @@ extern "C" void ekseam_puthex(unsigned v);
 
 const TInt KPollMs = 20;
 const TInt KTapMs = 1000;
+const TInt KStarHoldMaxMs = 5000;	// S60: '*' held: its key-up sent after this at the latest (a release not seen)
 const TInt KEndStable = 4;		// polls (80 ms) of the same power-key state before it counts
 const TInt KDiagMax = 64;		// diagnostic lines
 
@@ -108,6 +109,9 @@ private:
 	TInt iDiag;				// diagnostic lines written
 	TUint32 iDbg1, iDbg2;	// the last DBG_STAT1/2 seen
 #ifdef FPSYM_S60_KEYS
+	TBool iStarDown;		// '*' sent down, its key-up not yet (the home screen's keypad lock: * held)
+	TUint32 iStarMs;		// when it went down
+	void StarUp();
 	TBool iEndDown;			// the power key, as last counted
 	TInt iEndCount;			// polls in a row with the other state
 #endif
@@ -190,6 +194,18 @@ void DUmsKeypad::Poll()
 			}
 		if (!(status & 8))						// FPDoom: a batch with bit 3 set is dropped
 			{
+#ifdef FPSYM_S60_KEYS
+			// releases (bits 4-7, their status in slot i & 3): only '*' waits for its own (2026-12-04, the phone:
+			// down and up came together, and the home screen could not tell that * was held)
+			for (TInt i = 4; i < 8; i++)
+				{
+				if (!(event >> i & 1))
+					continue;
+				TUint s = (status >> ((i & 3) * 8)) & 0xFF;
+				if (KKeymap[s & 7][(s >> 4) & 7] == KStar)
+					StarUp();
+				}
+#endif
 			for (TInt i = 0; i < 4; i++)		// presses only: the characters are sent on the press
 				{
 				if (!(event >> i & 1))
@@ -217,6 +233,8 @@ void DUmsKeypad::Poll()
 			KeyDown(KEic9Key);
 		}
 #ifdef FPSYM_S60_KEYS
+	if (iStarDown && NowMs() - iStarMs > (TUint32)KStarHoldMaxMs)
+		StarUp();
 	TBool end = !((eic >> 1) & 1);			// low = pressed
 	if (end != iEndDown)
 		{
@@ -285,6 +303,18 @@ void DUmsKeypad::SendChar(TUint aChar)
 		}
 	}
 
+#ifdef FPSYM_S60_KEYS
+void DUmsKeypad::StarUp()
+	{
+	if (!iStarDown)
+		return;
+	iStarDown = EFalse;
+	TRawEvent e;
+	e.Set(TRawEvent::EKeyUp, EStdKeyNkpAsterisk);
+	Kern::AddEvent(e);
+	}
+#endif
+
 void DUmsKeypad::KeyDown(TInt aCode)
 	{
 #ifdef FPSYM_S60_KEYS
@@ -296,7 +326,13 @@ void DUmsKeypad::KeyDown(TInt aCode)
 		}
 	if (aCode == KStar)
 		{
-		SendScan(EStdKeyNkpAsterisk, EFalse);
+		// down now, up on its release (Poll): * held is the home screen's keypad lock
+		StarUp();							// a release that was not seen
+		TRawEvent e;
+		e.Set(TRawEvent::EKeyDown, EStdKeyNkpAsterisk);
+		Kern::AddEvent(e);
+		iStarDown = ETrue;
+		iStarMs = NowMs();
 		return;
 		}
 	if (aCode == KHash)

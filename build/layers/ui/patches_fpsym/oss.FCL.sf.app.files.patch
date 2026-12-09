@@ -1,0 +1,611 @@
+--- a/filemanager/App/data/FileManager.rss
++++ b/filemanager/App/data/FileManager.rss
+@@ -275,11 +275,18 @@ RESOURCE MENU_PANE r_filemanager_memory_store_view_menu
+             txt = qtn_fldr_delete;
+             flags = EEikMenuItemSpecific;
+             },
++        // FP_Symbian: New folder and New file on the menu itself, in place of Organise > New folder. New file keeps
++        // Organise's command id, so that it is dimmed where Organise was (search results, a drive that is not there)
++        MENU_ITEM
++            {
++            command = EFileManagerNewFolder;
++            txt = qtn_options_org_new_folder;
++            },
+         MENU_ITEM
+             {
+             command = EFileManagerOrganise;
+-            cascade = r_filemanager_organise_menu;
+-            txt = qtn_fmgr_options_organise;         
++            cascade = r_fpsym_new_file_menu;
++            txt = "New file";
+             },
+         MENU_ITEM
+             {
+@@ -329,8 +336,7 @@ RESOURCE MENU_PANE r_filemanager_memory_store_view_menu
+             },
+         MENU_ITEM
+             {
+-            command = EFileManagerDetails;
+-            cascade = r_filemanager_details_menu;
++            command = EFileManagerDetails;   // FP_Symbian: no sub-menu (its one item was Details again)
+             txt = qtn_fmgr_options_memory_storage_details;
+ 			flags = EEikMenuItemSpecific;
+             },
+@@ -426,6 +432,17 @@ RESOURCE MENU_PANE r_filemanager_memory_storage_menu
+         };
+     }
+ 
++// FP_Symbian: Options > New file
++RESOURCE MENU_PANE r_fpsym_new_file_menu
++    {
++    items =
++        {
++        MENU_ITEM { command = EFpSymNewText; txt = "Text document"; },
++        MENU_ITEM { command = EFpSymNewWriter; txt = "Writer document"; },
++        MENU_ITEM { command = EFpSymNewCalc; txt = "Calc spreadsheet"; }
++        };
++    }
++
+ RESOURCE MENU_PANE r_filemanager_organise_menu
+     {
+     items =
+--- a/filemanager/App/inc/CFileManagerViewBase.h
++++ b/filemanager/App/inc/CFileManagerViewBase.h
+@@ -295,6 +295,9 @@ class CFileManagerViewBase : public CAknView,
+          */
+         void CmdNewFolderL();
+ 
++        // FP_Symbian: Options > New file (a text, Writer or Calc file)
++        void FpSymNewFileL( TInt aCommand );
++
+         /**
+          * Renames currently active item.
+          */
+--- a/filemanager/App/inc/FileManager.hrh
++++ b/filemanager/App/inc/FileManager.hrh
+@@ -101,7 +101,11 @@ enum TFileManagerCommands
+ 	EFileManagerMemoryStorageRemovePassword,
+ 	EFileManagerMemoryStorageFormat,
+ 	EFileManagerMemoryStorageUnlock,
+-	EFileManagerDeleteBackup
++	EFileManagerDeleteBackup,
++	// FP_Symbian: Options > New file (a text, Writer or Calc file in the current folder, opened at once)
++	EFpSymNewText,
++	EFpSymNewWriter,
++	EFpSymNewCalc
+ 	};
+ 
+ #endif // FILEMANAGER_HRH
+--- a/filemanager/App/src/CFileManagerMainView.cpp
++++ b/filemanager/App/src/CFileManagerMainView.cpp
+@@ -207,6 +207,16 @@ void CFileManagerMainView::DynInitMenuPaneL(
+ void CFileManagerMainView::MainMenuFilteringL( CEikMenuPane& aMenuPane )
+     {
+     RemoteDriveCommonFilteringL( aMenuPane );
++    // FP_Symbian: the main view offered Map new drive and Help whatever the features (no remote storage
++    // framework and no help application in this build)
++    if ( !FeatureManager().IsRemoteStorageFwSupported() )
++        {
++        aMenuPane.SetItemDimmed( EFileManagerRemoveDrivesMapDrive, ETrue );
++        }
++    if ( !FeatureManager().IsHelpSupported() )
++        {
++        aMenuPane.SetItemDimmed( EAknCmdHelp, ETrue );
++        }
+ 
+     if ( !iContainer->ListBoxNumberOfItems() )
+         {
+--- a/filemanager/App/src/CFileManagerViewBase.cpp
++++ b/filemanager/App/src/CFileManagerViewBase.cpp
+@@ -68,6 +68,7 @@
+ #include <e32property.h>
+ #include <caf/caf.h>
+ #include <drmagents.h>
++#include <DocumentHandler.h>  // FP_Symbian: a new file is opened at once
+ 
+ using namespace conn;
+ 
+@@ -76,7 +77,9 @@ const TUint KMessageSize = 1024;
+ const TUint KMaxPercentage = 100;
+ const TUint KProgressBarUpdateInterval = 1000000; // microseconds
+ const TUint KDriveLetterSize = 1;
+-const TUint KRefreshProgressStartDelay = 1000000; // microseconds
++// FP_Symbian (2026-12-07): 2.5 s, not 1 s: a folder of the card (and C:, an image on it) takes about a second to
++// read, and the wait note came and went at nearly every step: the flicker in File manager on the phone
++const TUint KRefreshProgressStartDelay = 2500000; // microseconds
+ const TInt KFmgrMSK = 3;
+ const TInt KEstimateUpperLimit = 90; // User selectable continuation
+ const TInt KEstimateLowerLimit = 10; // Backup will be interrupted
+@@ -409,6 +412,14 @@ void CFileManagerViewBase::HandleCommandL( TInt aCommand )
+             CmdFindL();
+             break;
+             }
++        case EFpSymNewText:     // FP_Symbian: Options > New file
++        case EFpSymNewWriter:
++        case EFpSymNewCalc:
++            {
++            FpSymNewFileL( aCommand );
++            break;
++            }
++        case EFileManagerDetails: // FP_Symbian: Details has no sub-menu; FALLTHROUGH
+         case EFileManagerFileDetails: // FALLTHROUGH
+         case EFileManagerFolderDetails: // FALLTHROUGH
+         case EFileManagerViewInfo:
+@@ -900,6 +911,95 @@ void CFileManagerViewBase::CmdNewFolderL()
+     CleanupStack::PopAndDestroy( folderNameBuf );
+     }
+ 
++// -----------------------------------------------------------------------------
++// CFileManagerViewBase::FpSymNewFileL (FP_Symbian, 2026-12-07)
++// Options > New file: a name, then an empty text file, or a copy of the empty Writer document or Calc spreadsheet
++// on Z: (apply.sh writes them), in the current folder; then the file is opened in its application (our
++// CDocumentHandler: Notepad's editor, or Documents)
++// -----------------------------------------------------------------------------
++//
++void CFileManagerViewBase::FpSymNewFileL( TInt aCommand )
++    {
++    if ( DriveReadOnlyMmcL( iEngine.CurrentDirectory() ) )
++        {
++        return;
++        }
++    if ( !iEngine.EnoughSpaceL( iEngine.CurrentDirectory(), 0, MFileManagerProcessObserver::ENoProcess ) )
++        {
++        User::Leave( KErrDiskFull );
++        }
++    _LIT( KTemplateWriter, "z:\\resource\\fpsym\\new.docx" );
++    _LIT( KTemplateCalc, "z:\\resource\\fpsym\\new.xlsx" );
++    TPtrC base( _L("Text") );
++    TPtrC ext( _L(".txt") );
++    TPtrC from( KNullDesC );
++    if ( aCommand == EFpSymNewWriter )
++        {
++        base.Set( _L("Document") );
++        ext.Set( _L(".docx") );
++        from.Set( KTemplateWriter );
++        }
++    else if ( aCommand == EFpSymNewCalc )
++        {
++        base.Set( _L("Spreadsheet") );
++        ext.Set( _L(".xlsx") );
++        from.Set( KTemplateCalc );
++        }
++    RFs& fs( iEikonEnv->FsSession() );
++    // a name that is not taken yet: Document.docx, Document(01).docx, ...
++    HBufC* pathBuf = HBufC::NewLC( KMaxFileName );
++    TPtr path( pathBuf->Des() );
++    for ( TInt i = 0; i < 100; ++i )
++        {
++        path.Copy( iEngine.CurrentDirectory() );
++        path.Append( base );
++        if ( i )
++            {
++            path.Append( '(' );
++            path.AppendNumFixedWidth( i, EDecimal, 2 );
++            path.Append( ')' );
++            }
++        path.Append( ext );
++        if ( !BaflUtils::FileExists( fs, path ) )
++            {
++            break;
++            }
++        }
++    HBufC* nameBuf = HBufC::NewLC( KMaxFileName );
++    TPtr name( nameBuf->Des() );
++    name.Copy( TParsePtrC( path ).NameAndExt() );
++    TBool ok( EFalse );
++    DenyDirectoryRefresh( ETrue );
++    TRAPD( err, ok = FileManagerDlgUtils::ShowFileNameQueryL(
++        R_QTN_FLDR_ITEM_NAME_PRMPT, path, name, iEngine ) );
++    DenyDirectoryRefresh( EFalse );
++    User::LeaveIfError( err );
++    if ( ok )
++        {
++        path.Copy( iEngine.CurrentDirectory() );
++        path.Append( name );
++        if ( from.Length() )
++            {
++            User::LeaveIfError( BaflUtils::CopyFile( fs, from, path ) );
++            fs.SetAtt( path, 0, KEntryAttReadOnly );   // a copy from Z: is read-only
++            }
++        else
++            {
++            RFile file;
++            User::LeaveIfError( file.Replace( fs, path, EFileWrite ) );
++            file.Close();
++            }
++        iEngine.SetObserver( this );
++        iEngine.RefreshDirectory();
++        CDocumentHandler* handler = CDocumentHandler::NewLC();
++        TDataType type;
++        handler->OpenFileL( path, type );
++        CleanupStack::PopAndDestroy( handler );
++        }
++    CleanupStack::PopAndDestroy( nameBuf );
++    CleanupStack::PopAndDestroy( pathBuf );
++    }
++
+ // -----------------------------------------------------------------------------
+ // CFileManagerViewBase::CmdToggleMarkL
+ // 
+@@ -3683,6 +3783,13 @@ void CFileManagerViewBase::ContextSensitiveMenuFilteringL( CEikMenuPane& aMenuPa
+             aMenuPane.SetItemDimmed( EFileManagerMemoryStorageFormat, ETrue );
+             }
+         }
++    // FP_Symbian: New folder is on this menu now (it was Organise's only item): dimmed where Organise is, and where
++    // Organise > New folder was (OrganiseMenuFilteringL)
++    if ( aMenuPane.ItemData( EFileManagerOrganise ).iFlags & EEikMenuItemDimmed )
++        {
++        aMenuPane.SetItemDimmed( EFileManagerNewFolder, ETrue );
++        }
++    OrganiseMenuFilteringL( aMenuPane );
+     }
+ 
+ // -----------------------------------------------------------------------------
+--- a/filemanager/Engine/inc/CFileManagerIRReceiver.h
++++ b/filemanager/Engine/inc/CFileManagerIRReceiver.h
+@@ -22,7 +22,13 @@
+ 
+ // INCLUDES
+ #include <e32base.h>
++// FP_Symbian: no IR/OBEX in the build, so the receiver is a stub (CFileManagerIRReceiver.cpp)
++#define FPSYM_NO_IR
++#ifndef FPSYM_NO_IR
+ #include <obex.h>
++#else
++#include <f32file.h>
++#endif
+ 
+ // FORWARD DECLARATIONS
+ class CObexServer;
+@@ -37,8 +43,11 @@ class CFileManagerEngine;
+ *  @lib FileManagerEngine.lib
+ *  @since 2.0
+ */
+-NONSHARABLE_CLASS(CFileManagerIRReceiver) : public CBase,
++NONSHARABLE_CLASS(CFileManagerIRReceiver) : public CBase
++#ifndef FPSYM_NO_IR
++                                            ,
+                                             public MObexServerNotify
++#endif
+     {
+     public:
+ 
+@@ -67,6 +76,7 @@ NONSHARABLE_CLASS(CFileManagerIRReceiver) : public CBase,
+          */
+         IMPORT_C void StopReceiving();
+ 
++#ifndef FPSYM_NO_IR
+     public: // From MObexServerNotify
+         /**
+          * @see MObexServerNotify
+@@ -127,6 +137,7 @@ NONSHARABLE_CLASS(CFileManagerIRReceiver) : public CBase,
+          * @see MObexServerNotify
+          */
+         void AbortIndication ();  
++#endif
+     private:
+         /**
+         * C++ default constructor.
+--- a/filemanager/Engine/src/CFileManagerDocHandler.cpp
++++ b/filemanager/Engine/src/CFileManagerDocHandler.cpp
+@@ -251,8 +251,10 @@ void CFileManagerDocHandler::OpenShareableFileL(
+     User::LeaveIfError( err );
+     User::LeaveIfError( err2 );
+ 
+-    iEngine.EmbeddedAppStatus( ETrue );
+-    iEmbeddedAppOpen = ETrue;
++    // FP_Symbian: the document handler (apps/commonuisubst) starts the application in its own window, not embedded,
++    // and never reports its exit: marked open, File manager ignored every later open
++    // iEngine.EmbeddedAppStatus( ETrue );
++    // iEmbeddedAppOpen = ETrue;
+     }
+ 
+ // -----------------------------------------------------------------------------
+--- a/filemanager/Engine/src/CFileManagerFeatureManager.cpp
++++ b/filemanager/Engine/src/CFileManagerFeatureManager.cpp
+@@ -56,6 +56,11 @@ void CFileManagerFeatureManager::ConstructL()
+         ( FeatureManager::FeatureSupported( KFeatureIdMmcHotswap ) &&
+           FeatureManager::FeatureSupported( KFeatureIdMmcEject ) );
+     FeatureManager::UnInitializeLib();
++    // FP_Symbian: no help application, no IR and no remote storage framework in this build, whatever the feature
++    // manager says: their menu items (Help, Receive via infrared, Map new drive) are not offered
++    iHelpSupported = EFalse;
++    iIrdaSupported = EFalse;
++    iRemoteStorageFwSupported = EFalse;
+ 
+     iEmbedded = CEikonEnv::Static()->StartedAsServerApp();
+ 
+--- a/filemanager/Engine/src/CFileManagerIRReceiver.cpp
++++ b/filemanager/Engine/src/CFileManagerIRReceiver.cpp
+@@ -17,6 +17,8 @@
+ 
+ 
+ // INCLUDE FILES
++#include "CFileManagerIRReceiver.h"
++#ifndef FPSYM_NO_IR
+ #include <obex.h>
+ #include "CFileManagerIRReceiver.h"
+ #include "MFileManagerProcessObserver.h"
+@@ -602,3 +604,29 @@ void CFileManagerIRReceiver::CloseConnection()
+     }
+ 
+ //  End of File  
++#else // FPSYM_NO_IR
++// FP_Symbian: the phone has no IR port and the build no OBEX, so receiving over IR is not supported
++
++EXPORT_C CFileManagerIRReceiver* CFileManagerIRReceiver::NewL(
++        MFileManagerProcessObserver& /*aObserver*/,
++        const TDesC& /*aPath*/,
++        CFileManagerEngine& /*aEngine*/ )
++    {
++    User::Leave( KErrNotSupported );
++    return NULL;
++    }
++
++EXPORT_C CFileManagerIRReceiver::~CFileManagerIRReceiver()
++    {
++    }
++
++EXPORT_C void CFileManagerIRReceiver::ReceiveFileL()
++    {
++    User::Leave( KErrNotSupported );
++    }
++
++EXPORT_C void CFileManagerIRReceiver::StopReceiving()
++    {
++    }
++
++#endif // FPSYM_NO_IR
+--- a/filemanager/Engine/src/CFileManagerItemFilter.cpp
++++ b/filemanager/Engine/src/CFileManagerItemFilter.cpp
+@@ -108,6 +108,9 @@ TBool CFileManagerItemFilter::FilterItemL(
+                 {
+                 case EFileManagerBackupAction:
+                     {
++                    // FP_Symbian (2026-12-07, the user): no Backup row: this build has no backup engine (backup
++                    // and restore say "not supported", CFileManagerRemovableDriveHandler)
++                    return EFalse;
+                     // Disable backup in embedded mode, because it messes up 
+                     // backup and restore operations since embedded apps are closed.
+                     // Disable backup also if there is no ejectable drive existing. 
+--- a/filemanager/Engine/src/CFileManagerRemoteDriveHandler.cpp
++++ b/filemanager/Engine/src/CFileManagerRemoteDriveHandler.cpp
+@@ -18,7 +18,11 @@
+ 
+ 
+ // INCLUDES
++// FP_Symbian: no remote storage framework (rsfw) in the build, so there are never remote drives
++#define FPSYM_NO_RSFW
++#ifndef FPSYM_NO_RSFW
+ #include <rsfwmountman.h>
++#endif
+ #include "CFileManagerRemoteDriveHandler.h"
+ #include "CGflmNavigatorModel.h"
+ #include "CFileManagerEngine.h"
+@@ -28,6 +32,7 @@
+ #include "CFileManagerFeatureManager.h"
+ 
+ 
++#ifndef FPSYM_NO_RSFW
+ // ======== MEMBER FUNCTIONS ========
+ 
+ // ---------------------------------------------------------------------------
+@@ -250,3 +255,64 @@ void CFileManagerRemoteDriveHandler::CancelTransfer(
+     }
+ 
+ //  End of File  
++#else // FPSYM_NO_RSFW
++
++CFileManagerRemoteDriveHandler::CFileManagerRemoteDriveHandler(
++        CFileManagerEngine& aEngine,
++        CFileManagerUtils& aUtils ) :
++    iEngine( aEngine ),
++    iUtils( aUtils )
++    {
++    }
++
++CFileManagerRemoteDriveHandler* CFileManagerRemoteDriveHandler::NewL(
++        CFileManagerEngine& aEngine,
++        CFileManagerUtils& aUtils )
++    {
++    return new (ELeave) CFileManagerRemoteDriveHandler( aEngine, aUtils );
++    }
++
++CFileManagerRemoteDriveHandler::~CFileManagerRemoteDriveHandler()
++    {
++    }
++
++void CFileManagerRemoteDriveHandler::ConstructL()
++    {
++    }
++
++TBool CFileManagerRemoteDriveHandler::IsConnected( const TInt /*aDrive*/ )
++    {
++    return EFalse;
++    }
++
++TInt CFileManagerRemoteDriveHandler::SetConnection( TInt /*aDrive*/, TBool /*aConnect*/ )
++    {
++    return KErrNone;
++    }
++
++TInt CFileManagerRemoteDriveHandler::DeleteSettings( const TInt /*aDrive*/ )
++    {
++    return KErrNone;
++    }
++
++void CFileManagerRemoteDriveHandler::PropertyChangedL(
++    const TUid& /*aCategory*/, const TUint /*aKey*/ )
++    {
++    iEngine.DriveAddedOrChangedL();
++    }
++
++TInt CFileManagerRemoteDriveHandler::RefreshDirectory( const TDesC& /*aFullPath*/ )
++    {
++    return KErrNone;
++    }
++
++TBool CFileManagerRemoteDriveHandler::HasAppRemoteDriveSupport( TUid /*aUid*/ )
++    {
++    return EFalse;
++    }
++
++void CFileManagerRemoteDriveHandler::CancelTransfer( const TDesC& /*aFullPath*/ )
++    {
++    }
++
++#endif // FPSYM_NO_RSFW
+--- a/filemanager/Engine/src/CFileManagerRemovableDriveHandler.cpp
++++ b/filemanager/Engine/src/CFileManagerRemovableDriveHandler.cpp
+@@ -111,7 +111,8 @@ CFileManagerRemovableDriveHandler::CFileManagerRemovableDriveHandler(
+ void CFileManagerRemovableDriveHandler::ConstructL()
+     {
+     CActiveScheduler::Add( this );
+-    iBkupEngine = CMMCScBkupEngine::NewL( iFs );
++    // FP_Symbian: the backup engine needs the secure backup server, which the build does not have. Without it
++    // backup and restore report "not supported" and there are no backups to list (iBkupEngine stays NULL)
+     PublishBurStatus( EFileManagerBkupStatusUnset );
+     }
+ 
+@@ -494,7 +495,10 @@ void CFileManagerRemovableDriveHandler::CancelProcess()
+         case MFileManagerProcessObserver::ESchBackupProcess:
+             {
+             PublishBurStatus( EFileManagerBkupStatusUnset );
+-            iBkupEngine->CancelOperation();
++            if ( iBkupEngine )
++                {
++                iBkupEngine->CancelOperation();
++                }
+             break;
+             }
+         default:
+@@ -511,6 +515,10 @@ void CFileManagerRemovableDriveHandler::CancelProcess()
+ TBool CFileManagerRemovableDriveHandler::BackupFileExistsL(
+         const TInt /*aDrive*/ )
+     {
++    if ( !iBkupEngine ) // FP_Symbian: no backup engine (no secure backup server in the build)
++        {
++        return EFalse;
++        }
+     HBufC* backupFile = BackupFileNameLC( ETrue );
+     TBool ret( iBkupEngine->ValidArchiveForRestore( *backupFile ) );
+     CleanupStack::PopAndDestroy( backupFile );
+@@ -529,6 +537,10 @@ void CFileManagerRemovableDriveHandler::StartBackupL(
+         {
+         User::Leave( KErrNotSupported );
+         }
++    if ( !iBkupEngine ) // FP_Symbian: no backup engine (no secure backup server in the build)
++        {
++        User::Leave( KErrNotSupported );
++        }
+ 
+     CCoeEnv* coeEnv = CCoeEnv::Static();
+ 
+@@ -609,6 +621,10 @@ void CFileManagerRemovableDriveHandler::StartBackupL(
+ //  
+ void CFileManagerRemovableDriveHandler::StartRestoreL()
+     {
++    if ( !iBkupEngine ) // FP_Symbian: no backup engine (no secure backup server in the build)
++        {
++        User::Leave( KErrNotSupported );
++        }
+     TBool diskFull( SysUtil::DiskSpaceBelowCriticalLevelL(
+         &iFs, 0, KFmgrSystemDrive ) );
+     if ( diskFull )
+@@ -738,6 +754,11 @@ void CFileManagerRemovableDriveHandler::GetRestoreInfoArrayL(
+         RArray< CFileManagerRestoreSettings::TInfo >& aArray,
+         const TInt aDrive )
+     {
++    if ( !iBkupEngine ) // FP_Symbian: no backup engine (no secure backup server in the build)
++        {
++        aArray.Reset();
++        return;
++        }
+     
+     CleanupClosePushL( aArray );
+     
+@@ -1240,6 +1261,10 @@ void CFileManagerRemovableDriveHandler::ListArchivesL(
+         const CFileManagerBackupSettings& aBackupSettings )
+     {
+     aArchives.ResetAndDestroy();
++    if ( !iBkupEngine ) // FP_Symbian: no backup engine (no secure backup server in the build)
++        {
++        return;
++        }
+     TResourceReader driveReader;
+     CCoeEnv::Static()->CreateResourceReaderLC(
+         driveReader,
+--- a/filemanager/Engine/src/CFileManagerUtils.cpp
++++ b/filemanager/Engine/src/CFileManagerUtils.cpp
+@@ -187,8 +187,9 @@ TBool CFileManagerUtils::IsForwardLockedFile( const TDesC& aFullPath )
+         TRAPD( err, iCommonContentPolicy = CCommonContentPolicy::NewL() );
+         if ( err != KErrNone )
+             {
+-            _LIT( KReason, "No Common Content Policy" );
+-            User::Panic( KReason, err );
++            // FP_Symbian: no content policy (CommonUI's, our stand-in has none): no file is forward locked
++            iCommonContentPolicy = NULL;
++            return EFalse;
+             }
+         }
+ 
+@@ -214,7 +215,8 @@ TBool CFileManagerUtils::IsDrmProtectedFileL( const TDesC& aFullPath ) const
+         {
+         return EFalse; // Partial DRM is used
+         }
+-#if 0
++// FP_Symbian: no DRM agents in the build (drmutility is a stub), so the file extension decides, as below
++#if 1
+     // Check from file extension, this is the fastest possible check
+     _LIT( KOdfExt, ".odf" );
+     _LIT( KDcfExt, ".dcf" );
+--- a/filemanager/View/src/CFileManagerFullOmaDrmInfo.cpp
++++ b/filemanager/View/src/CFileManagerFullOmaDrmInfo.cpp
+@@ -975,6 +975,10 @@ void CFileManagerFullOmaDrmInfo::ViewDetailsL(
+         const TDesC& aFileName,
+         DRM::CDrmUiHandling* aUiHandling )
+     {
++    if ( !aUiHandling ) // FP_Symbian: no DRM UI handling (CFileManagerInfoPopup)
++        {
++        return;
++        }
+     RFs fs;
+     User::LeaveIfError( fs.Connect() );
+     CleanupClosePushL( fs );
+--- a/filemanager/View/src/CFileManagerInfoPopup.cpp
++++ b/filemanager/View/src/CFileManagerInfoPopup.cpp
+@@ -186,7 +186,8 @@ CFileManagerInfoPopup* CFileManagerInfoPopup::NewL(
+ //
+ void CFileManagerInfoPopup::ConstructL()
+     {
+-    iUiHandling = DRM::CDrmUiHandling::NewL();
++    // FP_Symbian: no DRM UI handling in the build (a stub); only the OMA DRM details use it, with NULL
++    // they show no rights (CFileManagerFullOmaDrmInfo)
+     
+     CFileManagerPopupBase::ConstructL();
+     }
+--- a/filemanager/group/FileManager.mmp
++++ b/filemanager/group/FileManager.mmp
+@@ -93,6 +93,7 @@ LIBRARY         eikdlg.lib
+ #endif // RD_FILE_MANAGER_BACKUP
+ LIBRARY         caf.lib
+ LIBRARY         commonui.lib
++LIBRARY         apmime.lib  // FP_Symbian: TDataType, for Options > New file (FpSymNewFileL)
+ LIBRARY         servicehandler.lib
+ LIBRARY         platformenv.lib
+ LIBRARY	        ssmcmn.lib // state manager
+--- a/filesystemuis/memscaneng/serversrc/msengregistryscanner.cpp
++++ b/filesystemuis/memscaneng/serversrc/msengregistryscanner.cpp
+@@ -129,6 +129,12 @@ CMsengScannerBase::TStepResult CMsengRegistryScanner::PerformStepL()
+ // ---------------------------------------------------------------------------
+ void CMsengRegistryScanner::ScanSisRegistryL()
+     {
++    // FP_Symbian: no SIS registry in this build (our installer keeps none), so there is nothing to count here;
++    // the installed applications' files are counted by the file scan
++    if ( ETrue )
++        {
++        return;
++        }
+     Swi::RSisRegistrySession regSession;
+     CleanupClosePushL(regSession);
+     User::LeaveIfError( regSession.Connect() );

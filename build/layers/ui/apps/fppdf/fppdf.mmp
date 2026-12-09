@@ -5,7 +5,7 @@ UID             0x100039CE 0xE0FB0062
 VENDORID        0
 CAPABILITY      None
 EPOCSTACKSIZE   0x5000
-EPOCHEAPSIZE    0x1000 0x400000
+EPOCHEAPSIZE    0x1000 0x1000000
 SOURCEPATH      .
 SOURCE          fppdf.cpp
 USERINCLUDE     . ../common
@@ -13,7 +13,13 @@ APP_LAYER_SYSTEMINCLUDE
 MW_LAYER_SYSTEMINCLUDE_SYMBIAN
 OS_LAYER_SYSTEMINCLUDE_SYMBIAN
 SYSTEMINCLUDE   ../../oss.FCL.sf.mw.appsupport/appfw/apparchitecture/inc
+LIBRARY         apgrfx.lib  // CApaWindowGroupName
 LIBRARY         euser.lib efsrv.lib apparc.lib cone.lib eikcore.lib avkon.lib ws32.lib gdi.lib bafl.lib fbscli.lib hal.lib
+LIBRARY         eikdlg.lib eikctl.lib eikcoctl.lib aknskins.lib imageconversion.lib
+START RESOURCE  fppdf.rss
+HEADER
+TARGETPATH      \resource\apps
+END
 START RESOURCE  fppdf_reg.rss
 TARGETPATH      \private\10003a3f\apps
 END

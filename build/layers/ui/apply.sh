@@ -209,6 +209,19 @@ PYARC
 python3 "$HERE/emitter_typeinfo.py" emitter/build_mmp.py || { echo "ui layer: emitter_typeinfo failed" >&2; exit 1; }
 mkdir -p toolchain/shims_ui
 cp -r "$HERE"/shims/. toolchain/shims_ui/
+# the N8 headers in shims/inc keep their own names (SendUi.h, CMessageData.h ...) and the sources that include them
+# write some in lower case (<sendui.h>): a lower-case link beside each (the volume tells case apart; 2026-12-07)
+# Headers only (.h, .hrh, .inl): a .rsg here is a mixed-case name over the resource compiler's lower-case file in
+# .epoc32/include, and a link by the lower-case name made it include itself (2026-12-07, FULL=1: the PNG and JPEG
+# codecs); such links left by earlier builds go first
+for _l in toolchain/shims_ui/inc/*.rsg; do
+	[ -L "$_l" ] && rm -f "$_l"
+done
+for _h in toolchain/shims_ui/inc/*.h toolchain/shims_ui/inc/*.hrh toolchain/shims_ui/inc/*.inl; do
+	[ -e "$_h" ] || continue
+	_l="toolchain/shims_ui/inc/$(basename "$_h" | tr 'A-Z' 'a-z')"
+	[ -e "$_l" ] || ln -s "$(basename "$_h")" "$_l"
+done
 
 # emitter/mmp.py: the UI packages' sources (and their .rss, tools/rsc.py asks the same function) are preprocessed
 # under the S60 product variant, shims/fpsym_variant.hrh, the way the SF platform build did (bldvariant.hrh).
@@ -252,7 +265,10 @@ t = t.replace(old_c, "step components bash toolchain/shims_ui/mmp_watchdog.sh $B
 old_r = "step resources python3 emitter/build_mmp.py --rsc $KEYS"
 if t.count(old_r) != 1:
     sys.exit(f"ui layer: {p} is not the expected build-steps.sh (resources)")
-t = t.replace(old_r, "step resources-avkon python3 emitter/build_mmp.py --rsc avkon\n"
+# On a fresh volume avkon.rss itself stops at <eikctl.rsg> (2026-12-07, FULL=1): a first pass over every resource that
+# keeps going past failures writes the headers there are, then avkon's, then all again
+t = t.replace(old_r, "step resources-first sh -c \"python3 emitter/build_mmp.py --rsc $KEYS || true\"\n"
+              "step resources-avkon python3 emitter/build_mmp.py --rsc avkon\n"
               "step resources python3 emitter/build_mmp.py --rsc $KEYS")
 open(p, "w").write(t)
 print(f"ui layer: {p}: rsc_only components -> resources step only; components step under mmp_watchdog.sh")
@@ -296,16 +312,34 @@ A = "src/oss.FCL.sf.mw.classicui/uifw/AvKon/group"
 new = old + ("step ui-mbg python3 toolchain/shims_ui/mkmbg.py .epoc32/include"
              f" {A}/Iconlist.txt avkon.mbg {A}/Iconlist2.txt callstatus.mbg"
              f" {A}/Iconlist3.txt aknmemorycardui.mbg {A}/smileyiconlist2.txt smiley.mbg\n"
+             # the icon-id headers of S60's Settings (GS) and About, from their bld.infs' mifconv extensions (2026-12-05)
+             "step ui-mbg-gs python3 toolchain/shims_ui/mkmbg.py --bldinf .epoc32/include"
+             + "".join(f" src/oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/{d}/bld.inf"
+                       for d in ("GSFramework", "GSGenPlugin", "GSPrslnPlugin", "GSAppsPlugin", "GSAdminPlugin",
+                                 "GSDeviceManagementPlugin"))
+             + " src/oss.FCL.sf.app.utils/extras/about/group/bld.inf"
+             + " src/oss.FCL.sf.app.utils/extras/about/aboutgsplugin/group/bld.inf"
+             + " src/oss.FCL.sf.mw.inputmethods/textinput/GSLangPlugin/bld.inf\n"
+             # the S60 applications' (Calculator, Notepad, File Browser; 2026-12-06): s60apps.py
+             "step ui-mbg-apps python3 /fpsym/layers/ui/s60apps.py mbg .epoc32/include\n"
              # NeoSymbian's tools (build/third_party/neosymbian, Apache-2.0), unchanged, run from the volume's root as in
              # their build: Avkon's icon file (every avkon.mbg id, transparent placeholders and a few drawn), and the
              # default skin package compiled with Nokia's own skin descriptor compiler, built for the host from the
              # release (items without artwork dropped). Without a skin the skin server leaves its shared chunk
              # uninitialised; without the icon file every Avkon icon lookup leaves.
              "step ui-icons python3 /fpsym/third_party/neosymbian/tools/mif.py\n"
-             # the skin: skin_gen.py run by our skin/fpskin.py, which adds our artwork for the S60 look's items
-             "step ui-skin python3 /fpsym/layers/ui/skin/fpskin.py\n")
+             # and our notes' and queries' pictures in it, over NeoSymbian's discs (skin/fpavkon.py, 2026-12-06)
+             "step ui-icons-fp python3 /fpsym/layers/ui/skin/fpavkon.py\n"
+             # the skin: skin_gen.py run by our skin/fpskin.py, which adds our artwork for the S60 look's items. The skin
+             # compiler's build includes bldvariant.hrh, which names ProductVariant.hrh: exported in lower case only, and
+             # the casefix step that adds the mixed-case name comes later (2026-12-07: a FULL=1 build stopped here)
+             "step ui-skin-case sh -c '[ -e .epoc32/include/ProductVariant.hrh ] || "
+             "ln -s productvariant.hrh .epoc32/include/ProductVariant.hrh'\n"
+             "step ui-skin python3 /fpsym/layers/ui/skin/fpskin.py\n"
+             # and the dark skin, a second package (Settings > Display > Dark mode, 2026-12-06)
+             "step ui-skin-dark python3 /fpsym/layers/ui/skin/fpskin.py --dark\n")
 open(p, "w").write(t.replace(old, new))
-print(f"ui layer: {p}: + steps ui-mbg, ui-icons, ui-skin")
+print(f"ui layer: {p}: + steps ui-mbg, ui-icons, ui-skin, ui-skin-dark")
 PY
 # the FEP framework's repository (0x10272618): the release's, with a default FEP and its "on" state. CONE loads the FEP
 # named there into every application (CCoeEnv::EnsureCorrectFepIsLoadedL); the release names none, so each app's FEP
@@ -367,6 +401,10 @@ add = ("    --data 'Private\\10202be9\\10272618.txt=toolchain/shims_ui/10272618.
        "    --data 'private\\10207114\\import\\101f84b9\\series60skin.skn=emitter/skin/series60skin.skn' \\\n"
        "    --data 'private\\10207114\\import\\101f84b9\\series60skin.mif=emitter/skin/series60skin.mif' \\\n"
        "    --data 'private\\10207114\\import\\101f84b9\\series60skin.mbm=emitter/skin/series60skin.mbm' \\\n"
+       # the dark skin package (the ui-skin-dark step; apps/fpgsplugin switches to it)
+       "    --data 'private\\10207114\\import\\e0fb008f\\series60skin.skn=emitter/skin_dark/series60skin.skn' \\\n"
+       "    --data 'private\\10207114\\import\\e0fb008f\\series60skin.mif=emitter/skin_dark/series60skin.mif' \\\n"
+       "    --data 'private\\10207114\\import\\e0fb008f\\series60skin.mbm=emitter/skin_dark/series60skin.mbm' \\\n"
        # BAFL's system sounds: the release's .cre (its .txt has CRLF line ends converted inside UTF-16: corrupt)
        "    --data 'Private\\10202be9\\100048aa.cre=src/oss.FCL.sf.os.ossrv/lowlevellibsandfws/apputils/group/100048aa.cre' \\\n")
 open(p, "w").write(t.replace(old, add + old))
@@ -426,11 +464,43 @@ subprocess.run(["python3", "/fpsym/layers/ui/menu/fpmenuicons.py", "toolchain/sh
                 "--each", "toolchain/shims_ui"], check=True)
 zfiles["resource\\apps\\fpmenuicons.mif"] = "toolchain/shims_ui/fpmenuicons.mif"
 # and each of them alone, for the applications' own registrations (apps/<app>/<app>_loc.rss: name and icon in apparc)
-for _icon in ("files", "notepad", "documents", "calculator", "clock", "pdf", "snake", "sysinfo", "java", "gallery"):
+for _icon in ("files", "notepad", "documents", "clock", "pdf", "snake", "sysinfo", "java", "gallery"):
     zfiles["resource\\apps\\fp_" + _icon + ".mif"] = "toolchain/shims_ui/fp_" + _icon + ".mif"
 # the menu itself (matrixmenu, "Menu"): its registration names \resource\apps\matrixmenu.mif, which the release
 # makes from SVG and this build did not have: Active applications showed it as an empty square (2026-12-03)
 zfiles["resource\\apps\\matrixmenu.mif"] = "toolchain/shims_ui/fp_applications.mif"
+# S60's Settings (GS) and About: the icon files their sources open (z:gsfwicon.mbm and the like; an id from 16384 on is
+# read from the .mif of the same name), which the release makes with mifconv from artwork it does not have. Without
+# them every plug-in's icon left, and the default icon too (2026-12-05). Our own drawings, an id count per bld.inf
+import importlib.util
+_spec = importlib.util.spec_from_file_location("fpmenuicons", "/fpsym/layers/ui/menu/fpmenuicons.py")
+_fpm = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_fpm)
+_tiles = {name: _fpm.draw(top, bottom, picto) for name, top, bottom, picto in _fpm.ICONS}
+for _mif, _icon, _count in (("gsfwicon", "settings", 2), ("gsgenplugin", "settings", 1),
+                            ("gsprslnplugin", "settings", 1), ("gsappsplugin", "applications", 2),
+                            ("gsadminplugin", "settings", 1), ("gsdevicemanagementplugin", "settings", 1),
+                            ("aboutgsplugin", "sysinfo", 1), ("about", "sysinfo", 2), ("gslangplugin", "settings", 1)):
+    _fpm.write_mif("toolchain/shims_ui/" + _mif + ".mif", [_tiles[_icon]] * _count)
+    zfiles["resource\\apps\\" + _mif + ".mif"] = "toolchain/shims_ui/" + _mif + ".mif"
+# About's Settings plug-in opens its texts from \resource\plugins (KDC_ECOM_RESOURCE_DIR); its mmp names no TARGETPATH
+# for them, and this build put them in \resource\apps: the plug-in's construction left, and About was not in Device
+# management (2026-12-06)
+zfiles["resource\\plugins\\aboutgspluginrsc.rsc"] = "emitter/rsc/resource/apps/aboutgspluginrsc.rsc"
+# ... and its Hebrew one beside it (fpi18n.py writes it before the ROM is made): BaflUtils::NearestLanguageFile looks
+# for the .r57 in the folder of the .rsc it is given, and Settings showed "About" in English (the phone, 2026-12-07)
+zfiles["resource\\plugins\\aboutgspluginrsc.r57"] = "emitter/rsc/resource/apps/aboutgspluginrsc.r57"
+# the S60 applications from the release (components_ui.py, 2026-12-06): their icon files (s60apps.py), and Notepad's
+# secure database policy (DBMS: the notes are in SECURE[101F8878]; without the policy the database is not opened).
+# The policy is the release's own compiled file (binary in the N8 release's licenses.tsv, beside its source text)
+subprocess.run(["python3", "/fpsym/layers/ui/s60apps.py", "mif", "toolchain/shims_ui/s60apps"], check=True)
+for _mif in sorted(os.listdir("toolchain/shims_ui/s60apps")):
+    zfiles["resource\\apps\\" + _mif] = "toolchain/shims_ui/s60apps/" + _mif
+zfiles["private\\100012a5\\policy\\101f8878.spd"] = "src/n8.app.organizer/organizer/notepad/notepad1/DBMS/101F8878.SPD"
+# the empty Writer document and Calc spreadsheet for File manager's Options > New file (mktemplates.py)
+subprocess.run(["python3", "/fpsym/layers/ui/mktemplates.py", "toolchain/shims_ui/templates"], check=True)
+for _t in ("new.docx", "new.xlsx"):
+    zfiles["resource\\fpsym\\" + _t] = "toolchain/shims_ui/templates/" + _t
 # ClearlyU (the Hebrew font) as a plain file: fbserv scans only \resource\fonts, so the XIP-ROM font path never sees
 # it here. FP Word copies it to C:\resource\fpfonts when a C: made before it lacks it (the phone's card C.IMG)
 # The system font: DejaVu Sans Condensed, regular and bold (FreeType, components_ui.py "freetype"), in
@@ -445,6 +515,10 @@ zfiles["resource\\fonts\\dejavusanscondensed-bold.ttf"] = TTF + "DejaVuSansConde
 zfiles["resource\\fonts\\dejavusansmono.ttf"] = TTF + "DejaVuSansMono.ttf"
 zfiles["resource\\fpfonts\\clearlyu.gdr"] = "src/oss.FCL.sf.os.textandloc/textrendering/textformatting/testfont/clearlyu.gdr"
 zfiles["private\\200113dd\\content\\matrixmenudata.xml"] = "/fpsym/layers/ui/menu/matrixmenudata.xml"
+# and the names in it, in English (01, in place of the release's DTD) and Hebrew (57): the Menu Content Service takes
+# <its folder>\\<User::Language()>\\matrixmenudata.dtd (xcfw); without a 57 one the Hebrew menu showed the entities' names
+for _lang in ("01", "57"):
+    zfiles["private\\200113dd\\content\\" + _lang + "\\matrixmenudata.dtd"] = "/fpsym/layers/ui/menu/matrixmenudata_" + _lang + ".dtd"
 add = "".join(f"    --data '{z}={src}' \\\n" for z, src in sorted(zfiles.items()))
 add += (
        # the suite's resource names: CHnMdLocalization reads the .rsg beside the .rsc at run time (menusuites.iby has
@@ -453,7 +527,14 @@ add += (
        "    --data 'Private\\10202be9\\101F8847.txt=toolchain/shims_ui/cenrep/101F8847.txt' \\\n"
        # the keylock configuration (KCRUidLockConf, crml2txt.py): aknoldstylenotif's keylock notifier opens it unguarded
        "    --data 'Private\\10202be9\\10283322.txt=toolchain/shims_ui/cenrep/10283322.txt' \\\n"
-       "    --data 'Private\\10202be9\\20012474.txt=toolchain/shims_ui/20012474.txt' \\\n")
+       "    --data 'Private\\10202be9\\20012474.txt=toolchain/shims_ui/20012474.txt' \\\n"
+       # the Settings application's (KCRUidMiscSettings) and its language plug-in's repositories (crml2txt.py,
+       # 2026-12-06): until now only made, not in the ROM, and the language plug-in's construction left;
+       # File manager's (1020506B, 2026-12-07); S60's Calendar's (2026-12-08): its UI (101F874B), the Calendar
+       # server (10003A5B) and the missed alarm store (2001111B)
+       + "".join(f"    --data 'Private\\10202be9\\{u}.txt=toolchain/shims_ui/cenrep/{u}.txt' \\\n"
+                 for u in ("1000A82B", "101F8780", "101F877C", "1020503B", "101F8763", "101F8770", "1020506B",
+                           "101F874B", "10003A5B", "2001111B")))
 open(p, "w").write(t.replace(old, add + old))
 print(f"ui layer: {p}: + the menu's suites, content and repositories")
 PY
@@ -462,6 +543,11 @@ PY
 # S60_SCR_STYLE_NAMEn from z:\system\data\wsini.ini to pick the layout instance; without it no instance matched and
 # akncapserver.exe panicked CdlEng 7 (ECdlEngPanic_NoInstanceLoaded) (emulator, 2026-11-28). From S60's
 # uiconfig/s60config/src/hw_wsini.ini, without the plug-ins we do not build.
+# ABSOLUTEFADING (2026-12-08), as in hw_wsini.ini: Avkon fades and unfades on the assumption that a window is faded or
+# not; without it the window server counts the requests (CWsClientWindow::SetFaded), CAknSgcClient passes every
+# "fade" on even when the system is faded already, and an "unfade" short of the count left every window faded for
+# good: after Perfmon's start (its "CPU Time not supported" note) the whole screen stayed faded, even after its exit
+# (the phone: "blurred", washed out in the light look; reproduced on the emulator, 2026-12-08).
 python3 - kernel/build_rom.sh <<'PY2'
 import sys
 p = sys.argv[1]
@@ -560,39 +646,27 @@ print(f"ui layer: {p}: + {lines.count('--data')} files of old .sis packages on Z
 PY3
 # the feature manager's ROM feature file (mkfeatures.py says why and what is in it)
 python3 "$HERE/mkfeatures.py" toolchain/shims_ui/features.dat
-# TEMPORARY diagnostic (diag_cdlengine.py says why): trace the CDL engine's SetLocalStateL. The clean copy is in the
-# read-only symbian-2010 (/work); patched again every build
+# clean copies of the files the start-up diagnostics (diag_*.py, removed 2026-12-07: every dialog, soft key, editor,
+# key event and apparc request went to the debug port, which slowed menus and dialogs on the phone) patched in earlier
+# builds: the volume keeps src/ between builds
 CDLENG=src/oss.FCL.sf.mw.uiresources/layouts/cdl/CdlEngine/src/CCdlEngine.cpp
 cp "/work/$CDLENG" "$CDLENG"
-python3 "$HERE/diag_cdlengine.py" "$CDLENG"
-# TEMPORARY diagnostic (diag_apsstart.py says why): name the active object behind apsexe's stray signal. On the
-# volume's copy only, patched again from a clean copy every build
 APSSTART=src/oss.FCL.sf.mw.appsupport/appfw/apparchitecture/apserv/APSSTART.CPP
 cp "/uisrc/oss.FCL.sf.mw.appsupport/appfw/apparchitecture/apserv/APSSTART.CPP" "$APSSTART"
-python3 "$HERE/diag_apsstart.py" "$APSSTART"
-# TEMPORARY diagnostic (diag_eikenv.py says why): trace CEikonEnv's construction. On the volume's copy only; the
-# package sync above restores the file when the pinned commit changes, so it is patched again from a clean copy
-EIKENV=src/oss.FCL.sf.mw.classicui/commonuisupport/uikon/coresrc/EIKENV.CPP
-python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui commonuisupport/uikon/coresrc/EIKENV.CPP
-python3 "$HERE/diag_eikenv.py" "$EIKENV"
-AKNENV=src/oss.FCL.sf.mw.classicui/uifw/AvKon/src/aknenv.cpp
-python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui uifw/AvKon/src/aknenv.cpp
-python3 "$HERE/diag_eikenv.py" "$AKNENV"
-# TEMPORARY diagnostic: the start-up trace (diag_eikenv.py) on eiksrvui, akncapserver and the application UI bases.
-# (The icon and skin work-arounds that were here, patch_noicons.py, are gone: the ROM has Avkon's icon file and a
-# skin package now, NeoSymbian's way.) Volume copies only, from a clean copy every build (neopatch.py)
-for f in uifw/EikStd/srvuisrc/EIKSRVUI.CPP uifw/AknGlobalUI/AknCapServer/src/AknCapServerEntry.cpp; do
+for f in commonuisupport/uikon/coresrc/EIKENV.CPP uifw/AvKon/src/aknenv.cpp uifw/EikStd/srvuisrc/EIKSRVUI.CPP \
+		uifw/AknGlobalUI/AknCapServer/src/AknCapServerEntry.cpp lafagnosticuifoundation/cone/src/COEMAIN.CPP \
+		lafagnosticuifoundation/cone/src/COEFEP.CPP; do
 	python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui "$f"
-	python3 "$HERE/diag_eikenv.py" "src/oss.FCL.sf.mw.classicui/$f"
 done
-# TEMPORARY diagnostic (diag_wsevent.py says why): every key and focus event, in the process that gets it (CONE's
-# CCoeEnv::RunL). Volume copy only, from a clean copy every build
-python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui lafagnosticuifoundation/cone/src/COEMAIN.CPP
-python3 "$HERE/diag_wsevent.py" src/oss.FCL.sf.mw.classicui/lafagnosticuifoundation/cone/src/COEMAIN.CPP
-# TEMPORARY diagnostic (diag_fep.py says why): the FEP loading in CONE
-python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui lafagnosticuifoundation/cone/src/COEFEP.CPP
-python3 "$HERE/diag_fep.py" src/oss.FCL.sf.mw.classicui/lafagnosticuifoundation/cone/src/COEFEP.CPP \
-	src/oss.FCL.sf.mw.classicui/lafagnosticuifoundation/cone/src/COEMAIN.CPP
+# Nokia's Screen grabber and Perfmon (N8, 2026-12-06): their registrations without group_name, so the menu puts them in
+# Applications (with it: a folder of their own that the menu did not show); Perfmon's CPU sampling thread at the lowest
+# priority (patches_fpsym/n8.app.rndtools.patch says why)
+for f in rndtools/perfmon/data/perfmon_reg.rss rndtools/screengrabber/data/screengrabber_reg.rss \
+		rndtools/perfmon/src/perfmon_model.cpp rndtools/screengrabber/src/SGModel.cpp \
+		rndtools/filebrowser/inc/FBFileUtils.h rndtools/filebrowser/src/FBFileUtils.cpp rndtools/filebrowser/src/FBFileOps.cpp \
+		rndtools/filebrowser/data/filebrowser_reg.rss rndtools/filebrowser/src/FBFileListView.cpp; do
+	python3 "$HERE/neopatch.py" n8.app.rndtools "$f"
+done
 # clean copies of the files the removed patch_noicons.py edited in earlier builds (the volume keeps src/ between builds)
 SKINSRV=src/oss.FCL.sf.mw.uiresources/skins/AknSkins/srvsrc/AknsSrv.cpp
 python3 "$HERE/neopatch.py" oss.FCL.sf.mw.uiresources skins/AknSkins/srvsrc/AknsSrv.cpp
@@ -604,7 +678,6 @@ for f in uifw/AvKon/src/AknAppUi.cpp commonuisupport/uikon/coresrc/EIKAPPUI.CPP 
 		uifw/AvKon/src/aknPopupHeadingPane.cpp uifw/AvKon/src/aknmessagequerycontrol.cpp \
 		uifw/EikStd/coctlsrc/EIKEDWIN.CPP uifw/EikStd/coctlsrc/eikcba.cpp; do
 	python3 "$HERE/neopatch.py" oss.FCL.sf.mw.classicui "$f"
-	python3 "$HERE/diag_eikenv.py" "src/oss.FCL.sf.mw.classicui/$f"
 done
 
 # toolchain/shims/surfaceupdateclient_null.cpp (Phorepoc's null Surface Update client): SubmitUpdate, which the screen

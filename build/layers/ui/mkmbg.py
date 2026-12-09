@@ -3,6 +3,11 @@
 FP_Symbian (2026). EPL-1.0.
 
 usage: python3 mkmbg.py <out include dir> <icon list> <header name> [<icon list> <header name> ...]
+       python3 mkmbg.py --bldinf <out include dir> <bld.inf> [<bld.inf> ...]
+
+The second form reads the mifconv extensions of each bld.inf (START EXTENSION s60/mifconv, OPTION HEADERFILE
+<name>.mbg, OPTION SOURCES -c8,8 <icon> -c8,1 <icon> ..., lines continued with "\") and writes each header named by
+HEADERFILE, by the same rule (2026-12-05: S60's Settings and About, docs/s60-ui/stage4-scan.md).
 
 The S60 build ran mifconv on each icon list (bld.inf: START EXTENSION s60/mifconv, OPTION SOURCEFILE / HEADERFILE).
 It wrote two things: the icon file (.mif/.mbm) and a header of ids, e.g. avkon.mbg:
@@ -36,7 +41,31 @@ def entries(path):
         yield stem, has_mask
 
 
-def header(list_path, mbg):
+def bldinf_blocks(path):
+    """(header name, [(icon, has mask)...]) for each mifconv extension of a bld.inf that names a HEADERFILE."""
+    text = open(path, encoding="latin-1").read().replace("\\\r\n", " ").replace("\\\n", " ")
+    for block in text.split("START EXTENSION")[1:]:
+        body = block.split("\nEND", 1)[0]
+        if not body.strip().lower().startswith("s60/mifconv"):
+            continue
+        hdr, icons = None, []
+        for line in body.splitlines():
+            parts = line.split()
+            if len(parts) >= 3 and parts[0].upper() == "OPTION" and parts[1].upper() == "HEADERFILE":
+                hdr = parts[2]
+            elif len(parts) >= 3 and parts[0].upper() == "OPTION" and parts[1].upper() == "SOURCES":
+                opt = ""
+                for tok in parts[2:]:
+                    if tok.startswith("-"):
+                        opt = tok
+                        continue
+                    stem, ext = os.path.splitext(os.path.basename(tok.replace("\\", "/")))
+                    icons.append((stem, "," in opt or ext.lower() == ".svg"))
+        if hdr:
+            yield hdr, icons
+
+
+def header(list_path, mbg, icons=None):
     base = os.path.splitext(mbg)[0]
     prefix = "EMbm" + base[:1].upper() + base[1:].lower()
     guard = "__" + base.upper() + "_MBG__"
@@ -44,7 +73,7 @@ def header(list_path, mbg):
            f"#ifndef {guard}", f"#define {guard}", "",
            f"enum TMbm{base[:1].upper() + base[1:].lower()}", "\t{"]
     n = 0
-    for stem, has_mask in entries(list_path):
+    for stem, has_mask in (icons if icons is not None else entries(list_path)):
         name = stem[:1].upper() + stem[1:]
         out.append(f"\t{prefix}{name} = {KMifIdFirst + 2 * n},")
         if has_mask:
@@ -55,6 +84,15 @@ def header(list_path, mbg):
 
 
 def main(argv):
+    if argv and argv[0] == "--bldinf":
+        outdir = argv[1]
+        for inf in argv[2:]:
+            for hdr, icons in bldinf_blocks(inf):
+                text, n = header(inf, hdr, icons)
+                with open(os.path.join(outdir, hdr), "w") as fh:
+                    fh.write(text)
+                print(f"mkmbg: {hdr}: {n} icons from {inf}")
+        return
     outdir, pairs = argv[0], argv[1:]
     if len(pairs) % 2:
         sys.exit("usage: mkmbg.py <out include dir> (<icon list> <header name>)...")

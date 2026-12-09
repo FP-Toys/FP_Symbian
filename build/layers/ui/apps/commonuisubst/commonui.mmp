@@ -13,3 +13,6 @@ SOURCE          commonui_fpsym.cpp
 MW_LAYER_SYSTEMINCLUDE
 OS_LAYER_SYSTEMINCLUDE_SYMBIAN
 LIBRARY         euser.lib efsrv.lib apgrfx.lib apmime.lib servicehandler.lib
+LIBRARY         cone.lib ws32.lib  // a running application gets the file (TApaTaskList)
+LIBRARY         avkon.lib eikcore.lib estor.lib apparc.lib  // CAiwGenericParamConsumer (a CAknDocument)
+LIBRARY         commonengine.lib aknnotify.lib  // CErrorUI: the text resolver and the global note

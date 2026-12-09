@@ -4,9 +4,13 @@
 //
 // Why (2026-11-30, docs/work-plan.md task 13, the user's request): a basic game of our own on the phone.
 //   arrows, or 2 4 6 8      turn (not straight back)
-//   left soft key / select  start, pause, go on, play again
-//   right soft key          back
-// The board is the screen between the title and the soft keys, in 10-pixel cells. It speeds up every 5 pieces of
+//   select (or 5)           start, pause, go on, play again
+//   Options                 Start / Continue, New game, Exit (opening it pauses the game)
+//   Exit                    close
+// An S60 game's frame since 2026-12-09 (the user: our applications should look like S60's): the score in the status
+// pane's title, Options/Exit on the soft keys, the texts in fpsnake.rss (the Hebrew from i18n/hebrew.xlsx); the board
+// stays drawn here, on the skin's background.
+// The board is the client area (between the status pane and the soft keys), in 10-pixel cells. It speeds up every 5 pieces of
 // food (180 ms a step, down to 70). The best score is kept in <drive>:\private\E0FB0037\best.txt, on the memory card
 // when there is one (the Nokia 215's C: is a RAM drive that every start empties).
 #include <e32base.h>
@@ -18,6 +22,17 @@
 #include <aknappui.h>
 #include <coecntrl.h>
 #include <f32file.h>
+#include <akntitle.h>
+#include <eikmenub.h>
+#include <eikmenup.h>
+#include <badesca.h>
+#include <avkon.hrh>
+#include <eikon.hrh>
+#include <AknsDrawUtils.h>
+#include <AknsBasicBackgroundControlContext.h>
+#include <AknsUtils.h>
+#include <fpsnake.rsg>
+#include "fpsnake.hrh"
 #include "fpui.h"
 
 namespace
@@ -38,12 +53,16 @@ public:
 		{
 		SaveBest();
 		delete iTimer;
+		delete iBg;
+		delete iStrings;
 		iBody.Close();
 		}
 
 	void ConstructL(const TRect& aRect)
 		{
 		CreateWindowL();
+		iStrings = iCoeEnv->ReadDesCArrayResourceL(R_FPSNAKE_STRINGS);
+		iBg = CAknsBasicBackgroundControlContext::NewL(KAknsIIDQsnBgAreaMain, aRect, EFalse);
 		SetRect(aRect);
 		ActivateL();
 		iTimer = CPeriodic::NewL(CActive::EPriorityStandard);
@@ -51,6 +70,7 @@ public:
 		now.UniversalTime();
 		iSeed = now.Int64();
 		LoadBest();
+		iShownScore = iShownBest = -1;
 		NewGameL();
 		}
 
@@ -74,7 +94,7 @@ public:
 				iNextDir = dir;
 			return EKeyWasConsumed;
 			}
-		if (c == EKeyDevice0 || FpUi::IsSelect(c) || c == '5')
+		if (FpUi::IsSelect(c) || c == '5')
 			{
 			switch (iState)
 				{
@@ -83,8 +103,7 @@ public:
 				Run(ETrue);
 				break;
 			case ERunning:
-				Run(EFalse);
-				iState = EPaused;
+				Pause();
 				break;
 			case EOver:
 				NewGameL();
@@ -94,15 +113,42 @@ public:
 			DrawDeferred();
 			return EKeyWasConsumed;
 			}
-		if (c == EKeyDevice1 || c == EKeyBackspace)
-			{
-			static_cast<CAknAppUi*>(iCoeEnv->AppUi())->Exit();
-			return EKeyWasConsumed;
-			}
 		return EKeyWasNotConsumed;
 		}
 
-	// another application in front: the game waits
+	// the Options menu (CSnakeAppUi::HandleCommandL)
+	void CommandL(TInt aCommand)
+		{
+		switch (aCommand)
+			{
+		case EFpSnakeCmdStart:
+		case EFpSnakeCmdContinue:
+			if (iState == EOver)
+				NewGameL();
+			Run(ETrue);
+			break;
+		case EFpSnakeCmdNewGame:
+			Run(EFalse);
+			NewGameL();
+			Run(ETrue);
+			break;
+		default:
+			return;
+			}
+		DrawDeferred();
+		}
+
+	// the menu covers the board: the game waits under it
+	void DynInitMenuPaneL(TInt aResourceId, CEikMenuPane* aPane)
+		{
+		if (aResourceId != R_FPSNAKE_MENU)
+			return;
+		Pause();
+		aPane->SetItemDimmed(EFpSnakeCmdStart, iState != EReady);
+		aPane->SetItemDimmed(EFpSnakeCmdContinue, iState != EPaused);
+		}
+
+	// another application in front, or the menu: the game waits
 	void Pause()
 		{
 		if (iState == ERunning)
@@ -113,11 +159,43 @@ public:
 			}
 		}
 
+	TTypeUid::Ptr MopSupplyObject(TTypeUid aId)
+		{
+		if (aId.iUid == MAknsControlContext::ETypeId && iBg)
+			return MAknsControlContext::SupplyMopObject(aId, iBg);
+		return CCoeControl::MopSupplyObject(aId);
+		}
+
 private:
+	void SizeChanged()
+		{
+		if (iBg) iBg->SetRect(Rect());
+		}
+
+	TPtrC Str(TInt aIndex) const
+		{
+		return iStrings && aIndex < iStrings->Count() ? TPtrC((*iStrings)[aIndex]) : TPtrC(KNullDesC);
+		}
+
+	// the status pane's title: the score (the best is in the game-over panel)
+	void UpdateTitleL()
+		{
+		if (iShownScore == iScore && iShownBest == iBest)
+			return;
+		CEikStatusPane* sp = iEikonEnv->AppUiFactory()->StatusPane();
+		if (!sp) return;
+		CAknTitlePane* title = static_cast<CAknTitlePane*>(sp->ControlL(TUid::Uid(EEikStatusPaneUidTitle)));
+		TBuf<64> t;
+		t.Format(Str(EFpSnakeStrScore), iScore);
+		title->SetTextL(t);
+		iShownScore = iScore;
+		iShownBest = iBest;
+		}
+
 	TRect Board() const
 		{
-		const TInt line = FpUi::LineHeight(*iCoeEnv->NormalFont());
-		const TRect body(TPoint(Rect().iTl.iX, Rect().iTl.iY + line), TPoint(Rect().iBr.iX, Rect().iBr.iY - line));
+		TRect body(Rect());
+		body.Shrink(3, 3);
 		const TInt cols = body.Width() / KCell, rows = body.Height() / KCell;
 		const TPoint tl(body.iTl.iX + (body.Width() - cols * KCell) / 2, body.iTl.iY + (body.Height() - rows * KCell) / 2);
 		return TRect(tl, TSize(cols * KCell, rows * KCell));
@@ -138,6 +216,7 @@ private:
 		iStepUs = KStartUs;
 		iState = EReady;
 		PlaceFood();
+		TRAP_IGNORE(UpdateTitleL());
 		}
 
 	void PlaceFood()
@@ -200,6 +279,7 @@ private:
 				SaveBest();
 				}
 			RDebug::Printf("fpsnake: game over, score %d, best %d", iScore, iBest);
+			UpdateTitleL();
 			DrawDeferred();
 			return;
 			}
@@ -213,6 +293,7 @@ private:
 				Run(ETrue);
 				}
 			PlaceFood();
+			UpdateTitleL();
 			}
 		else
 			iBody.Remove(iBody.Count() - 1);
@@ -258,11 +339,9 @@ private:
 		{
 		CWindowGc& gc = SystemGc();
 		const CFont& font = *iCoeEnv->NormalFont();
-		TBuf<48> title;
-		title.Format(_L("Snake  %d  (best %d)"), iScore, iBest);
-		static const TText* const KLeft[] =
-			{ (const TText*)L"Start", (const TText*)L"Pause", (const TText*)L"Go on", (const TText*)L"Again" };
-		const TRect body = FpUi::Frame(gc, Rect(), font, title, TPtrC(KLeft[iState]), _L("Exit"));	// as every application (2026-12-03)
+		// the skin's background around the board
+		if (!AknsDrawUtils::Background(AknsUtils::SkinInstance(), iBg, this, gc, Rect()))
+			FpUi::Fill(gc, Rect(), FpUi::Background());
 		const TRect board = Board();
 		// the board (2026-12-02): a lawn in two greens, a rounded dark frame
 		const TInt cols = board.Width() / KCell, rows = board.Height() / KCell;
@@ -320,12 +399,12 @@ private:
 		TPtrC say;
 		TBuf<40> over;
 		if (iState == EReady)
-			say.Set(_L("Select: start"));
+			say.Set(Str(EFpSnakeStrReady));
 		else if (iState == EPaused)
-			say.Set(_L("Paused"));
+			say.Set(Str(EFpSnakeStrPaused));
 		else if (iState == EOver)
 			{
-			over.Format(_L("Game over: %d"), iScore);
+			over.Format(Str(EFpSnakeStrOver), iScore, iBest);
 			say.Set(over);
 			}
 		if (say.Length())
@@ -355,6 +434,10 @@ private:
 	TInt iStepUs;
 	TState iState;
 	TInt64 iSeed;
+	TInt iShownScore;		// the title's (UpdateTitleL)
+	TInt iShownBest;
+	CAknsBasicBackgroundControlContext* iBg;
+	CDesCArray* iStrings;	// r_fpsnake_strings (TFpSnakeString)
 	};
 
 class CSnakeAppUi : public CAknAppUi
@@ -362,10 +445,10 @@ class CSnakeAppUi : public CAknAppUi
 public:
 	void ConstructL()
 		{
-		BaseConstructL(ENoAppResourceFile | ENoScreenFurniture);
+		BaseConstructL(EAknEnableSkin);
 		iView = new (ELeave) CSnakeView;
 		iView->SetMopParent(this);
-		iView->ConstructL(ApplicationRect());
+		iView->ConstructL(ClientRect());
 		AddToStackL(iView);
 		}
 	~CSnakeAppUi()
@@ -376,7 +459,18 @@ public:
 			delete iView;
 			}
 		}
-	void HandleCommandL(TInt /*aCommand*/) { Exit(); }
+	void HandleCommandL(TInt aCommand)
+		{
+		if (aCommand == EEikCmdExit || aCommand == EAknCmdExit || aCommand == EAknSoftkeyExit
+				|| aCommand == EAknSoftkeyBack)
+			Exit();
+		else if (iView)
+			iView->CommandL(aCommand);
+		}
+	void DynInitMenuPaneL(TInt aResourceId, CEikMenuPane* aMenuPane)
+		{
+		if (iView) iView->DynInitMenuPaneL(aResourceId, aMenuPane);
+		}
 	void HandleForegroundEventL(TBool aForeground)
 		{
 		CAknAppUi::HandleForegroundEventL(aForeground);

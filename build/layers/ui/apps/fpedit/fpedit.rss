@@ -1,0 +1,99 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpedit.rss -- the text editor's resources, as an S60 application has them (2026-12-09, the user: our applications
+// should look like S60's): EIK_APP_INFO (the status pane, Options/Back), the Options menu, the queries and the texts
+// (fpi18n.py makes the Hebrew fpedit.r57 from i18n/hebrew.xlsx)
+NAME FPED
+
+#include <eikon.rh>
+#include <avkon.rh>
+#include <avkon.rsg>
+#include <avkon.hrh>
+#include "fpedit.hrh"
+
+RESOURCE RSS_SIGNATURE { }
+
+RESOURCE TBUF { buf = "fpedit"; }
+
+RESOURCE EIK_APP_INFO
+	{
+	menubar = r_fpedit_menubar;
+	cba = R_AVKON_SOFTKEYS_OPTIONS_BACK;
+	}
+
+RESOURCE MENU_BAR r_fpedit_menubar
+	{
+	titles = { MENU_TITLE { menu_pane = r_fpedit_menu; } };
+	}
+
+RESOURCE MENU_PANE r_fpedit_menu
+	{
+	items =
+		{
+		MENU_ITEM { command = EFpEditCmdFind; txt = "Find"; },
+		MENU_ITEM { command = EFpEditCmdFindNext; txt = "Find next"; },
+		MENU_ITEM { command = EFpEditCmdSave; txt = "Save"; },
+		MENU_ITEM { command = EFpEditCmdSaveAs; txt = "Save as"; },
+		MENU_ITEM { command = EFpEditCmdOpen; txt = "Open file"; },
+		MENU_ITEM { command = EFpEditCmdNew; txt = "New text"; },
+		MENU_ITEM { command = EFpEditCmdDetails; txt = "Details"; },
+		MENU_ITEM { command = EFpEditCmdExit; txt = "Exit"; }
+		};
+	}
+
+// a line of text: a file name or a search (the prompt is set by the code)
+RESOURCE DIALOG r_fpedit_text_query
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_DATA_QUERY
+				{
+				layout = EDataLayout;
+				label = "";
+				control = EDWIN { flags = EEikEdwinNoHorizScrolling | EEikEdwinResizable; maxlength = 128; width = 16; lines = 3; };
+				};
+			}
+		};
+	}
+
+RESOURCE DIALOG r_fpedit_confirm_query
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_YES_NO;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_CONFIRMATION_QUERY { layout = EConfirmationQueryLayout; label = ""; };
+			}
+		};
+	}
+
+// TFpEditString, in order. %U: a name or an encoding, %N: a number
+RESOURCE ARRAY r_fpedit_strings
+	{
+	items =
+		{
+		LBUF { txt = "Untitled"; },
+		LBUF { txt = "Find:"; },
+		LBUF { txt = "Save as:"; },
+		LBUF { txt = "Cannot open the file"; },
+		LBUF { txt = "The file is too big"; },
+		LBUF { txt = "Encoding: %U\nSize: %N bytes"; },
+		LBUF { txt = "Not found"; },
+		LBUF { txt = "Saved"; },
+		LBUF { txt = "Not saved (error %N)"; },
+		LBUF { txt = "Save changes?"; },
+		LBUF { txt = "Replace %U?"; },
+		LBUF { txt = "Drives"; },
+		LBUF { txt = "No text files"; },
+		LBUF { txt = "Clear"; }
+		};
+	}

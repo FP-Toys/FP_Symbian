@@ -1,0 +1,88 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpword.hrh -- Documents' (fpword) menu commands and strings, shared by fpword.rss and fpword.cpp
+#ifndef FPWORD_HRH
+#define FPWORD_HRH
+
+enum TFpWordCommand
+	{
+	EFpWordCmdOpenItem = 0x6100,	// the list: open the highlighted kind
+	EFpWordCmdExit,					// Options > Exit: not EAknCmdExit, which CAknAppUi turns into EEikCmdExit (no question)
+	EFpWordCmdOpenFile,				// a document or a sheet: pick a file
+	EFpWordCmdSave,
+	EFpWordCmdSaveAs,
+	EFpWordCmdNewDoc,
+	EFpWordCmdNewSheet,
+	EFpWordCmdMark,
+	EFpWordCmdFormat,				// the cascades (their own ids: hidden as one)
+	EFpWordCmdParagraph,
+	EFpWordCmdSize,
+	EFpWordCmdColour,
+	EFpWordCmdBold,
+	EFpWordCmdItalic,
+	EFpWordCmdUnderline,
+	EFpWordCmdStrike,
+	EFpWordCmdBullet,
+	EFpWordCmdAlignL,
+	EFpWordCmdAlignC,
+	EFpWordCmdAlignR,
+	EFpWordCmdH1,
+	EFpWordCmdH2,
+	EFpWordCmdH3,
+	EFpWordCmdNormal,
+	EFpWordCmdSizeSmall,
+	EFpWordCmdSizeNormal,
+	EFpWordCmdSizeLarge,
+	EFpWordCmdSizeHuge,
+	EFpWordCmdColourBlack,
+	EFpWordCmdColourRed,
+	EFpWordCmdColourBlue,
+	EFpWordCmdColourGreen,
+	EFpWordCmdFind,
+	EFpWordCmdFindNext,
+	EFpWordCmdReplace,
+	EFpWordCmdWordCount,
+	EFpWordCmdUndo,
+	EFpWordCmdEditCell,
+	EFpWordCmdClearCell,
+	EFpWordCmdNextSheet,
+	EFpWordCmdAddSheet,
+	EFpWordCmdRemoveRecent			// Recent files: take the highlighted file off the list
+	};
+
+// the strings of r_fpword_strings, in order
+enum TFpWordString
+	{
+	EFpStrDocuments,
+	EFpStrWriter,
+	EFpStrCalc,
+	EFpStrSaveAs,
+	EFpStrFind,
+	EFpStrReplace,
+	EFpStrReplaceWith,
+	EFpStrSaveChanges,
+	EFpStrReplaceFile,
+	EFpStrNotFound,
+	EFpStrSaved,
+	EFpStrCannotOpen,
+	EFpStrFileTooBig,
+	EFpStrNotDocx,
+	EFpStrWords,
+	EFpStrReplaced,
+	EFpStrMarkingOn,
+	EFpStrMarkingOff,
+	EFpStrCsvOneSheet,
+	EFpStrDrives,
+	EFpStrNoFiles,
+	EFpStrSheet,
+	EFpStrRecent,					// the home list (2026-12-09, as Quickoffice's): Recent files, New document, the drives
+	EFpStrNewDocument,
+	EFpStrPhoneMemory,
+	EFpStrMemoryCard,
+	EFpStrPartDoc,					// a file read in part (2026-12-09): too big for memory, or a sheet's rows past 999
+	EFpStrPartSheet,
+	EFpStrNewName,
+	EFpStrImagesLost,
+	EFpStrCount
+	};
+
+#endif

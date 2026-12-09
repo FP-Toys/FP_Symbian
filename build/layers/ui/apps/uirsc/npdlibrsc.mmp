@@ -1,0 +1,21 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// npdlibrsc.mmp -- resources only: S60 Notepad's z:\resource\npdlib.rsc and NpdLib.rsg, in the resources step. npdlib's
+// own sources include NpdLib.rsg, which its component build writes only after compiling them: a fresh volume failed
+// (2026-12-07, the phone's build; the emulator's volume kept the header from an earlier partial build). Paths as in
+// N8's NpdLib.mmp
+#include <data_caging_paths.hrh>
+#include <platform_paths.hrh>
+TARGET          npdlibrsc.dll
+TARGETTYPE      dll
+UID             0x1000008D 0x10000000
+USERINCLUDE     ../../n8.app.organizer/organizer/notepad/notepad1/inc
+USERINCLUDE     ../../n8.app.organizer/organizer/notepad/notepad1/LibData
+SYSTEMINCLUDE   /epoc32/include/ecom
+APP_LAYER_SYSTEMINCLUDE
+MW_LAYER_SYSTEMINCLUDE
+SOURCEPATH      ../../n8.app.organizer/organizer/notepad/notepad1/LibData
+START RESOURCE  NpdLib.rss
+HEADER
+TARGETPATH      RESOURCE_FILES_DIR
+LANGUAGE_IDS
+END

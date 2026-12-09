@@ -156,12 +156,13 @@ extern "C" int __wrap__ZN8DProcess6CreateEiR18TProcessCreateInfoP5HBuf8(void* a,
 				nm[i] = (char)ci.iFileName[off + i];
 			nm[len] = '\n'; nm[len + 1] = 0;
 			// ums9117: a process restarted in a loop (the first run with the window server: 28863 x ESHELL.EXE)
-			// would flood the log; the first 40 creates, then every 1000th with its number
+			// would flood the log; the first 400 creates, then every 1000th with its number (40 until 2026-12-09: a
+			// session of the user's on the phone passed it, and the log looked as if no application had started since)
 			static TUint32 Creates = 0;
 			++Creates;
-			if (Creates <= 40 || Creates % 1000 == 0)
+			if (Creates <= 400 || Creates % 1000 == 0)
 				{
-				if (Creates > 40)
+				if (Creates > 400)
 					{ ekseam_puts("[proc] #"); ekseam_puthex(Creates); }
 				ekseam_puts("[proc] create "); ekseam_puts(nm);
 				}
@@ -170,14 +171,14 @@ extern "C" int __wrap__ZN8DProcess6CreateEiR18TProcessCreateInfoP5HBuf8(void* a,
 	return __real__ZN8DProcess6CreateEiR18TProcessCreateInfoP5HBuf8(a, b, c, d);
 	}
 
-// DThread::Die: a panicking thread, with its category and reason. ums9117: also the first 16 other ends of a
+// DThread::Die: a panicking thread, with its category and reason. ums9117: also the first 400 other ends of a
 // thread (kill/terminate), whatever the reason (0 too: ESHELL may just return), to see why a process ends by itself
 // (ESHELL, restarted in a loop by the window server).
 extern "C" void __real__ZN7DThread3DieE9TExitTypeiRK6TDesC8(void*, int, int, void*);
 extern "C" void __wrap__ZN7DThread3DieE9TExitTypeiRK6TDesC8(void* a, int b, int c, void* d)
 	{
 	static TInt OtherEnds = 0;
-	if (a && b != EExitPanic && OtherEnds < 16)
+	if (a && b != EExitPanic && OtherEnds < 400)
 		{
 		++OtherEnds;
 		TBuf8<96> fn;

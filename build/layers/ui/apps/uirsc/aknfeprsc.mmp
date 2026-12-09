@@ -1,0 +1,23 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// aknfeprsc.mmp -- resources only: AknFep's z:\resource\fep\aknfep.rsc and aknfep.rsg. This build's FEP is our own
+// (apps/fpfep), so AknFep itself is not built; the Settings application's language plug-in (GSLangPlugin) includes
+// aknfep.rsg (its predictive text settings read AknFep's strings). Include paths and macros as in AknFep.mmp
+#include <data_caging_paths.hrh>
+#include <platform_paths.hrh>
+TARGET          aknfeprsc.dll
+TARGETTYPE      dll
+UID             0x1000008D 0x10000000
+MACRO           __REVERSE_FN_KEY_SUPPORTED
+MACRO           __ITI_LONGPRESS_NUM_SHIFT_COPYPASTE__
+MACRO           __HALF_QWERTY_KEYPAD
+MACRO           __ITI_VIRTUAL_TOUCH_FIRST_GENERATION_SUPPORT__
+SOURCEPATH      ../../oss.FCL.sf.mw.inputmethods/fep/aknfep/resource
+USERINCLUDE     ../../oss.FCL.sf.mw.inputmethods/fep/aknfep/inc
+APP_LAYER_SYSTEMINCLUDE
+MW_LAYER_SYSTEMINCLUDE
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.inputmethods/fep/aknfep/inc
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.inputmethods/inc
+START RESOURCE  AknFep.rss
+HEADER
+TARGETPATH      FEP_RESOURCES_DIR
+END

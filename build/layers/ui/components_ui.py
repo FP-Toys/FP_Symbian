@@ -17,6 +17,8 @@ OSSRV = "oss.FCL.sf.os.ossrv"
 DSRV = "oss.FCL.sf.os.devicesrv"
 PDATA = "oss.FCL.sf.os.persistentdata"
 UIR = "oss.FCL.sf.mw.uiresources"
+_GS = "oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/"
+_ABOUT = "oss.FCL.sf.app.utils/extras/about/"
 
 COMPONENTS = {
     # --- layer 1, batch 1: CONE and what it links that has no UI of its own ---
@@ -31,8 +33,7 @@ COMPONENTS = {
     "apparc": dict(mmp=f"{APP}/appfw/apparchitecture/group/APPARC.MMP"),
     "apfile": dict(mmp=f"{APP}/appfw/apparchitecture/group/APFILE.MMP"),
     "apgrfx": dict(mmp=f"{APP}/appfw/apparchitecture/group/APGRFX.MMP"),
-    # APPARC_SHOW_TRACE: TEMPORARY, the server's own request trace (APSSES.CPP), with diag_apsstart.py
-    "apserv": dict(mmp=f"{APP}/appfw/apparchitecture/group/APSERV.MMP", defs=["APPARC_SHOW_TRACE"]),
+    "apserv": dict(mmp=f"{APP}/appfw/apparchitecture/group/APSERV.MMP"),
     "aplist": dict(mmp=f"{APP}/appfw/apparchitecture/group/APLIST.MMP"),
     "ssmcmn": dict(mmp=f"{DSRV}/sysstatemgmt/systemstatemgr/cmn/group/ssmcmn.mmp"),
     "sysutil": dict(mmp=f"{DSRV}/commonservices/sysutil/group/sysutil.mmp"),
@@ -191,6 +192,9 @@ COMPONENTS = {
     # leaves KErrCorrupt
     "ptiengine": dict(mmp=f"{INP}/textinput/ptienginev2/group/ptienginev2.mmp"),
     "ptikeymappings_itut_01": dict(mmp=f"{INP}/textinput/ptienginev2/languages/PtiKeymappings_ITUT_01.mmp"),
+    # and the Hebrew one (2026-12-06): Hebrew in Settings' Writing language list (GSLangPlugin lists the languages
+    # PtiEngine has a key map for); fpfep starts in Hebrew when it is chosen
+    "ptikeymappings_itut_57": dict(mmp=f"{INP}/textinput/ptienginev2/languages/PtiKeymappings_ITUT_57.mmp"),
     # kinetic scrolling: the real library; its engine (ODE) is created only when the feature is on (NeoSymbian's fix
     # in aknphysics.cpp), and CenRep 20021192 key 9 says off
     "aknphysics": dict(mmp=f"{CUI}/uifw/AvKon/aknphysics/group/aknphysics.mmp"),
@@ -215,15 +219,19 @@ COMPONENTS = {
     # import them for their "Send" menu (DEdit: CSendUi::NewL, RSendAs::Connect); creating succeeds, sending leaves
     # KErrNotSupported. Exports by the 2010 libraries' .def (from the N8 release, beside the sources); UID3s as the
     # apps name them in their imports (sendas2{000a0000}[10204285].dll; uidcheck.py checks it after the rom step)
+    # the media fetch (2026-12-08): a file from the common file dialog (apps/mgfetchsubst), for Calendar's attachments;
+    # it was one of Quickoffice's stubs (below)
+    "mgfetch": {"mmp": "fpsym.apps/mgfetchsubst/mgfetch.mmp", "rom": "mgfetch.dll",
+                "def": "fpsym.apps/mgfetchsubst/MGFETCHU.DEF"},
+    # 2026-12-08: every export implemented, on the 2010 headers in shims/inc (SendUi.h, CMessageData.h, ...)
     "sendui": {"mmp": "fpsym.apps/sendsubst/sendui.mmp", "rom": "sendui.dll",
-               "def": "fpsym.apps/sendsubst/SENDUIU.DEF"},
+               "def": "fpsym.apps/sendsubst/SENDUIU.DEF", "flags": ["-idirafter", "toolchain/shims_ui/inc"]},
     "sendas2": {"mmp": "fpsym.apps/sendsubst/sendas2.mmp", "rom": "sendas2.dll",
                 "def": "fpsym.apps/sendsubst/sendas2U.DEF"},
     # FP_Symbian's FEP (apps/fpfep): the right soft key deletes in an editor with text (the 215 has no Clear key);
     # the default FEP of the central repository 0x10272618 (apply.sh), so CONE loads it into every application
     "fpfep": dict(mmp="fpsym.apps/fpfep/fpfep.mmp", rom="fpfep.dll"),
-    # FP_Symbian's applications (2026-11-30, docs/work-plan.md task 1): the calculator, the clock, and fptime, which sets the time the computer wrote into the ROM (bootui.txt's first line)
-    "fpcalc": dict(mmp="fpsym.apps/fpcalc/fpcalc.mmp", rom="fpcalc.exe"),
+    # FP_Symbian's applications (2026-11-30, docs/work-plan.md task 1): the clock, and fptime, which sets the time the computer wrote into the ROM (bootui.txt's first line). Our calculator (fpcalc) was removed on 2026-12-06: S60's (calcsoft) in its place
     # the text editor (docs/work-plan.md task 9, 2026-11-30), around CEikEdwin, in place of DEdit; "Notepad" in the menu
     "fpedit": dict(mmp="fpsym.apps/fpedit/fpedit.mmp", rom="fpedit.exe"),
     # Quickoffice's libraries (docs/work-plan.md task 14, 2026-11-30): it imports 16 that this build had not. With
@@ -310,8 +318,8 @@ COMPONENTS = {
     # (helloavkon, the first Avkon test application, is out of the firmware since 2026-11-30: the user's request;
     # its probes are the comments above, its source in git history)
     # --- native_apps: extra applications (native_apps/extra_apps, 2026-11-30). In the ROM only these, the user's
-    # list for v0.2 (2026-12-01): Files (fpexplorer), SysInfo, PDF; the others stay out of the ROM ---
-    "fpexplorer": dict(mmp="fpsym.apps/fpexplorer/fpexplorer.mmp", rom="fpexplorer.exe"),
+    # list for v0.2 (2026-12-01): SysInfo, PDF; the others stay out of the ROM. Files (fpexplorer) is out since
+    # 2026-12-07: S60's File manager is the file manager (the user) ---
     # the image decoders (ICL plug-ins): an SVG icon may carry a PNG or JPEG picture (SymbiMaze's does, an
     # <image> element; svgengine decodes it through imageconversion), 2026-12-02
     "pngcodec": dict(mmp="oss.FCL.sf.os.mmimaging/imaging/imagingplugins/group/PNGCodec.mmp",
@@ -338,6 +346,91 @@ COMPONENTS = {
     # --- roadmap task 1.4 (2026-12-04): a plain Avkon application as a test of the chrome and the global notes;
     #     hidden from the menu, started from eshell ---
     "fpavtest": dict(mmp="fpsym.apps/fpavtest/fpavtest.mmp", rom="fpavtest.exe"),
+    # --- roadmap step 4 (2026-12-05): S60's Settings application (GS, mw.gsprofilesrv), its core only: the framework,
+    #     the list, the application and the General, Personalisation, Applications and Admin folders, and About
+    #     (app.utils, RCL_3). None of them links a library this build lacks (docs/s60-ui/stage4-scan.md); a plug-in's
+    #     missing icon file is trapped by the framework (GSParentContainer.cpp), which shows a default icon ---
+    "gsecomplugin": dict(mmp=_GS + "GSFramework/GSEcomPlugin.mmp"),
+    "gsframework": dict(mmp=_GS + "GSFramework/GSFramework.mmp"),
+    "gslistbox": dict(mmp=_GS + "GSListBox/GSListBox.mmp"),
+    "gsapp": dict(mmp=_GS + "GSApplication/GSApplication.mmp", rom="gsapp.exe"),
+    "gsgenplugin": dict(mmp=_GS + "GSGenPlugin/GSGenPlugin.mmp"),
+    "gsadminplugin": dict(mmp=_GS + "GSAdminPlugin/GSAdminPlugin.mmp"),
+    # Personal, Application settings and Device management are out (2026-12-07, the user): Personal held only a second
+    # Language, Device management nothing since About went to the main screen, Application settings nothing that works
+    # About: its application builds the texts (about_oss_*.rsc) that its Settings plug-in reads from Z:
+    "about": dict(mmp=_ABOUT + "group/about.mmp", rom="about.exe", rtti=True),
+    "aboutgsplugin": dict(mmp=_ABOUT + "aboutgsplugin/group/aboutgsplugin.mmp"),
+    # Language (mw.inputmethods, 2026-12-06): display and writing language, in the Personal and Device folders. Its
+    # starter client is ours (apps/platsubst/starterclient_fpsym.cpp: no S60 starter, no restart after a change)
+    # aknfep.rsg, which the language plug-in includes (apps/uirsc/aknfeprsc.mmp says why)
+    "rsc_aknfep": dict(mmp="fpsym.apps/uirsc/aknfeprsc.mmp", rsc_only=True),
+    "gslangplugin": dict(mmp=f"{INP}/textinput/GSLangPlugin/GSLangPlugin.mmp"),
+    # our own Settings plug-ins (apps/fpgsplugin): Date and time, in Device (2026-12-06)
+    "fpgsplugin": dict(mmp="fpsym.apps/fpgsplugin/fpgsplugin.mmp"),
+    # --- S60 applications (2026-12-06, the user's list): Calculator (RCL_3 app.utils), Screen grabber and Perfmon
+    # (the N8's open-source release: build/sources-rcl3.lock, n8.app.rndtools). Their icon files and id headers:
+    # s60apps.py. commondialogs (Avkon's memory and file selection, classicui): Screen grabber's settings;
+    # aknmemorycardui is a stub under it (directorylocalizer is real since File manager, 2026-12-07). The DBMS server and Notepad's database policy
+    # (apply.sh) are for S60's Notepad, below
+    "edbsrv": dict(mmp=f"{PDATA}/persistentstorage/dbms/bmake/EDBSRV.MMP", rom="edbsrv.exe"),
+    # its cstack.h: shims/inc (mw.netprotocols' CStack.h and .inl, from the N8 release, EPL)
+    "commondialogs": dict(mmp=f"{CUI}/commonuis/CommonDialogs/group/CommonDialogs.mmp",
+                          flags=["-idirafter", "toolchain/shims_ui/inc"]),
+    # Calculator: its view's AIW help menu attach never returned (patches_fpsym/oss.FCL.sf.app.utils.patch, which also
+    # sizes its operator buttons as the S60 3rd edition one had them); its paper and display frames are in our skin
+    "calcsoft": dict(mmp="oss.FCL.sf.app.utils/extras/calcsoft/group/Calcsoft.mmp", rom="calcsoft.exe"),
+    # S60's Notepad (2026-12-07): its Send menu and its item finder go to our stand-ins (apps/sendsubst,
+    # apps/commonuisubst: no service, nothing found); the N8 headers it includes (SendUI, msvstd, the item finder's
+    # observer) in shims/inc; FindItemmenu.rsg from CommonUi's resource (rsc_finditemmenu)
+    # Hebrew (2026-12-07, stage 8): the language, Israel's region and the collation (the 3-DLL locale, beside the
+    # English ones in Phorepoc's components.py); fpsymstarter loads them at start-up when Device language is Hebrew
+    "elocl_language_he": dict(mmp=f"{UIR}/locales/loce32/language/group/elocl_language_he.mmp", rom="elocl_lan.057"),
+    "elocl_region_il": dict(mmp=f"{UIR}/locales/loce32/region/group/elocl_region_il.mmp", rom="elocl_reg.376",
+                            flags=["-finput-charset=ISO-8859-1"]),
+    "elocl_collation_he": dict(mmp=f"{UIR}/locales/loce32/collation/group/elocl_collation_he.mmp", rom="elocl_col.057"),
+    "rsc_finditemmenu": dict(mmp="fpsym.apps/uirsc/finditemmenursc.mmp", rsc_only=True),
+    # NpdLib.rsg before npdlib compiles (a fresh volume had none: its own build writes it after the sources)
+    "rsc_npdlib": dict(mmp="fpsym.apps/uirsc/npdlibrsc.mmp", rsc_only=True),
+    "npdlib": dict(mmp="n8.app.organizer/organizer/notepad/notepad1/group/NpdLib.mmp",
+                   flags=["-idirafter", "toolchain/shims_ui/inc"]),
+    "notepad": dict(mmp="n8.app.organizer/organizer/notepad/notepad1/group/Notepad.mmp", rom="notepad.exe"),
+    # Nokia's File Browser is out since 2026-12-07 (the user: S60's File manager is the file manager); its
+    # patches stay in patches_fpsym/n8.app.rndtools.patch
+    # S60's File manager (2026-12-07, RCL_3 app.files): the phone's memories and the card, folders, copy, move,
+    # rename, delete, details and memory details. No IR receiving, no remote drives and no backup to the card: those
+    # say "not supported" (patches_fpsym/oss.FCL.sf.app.files.patch; the backup engine needs the secure backup
+    # server, which this build does not have). DRM files are told by their extension (.dcf, .odf). The headers it
+    # needs from the N8 release in shims/inc (connect/sbtypes.h, aiwbrowserprovider.loc); its icons: s60apps.py.
+    # The folder names (Images, Sounds...) from the directory localizer, the memory details from memstatepopup and
+    # the memory scan server
+    "directorylocalizer": dict(mmp=f"{CUI}/uiutils/Localizer/group/DirectoryLocalizer.mmp"),
+    "memscanclient": dict(mmp="oss.FCL.sf.app.files/filesystemuis/memscaneng/group/memscanclient.mmp"),
+    "memscanserv": dict(mmp="oss.FCL.sf.app.files/filesystemuis/memscaneng/group/memscanserv.mmp",
+                        rom="memscanserv.exe"),
+    "memstatepopup": dict(mmp="oss.FCL.sf.app.files/filesystemuis/memstatepopup/group/MemStatePopup.mmp",
+                          flags=["-idirafter", "src/oss.FCL.sf.app.files/files_plat/memory_scan_popup_ui_api/inc"]),
+    "gflm": dict(mmp="oss.FCL.sf.app.files/filemanager/group/GFLM.mmp"),
+    "filemanagerengine": dict(mmp="oss.FCL.sf.app.files/filemanager/group/FileManagerEngine.mmp",
+                              flags=["-idirafter", "toolchain/shims_ui/inc"]),
+    "filemanagerview": dict(mmp="oss.FCL.sf.app.files/filemanager/group/FileManagerView.mmp",
+                            flags=["-idirafter", "toolchain/shims_ui/inc", "-idirafter",
+                                   "src/oss.FCL.sf.app.files/files_plat/memory_scan_popup_ui_api/inc"]),
+    "filemanager": dict(mmp="oss.FCL.sf.app.files/filemanager/group/FileManager.mmp", rom="filemanager.exe",
+                        flags=["-idirafter", "toolchain/shims_ui/inc", "-idirafter",
+                               "src/oss.FCL.sf.app.files/files_plat/memory_scan_popup_ui_api/inc"]),
+    # Nokia's Screen grabber (a capture key, PNG to C:) and Perfmon (CPU and memory over the screen), from the same
+    # package (the user's list, 2026-12-06)
+    # Screen grabber: its model's sound (no sound here) left before its environment was set, and the clean-up then
+    # crashed (KERN-EXEC 3); patches_fpsym/n8.app.rndtools.patch
+    "screengrabber": dict(mmp="n8.app.rndtools/rndtools/screengrabber/group/screengrabber.mmp", rom="screengrabber.exe"),
+    # Perfmon: its CPU sampling thread is a loop that never waits (no CPU time in this kernel: "NOPs sampling"); at
+    # Nokia's EPriorityLess of a foreground process it starved the system, at the lowest priority it only takes the
+    # idle time (patches_fpsym/n8.app.rndtools.patch). On the emulator the loop also starves QEMU's monitor, which
+    # sends our test keys: after Perfmon opens there, no key arrives (2026-12-06). The phone has no such monitor
+    "perfmon": dict(mmp="n8.app.rndtools/rndtools/perfmon/group/perfmon.mmp", rom="perfmon.exe"),
+    "starterclient": {"mmp": "fpsym.apps/platsubst/starterclient.mmp", "rom": "starterclient.dll",
+                      "def": f"{DSRV}/sysstatemgmt/systemstatereferenceplugins/clayer/eabi/starterclientu.def"},
     "fppdf": dict(mmp="fpsym.apps/fppdf/fppdf.mmp", rom="fppdf.exe"),
     # --- FP_Symbian's Word editor (fpword, 2026-12-01): rich text with .docx; "Documents" in the menu ---
     "fpword": dict(mmp="fpsym.apps/fpword/fpword.mmp", rom="fpword.exe"),
@@ -348,6 +441,49 @@ COMPONENTS = {
     # for RVCT, and GCC put a call to abort (estlib's one link stub) after longjmp's return; naked now
     # (patches_fpsym/oss.FCL.sf.os.ossrv.patch, LSIGNAL/JMP_MARM.CPP). FreeType's validator and rasterizer use them
     "freetype": dict(mmp=f"{TXT}/fontservices/freetypefontrasteriser/group/FREETYPE.MMP", c_sources=True),
+    # --- S60's Calendar (2026-12-08, the user: "the S60 calendar, if it is in the source"; the N8 release's
+    # app/organizer, added to /rcl3/n8.app.organizer). Its services first: the alarm server, versit and the Calendar
+    # (agenda) server, then the application. The time zone server is not built (it needs the SQL server): its client
+    # answers by itself, one zone at the system's UTC offset (patches_fpsym/oss.FCL.sf.mw.appsupport.patch), and the
+    # alarm server runs without the RTC adaptation (the same patch). The regional (lunar, Thai) and home screen
+    # plug-ins are left out. Still link stubs: landmarks and maps (an entry's location), the media fetch (attachments),
+    # the media file list (choosing an alarm tone) and the touch gestures (guarded, PenEnabled) ---
+    "backuprestorenotification": dict(mmp="oss.FCL.sf.mw.appsupport/commonappservices/backuprestorenotification/group/BackupRestoreNotification.mmp"),
+    "ssmadaptationcli": dict(mmp="oss.FCL.sf.os.devicesrv/sysstatemgmt/systemstatemgr/sus/group/ssmadaptationcli.mmp"),
+    "alarmshared": dict(mmp="oss.FCL.sf.mw.appsupport/commonappservices/alarmserver/Group/AlarmShared.mmp"),
+    "alarmclient": dict(mmp="oss.FCL.sf.mw.appsupport/commonappservices/alarmserver/Group/AlarmClient.mmp"),
+    "alarmserver": dict(mmp="oss.FCL.sf.mw.appsupport/commonappservices/alarmserver/Group/AlarmServer.mmp", rom="alarmserver.exe"),
+    "conarc": dict(mmp="oss.FCL.sf.mw.appsupport/filehandling/fileconverterfw/group/CONARC.MMP"),
+    "versit": dict(mmp="n8.app.organizer/organizer/pimappsupport/vcardandvcal/group/VERSIT.MMP"),
+    "vcal": dict(mmp="n8.app.organizer/organizer/pimappsupport/vcardandvcal/group/VCal.MMP"),
+    "agnmodel": dict(mmp="n8.app.organizer/organizer/pimappservices/calendar/group/agnmodel.mmp"),
+    "calinterimapi": dict(mmp="n8.app.organizer/organizer/pimappservices/calendar/group/calinterimapi.mmp"),
+    "agsvexe": dict(mmp="n8.app.organizer/organizer/pimappservices/calendar/group/agsvexe.mmp", rom="agsvexe.exe"),
+    "agnversit": dict(mmp="n8.app.organizer/organizer/pimappservices/calendarvcalplugin/group/agnversit.mmp"),
+    "missedalarmstore": dict(mmp="n8.app.organizer/organizer/alarmengines/missedalarmstore/group/missedalarmstore.mmp"),
+    "versit2": dict(mmp="n8.app.organizer/organizer/calendarengines/versit2/group/Versit2.mmp"),
+    "agnversit2": dict(mmp="n8.app.organizer/organizer/calendarengines/agnversit2/group/AgnVersit2.mmp"),
+    "caleninterimutils2": dict(mmp="n8.app.organizer/organizer/calendarengines/caleninterimutils/group/CalenInterimUtils2.mmp"),
+    "calenimp": dict(mmp="n8.app.organizer/organizer/calendarengines/calenimp/group/CalenImp.mmp"),
+    "calenlauncher": dict(mmp="n8.app.organizer/organizer/calendarengines/calenlauncher/group/CalenLauncher.mmp"),
+    "calencommonutils": dict(mmp="n8.app.organizer/organizer/calendarui/commonutils/group/commonutils.mmp"),
+    "calenglobaldata": dict(mmp="n8.app.organizer/organizer/calendarui/globaldata/group/CalenGlobalData.mmp"),
+    "calencustomisationmanager": dict(mmp="n8.app.organizer/organizer/calendarui/customisationmanager/group/calencustomisationmanager.mmp"),
+    "calensettingsui": dict(mmp="n8.app.organizer/organizer/calendarui/settings/settingsui/group/calensettingsui.mmp"),
+    "calenviews": dict(mmp="n8.app.organizer/organizer/calendarui/views/group/calenviews.mmp"),
+    "calendefaulteditors": dict(mmp="n8.app.organizer/organizer/calendarui/editors/group/CalenDefaultEditors.mmp"),
+    "multicaluidialog": dict(mmp="n8.app.organizer/organizer/calendarui/multicaluidialog/group/multicaluidialog.mmp"),
+    "calencontroller": dict(mmp="n8.app.organizer/organizer/calendarui/controller/group/calencontroller.mmp"),
+    "calensvrclient": dict(mmp="n8.app.organizer/organizer/calendarui/server/CalenSvrClient/group/CalenSvrClient.mmp"),
+    "calensvr": dict(mmp="n8.app.organizer/organizer/calendarui/server/CalenSvr/group/CalenSvr.mmp", rom="calensvr.exe"),
+    "calendar": dict(mmp="n8.app.organizer/organizer/calendarui/application/group/Calendar.mmp", rom="calendar.exe"),
+    # the alarm on the screen (2026-12-08): eiksrv's alarm alert server makes CEikAlarmControl (eikalert, a link stub
+    # until now: an alarm that came due would have panicked eiksrv), which loads AlmAlert.dll, which asks AknCapServer
+    # for its alarm service (aknalarmservice.dll, loaded by name). Without the profiles engine and RemCon
+    # (patches_fpsym/n8.app.organizer.patch, alarmutils.cpp)
+    "eikalert": dict(mmp=f"{CUI}/uifw/EikStd/alertsrc/Eikalert.mmp", rom="eikalert.dll"),
+    "almalert": dict(mmp="n8.app.organizer/organizer/alarmui/group/AlmAlert.mmp", rom="almalert.dll"),
+    "aknalarmservice": dict(mmp="n8.app.organizer/organizer/alarmui/group/AknAlarmService.mmp", rom="aknalarmservice.dll"),
     # --- resources only (rsc_only: the resources step compiles them, the components step skips them) ---
     # errorres.rsg / \resource\errors\errorres.rsc: the error texts eikcore's eikerror.cpp includes
     "rsc_errorres": dict(mmp=f"{OSSRV}/genericservices/s60compatibilityheaders/commonengineresources/group/"

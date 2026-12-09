@@ -1,0 +1,232 @@
+--- a/textinput/GSLangPlugin/data/GSLangPluginRsc.rss
++++ b/textinput/GSLangPlugin/data/GSLangPluginRsc.rss
+@@ -357,6 +357,19 @@ RESOURCE TBUF r_confirm_dtl_string { buf = qtn_langu_restart_query; }
+ //
+ //----------------------------------------------------
+ //
++// FP_Symbian (2026-12-07): Writing language, ticked (GSLangPlugin.cpp, FpSymWritingLanguagesL)
++RESOURCE AVKON_SETTING_PAGE r_fpsym_writing_languages_page
++    {
++    number = EAknSettingPageNoOrdinalDisplayed;
++    label = qtn_set_input_language;
++    softkey_resource = R_AVKON_SOFTKEYS_OK_CANCEL__MARK;
++    type = EAknSetListBox;
++    editor_resource_id = r_setting_listbox;
++    }
++RESOURCE TBUF r_fpsym_wl_english { buf = "English"; }
++RESOURCE TBUF r_fpsym_wl_hebrew { buf = "Hebrew"; }
++RESOURCE TBUF r_fpsym_wl_numbers { buf = "123"; }
++
+ RESOURCE AVKON_SETTING_PAGE r_input_text_language_setting_page
+     {
+     // don't show setting number in setting page
+--- a/textinput/GSLangPlugin/src/GSLangContainer.cpp
++++ b/textinput/GSLangPlugin/src/GSLangContainer.cpp
+@@ -486,6 +486,55 @@ void CGSLangContainer::MakeDTLItemL()
+     }
+ 
+ 
++#include <f32file.h>
++#include <StringLoader.h>
++#include <gslangpluginrsc.rsg>
++// FP_Symbian (2026-12-07, the user): the writing languages are ticked, not one chosen, and '#' goes only through the
++// ticked ones (our FEP, apps/fpfep). Bits 1 English, 2 Hebrew, 4 numbers (123), in C:\\System\\Data\\fpwritelangs.ini;
++// all three when it is not there
++_LIT( KFpSymWritingLanguagesFile, "C:\\System\\Data\\fpwritelangs.ini" );
++static TInt FpSymWritingLanguages()
++    {
++    TInt mask = 7;
++    RFile f;
++    if ( f.Open( CCoeEnv::Static()->FsSession(), KFpSymWritingLanguagesFile, EFileRead | EFileShareReadersOnly ) == KErrNone )
++        {
++        TBuf8<8> b;
++        TInt v = 0;
++        if ( f.Read( b ) == KErrNone && TLex8( b ).Val( v ) == KErrNone && ( v & 7 ) )
++            {
++            mask = v & 7;
++            }
++        f.Close();
++        }
++    return mask;
++    }
++
++// "English, Hebrew, 123": the ticked ones, for the Writing language row
++static void FpSymWritingLanguagesText( TDes& aText )
++    {
++    const TInt mask = FpSymWritingLanguages();
++    const TInt names[] = { R_FPSYM_WL_ENGLISH, R_FPSYM_WL_HEBREW, R_FPSYM_WL_NUMBERS };
++    aText.Zero();
++    for ( TInt i = 0; i < 3; ++i )
++        {
++        if ( mask & ( 1 << i ) )
++            {
++            HBufC* name = NULL;
++            TRAP_IGNORE( name = StringLoader::LoadL( names[i] ) );
++            if ( name && aText.Length() + name->Length() + 2 <= aText.MaxLength() )
++                {
++                if ( aText.Length() )
++                    {
++                    aText.Append( _L(", ") );
++                    }
++                aText.Append( *name );
++                }
++            delete name;
++            }
++        }
++    }
++
+ // -----------------------------------------------------------------------------
+ // CGSLangContainer::MakeITLItemL
+ //
+@@ -532,6 +581,7 @@ void CGSLangContainer::MakeITLItemL()
+         }
+ 
+     // Finally, set the dynamic text
++    FpSymWritingLanguagesText( ptrBuffer );  // FP_Symbian: the ticked writing languages
+     iListboxItemArray->SetDynamicTextL( EGSLangIdITL, ptrBuffer );
+     CleanupStack::PopAndDestroy( dynamicText );
+ #endif
+@@ -586,10 +636,10 @@ void CGSLangContainer::MakeT9LItemL()
+     iListboxItemArray->SetDynamicTextL( EGSLangIdT9L, ptrBuffer );
+     CleanupStack::PopAndDestroy( dynamicText );
+     
+-    // And add to listbox
++    // FP_Symbian (2026-12-07, the user): no Dictionary row: this phone has no predictive text, and will not
+     iListboxItemArray->SetItemVisibilityL( EGSLangIdT9L,
+-        CGSListBoxItemTextArray::EVisible );
+-    if( !mode )
++        CGSListBoxItemTextArray::EInvisible );
++    if( ETrue )
+ 		{
+ 		iListboxItemArray->SetItemVisibilityL( EGSLangIdPredictiveMode,
+ 		    CGSListBoxItemTextArray::EInvisible );
+@@ -605,7 +655,7 @@ void CGSLangContainer::MakeT9LItemL()
+ //
+ void CGSLangContainer::SetT9ItemVisibilityL( TBool aVisibility )
+     {
+-    if( aVisibility )
++    if( aVisibility && EFalse )    // FP_Symbian: never shown (MakeT9LItemL)
+         {
+         iListboxItemArray->SetItemVisibilityL( EGSLangIdT9L,
+         CGSListBoxItemTextArray::EVisible );
+--- a/textinput/GSLangPlugin/src/GSLangPlugin.cpp
++++ b/textinput/GSLangPlugin/src/GSLangPlugin.cpp
+@@ -54,6 +54,83 @@
+ #include <AvkonInternalCRKeys.h> 
+ #endif
+ #include <gslangplugin.mbg>
++#include <akncheckboxsettingpage.h>  // FP_Symbian: the writing languages
++static void FpSymDestroyList( TAny* aList )
++    {
++    CSelectionItemList* list = static_cast< CSelectionItemList* >( aList );
++    list->ResetAndDestroy();
++    delete list;
++    }
++#include <f32file.h>
++
++// FP_Symbian (2026-12-07, the user): the writing languages are ticked, not one chosen, and '#' goes only through the
++// ticked ones (our FEP, apps/fpfep). Bits 1 English, 2 Hebrew, 4 numbers (123), in C:\\System\\Data\\fpwritelangs.ini;
++// all three when it is not there
++_LIT( KFpSymWritingLanguagesFile, "C:\\System\\Data\\fpwritelangs.ini" );
++static TInt FpSymWritingLanguages()
++    {
++    TInt mask = 7;
++    RFile f;
++    if ( f.Open( CCoeEnv::Static()->FsSession(), KFpSymWritingLanguagesFile, EFileRead | EFileShareReadersOnly ) == KErrNone )
++        {
++        TBuf8<8> b;
++        TInt v = 0;
++        if ( f.Read( b ) == KErrNone && TLex8( b ).Val( v ) == KErrNone && ( v & 7 ) )
++            {
++            mask = v & 7;
++            }
++        f.Close();
++        }
++    return mask;
++    }
++
++// the list of the writing languages, ticked as they are; ETrue when the user changed them
++static TBool FpSymWritingLanguagesL()
++    {
++    const TInt old = FpSymWritingLanguages();
++    const TInt names[] = { R_FPSYM_WL_ENGLISH, R_FPSYM_WL_HEBREW, R_FPSYM_WL_NUMBERS };
++    CSelectionItemList* list = new ( ELeave ) CSelectionItemList( 3 );
++    CleanupStack::PushL( TCleanupItem( FpSymDestroyList, list ) );
++    for ( TInt i = 0; i < 3; ++i )
++        {
++        HBufC* name = StringLoader::LoadLC( names[i] );
++        CSelectableItem* item = new ( ELeave ) CSelectableItem( *name, ( old & ( 1 << i ) ) != 0 );
++        CleanupStack::PushL( item );
++        item->ConstructL();
++        list->AppendL( item );
++        CleanupStack::Pop( item );
++        CleanupStack::PopAndDestroy( name );
++        }
++    CAknCheckBoxSettingPage* page = new ( ELeave ) CAknCheckBoxSettingPage( R_FPSYM_WRITING_LANGUAGES_PAGE, list );
++    TBool changed = EFalse;
++    if ( page->ExecuteLD( CAknSettingPage::EUpdateWhenChanged ) )
++        {
++        TInt mask = 0;
++        for ( TInt i = 0; i < 3; ++i )
++            {
++            if ( list->At( i )->SelectionStatus() )
++                {
++                mask |= 1 << i;
++                }
++            }
++        if ( mask && mask != old )    // none ticked: as it was
++            {
++            RFs& fs = CCoeEnv::Static()->FsSession();
++            fs.MkDirAll( KFpSymWritingLanguagesFile );
++            RFile f;
++            if ( f.Replace( fs, KFpSymWritingLanguagesFile, EFileWrite ) == KErrNone )
++                {
++                TBuf8<8> b;
++                b.AppendNum( mask );
++                f.Write( b );
++                f.Close();
++                changed = ETrue;
++                }
++            }
++        }
++    CleanupStack::PopAndDestroy( list );
++    return changed;
++    }
+ 
+ #ifndef RD_STARTUP_CHANGE
+     #include <sysstartup.h>         // Startup reasons
+@@ -367,6 +444,21 @@ void CGSLangPlugin::HandleListBoxSelectionL()
+             ShowLanguageSelectionSettingPageL();
+             break;
+         case EGSLangIdITL:
++            // FP_Symbian: the ticked writing languages (FpSymWritingLanguagesL), in place of one language. The
++            // starting one (KCRUidAknFep key 5, which fpfep starts in) moves to a ticked language when it is not one
++            if ( FpSymWritingLanguagesL() )
++                {
++                const TInt mask = FpSymWritingLanguages();
++                const TInt now = Container()->Model()->LanguageL( CGSLangModel::EGSInputLanguage );
++                const TBool nowTicked = now == ELangHebrew ? ( mask & 2 ) != 0 : ( mask & 1 ) != 0;
++                if ( !nowTicked && ( mask & 3 ) )
++                    {
++                    Container()->Model()->SetLanguageL( CGSLangModel::EGSInputLanguage,
++                        ( mask & 1 ) ? ELangEnglish : ELangHebrew );
++                    }
++                }
++            Container()->UpdateListBoxL( EGSLangIdITL );
++            break;
+ 
+ #ifdef RD_INTELLIGENT_TEXT_INPUT
+ #ifdef FF_DUAL_LANGUAGE_SUPPORT
+--- a/textinput/GSLangPlugin/src/GSLangModel.cpp
++++ b/textinput/GSLangPlugin/src/GSLangModel.cpp
+@@ -434,7 +434,9 @@ TBool CGSLangModel::SetLanguageL( TLanguage aType, TInt aLanguage )
+         			aLanguage = ELangEnglish;
+         			checkEngine = ETrue;   			
+     				}
+-	   			if (!CheckDictionaryFromPtiL( aLanguage, checkEngine))
++	   			// FP_Symbian (2026-12-08, the user: changing the display language says there is no dictionary): no
++	   			// predictive text in this build (the Dictionary row is hidden), so no note about its dictionary
++	   			if (EFalse && !CheckDictionaryFromPtiL( aLanguage, checkEngine))
+     	            {
+         	        CAknNoteDialog* dlg = new (ELeave) CAknNoteDialog( );
+             	    dlg->ExecuteDlgLD(

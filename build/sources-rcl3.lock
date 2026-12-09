@@ -10,3 +10,15 @@ oss.FCL.sf.app.utils	18752ab088dd0f4ebf65ea9403b2c8a1be892b3e
 oss.FCL.sf.mw.appinstall	8262df3e5a6536fcb9b3178be6c741061f22e69d
 oss.FCL.sf.mw.homescreensrv	b4a062c403cca63a0c548560daab618ded9bc696
 oss.FCL.sf.mw.serviceapifw	ed6dbc4997bda9b9eecdd22ea27d4965c0b2c4e9
+# 2026-12-06: S60 applications from the Nokia N8's open-source release (/Volumes/FPSym/n8-oss, RM-596 10.011.012, EPL),
+# which has the sf/app packages RCL_3 here does not: subsets, each a local git repository of its own in /rcl3.
+#   organizer: Notepad (notepad/) and the package's headers; rndtools: File Browser, Screen grabber, Perfmon and headers.
+#   Left out: notepad's help (xhtml.zip) and File Browser's .sis files (binary in licenses.tsv)
+n8.app.organizer	c25bd25a6112599d40f6489ce24106e6be652e95
+n8.app.rndtools	904297ca6b9d4965706b98ee5af699707e4d8759
+# 2026-12-08: S60's Calendar. organizer: + calendarui, calendarengines, pimappservices, pimappsupport, alarmengines
+# and alarmui; and three sf/mw packages of the same release, only for the headers they export (the Calendar
+# includes them; their code is not built)
+n8.mw.messagingmw	1643bc01ba16b7353ffe1d9371438548659b36ed
+n8.mw.locationsrv	e9da03cdeccfedef9926421a6123fb21366c37c8
+n8.mw.metadatasrv	b0ccc52614e67a8c5fd8e4fbb38482c53611a045

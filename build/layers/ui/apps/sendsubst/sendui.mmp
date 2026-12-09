@@ -10,4 +10,4 @@ VENDORID        0
 SOURCEPATH      .
 SOURCE          sendui_fpsym.cpp
 MW_LAYER_SYSTEMINCLUDE
-LIBRARY         euser.lib
+LIBRARY         euser.lib eikcoctl.lib bafl.lib efsrv.lib estor.lib

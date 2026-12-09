@@ -1,0 +1,38 @@
+--- a/gssettingsuis/Gs/GSApplication/Src/GSMainContainer.cpp
++++ b/gssettingsuis/Gs/GSApplication/Src/GSMainContainer.cpp
+@@ -242,7 +242,13 @@
+     __GSLOGSTRING2(
+         "[CGSMainContainer] CreateIconL result for 0x%X: %d",
+         aPlugin->Id().iUid, iconErr );
+-    TSize size = icon->Bitmap()->SizeInPixels();
++    // FP_Symbian (2026-12-05): a plug-in whose CreateIconL left (its icon file is not in this build) gets the
++    // framework's default icon, as GSParentContainer.cpp does. Here the uninitialised icon was used, and the Settings
++    // application panicked (KERN-EXEC 3) as it opened
++    if ( iconErr != KErrNone )
++        {
++        icon = aPlugin->CGSPluginInterface::CreateIconL( KGSIconTypeLbxItem );
++        }
+     CleanupStack::PushL( icon );
+     aIconArray->AppendL( icon );
+     CleanupStack::Pop( icon );
+--- a/gssettingsuis/Gs/GSFramework/src/GSParentContainer.cpp
++++ b/gssettingsuis/Gs/GSFramework/src/GSParentContainer.cpp
+@@ -592,10 +592,17 @@
+         TRect mainPaneRect;
+         AknLayoutUtils::LayoutMetricsRect( AknLayoutUtils::EMainPane,
+                                            mainPaneRect);
+-        SetRect( mainPaneRect );
++        // FP_Symbian (2026-12-06): a skin change keeps the rect the view gave (its client rect); the main pane's
++        // rect from the layout left white bands around the list until the view was opened again (Settings >
++        // Display > Dark mode, the phone and the emulator). A layout switch takes the new main pane as before
++        if ( aType != KAknsMessageSkinChange )
++            {
++            SetRect( mainPaneRect );
++            }
+         if ( aType == KAknsMessageSkinChange )
+             {
+             TRAP_IGNORE( UpdateListBoxL() );
++            DrawDeferred();
+             }
+         }
+     }

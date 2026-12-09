@@ -1,15 +1,19 @@
 // FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
-// fpgallery.cpp -- "Gallery": the pictures on the memory card and on C:, viewed full screen, and the home screen's
-// wallpaper (2026-12-03, the user's request; it showed only .mbm files before and was not in the ROM).
+// fpgallery.cpp -- "Gallery": the pictures on the memory card and on C:, and the home screen's wallpaper (2026-12-03,
+// the user's request; it showed only .mbm files before and was not in the ROM).
 //
 // The list: every .jpg, .jpeg, .png, .gif, .bmp and .mbm under E:\ and C:\ (not \sys, \resource, \private or
 // \fpjava), decoded with the ROM's image decoders (ICL: imageconversion, pngcodec, jpegcodec).
+// The look (2026-12-09, the user: our applications should look and behave like S60's): an Avkon application with its
+// own resource file (fpgallery.rss): the status pane (the title, and "3/12" in the navigation pane while a picture is
+// shown), the soft keys from the CBA, one Avkon Options menu, notes for the messages, and the list an S60 list (two
+// lines a row: the name, and the date and size, with a picture icon).
 // Keys, the list:    up / down       a picture         select   view it
-//                    left soft       Options: Rescan, Default wallpaper
-//                    right soft      exit
+//                    left soft       Options: Open, Set as wallpaper, Default wallpaper, Refresh, Exit
+//                    right soft      Exit
 // Keys, a picture:   left / right    the previous / next picture
-//                    left soft       Options: Set as wallpaper, Back
-//                    right soft      back to the list
+//                    select / left soft  Options: Next picture, Previous picture, Set as wallpaper, Exit
+//                    right soft      Back to the list (a picture still opening is not waited for)
 // "Set as wallpaper" writes the picture, scaled to cover the screen, to C:\Data\fpwallpaper.mbm; the home screen
 // (apps/fphome) draws that file in place of its gradient when it is there. "Default wallpaper" deletes it.
 #include <e32base.h>
@@ -25,6 +29,28 @@
 #include <bitdev.h>
 #include <bitstd.h>
 #include <imageconversion.h>
+#include <aknlists.h>
+#include <akntitle.h>
+#include <aknnavi.h>
+#include <aknnavide.h>
+#include <aknnotewrappers.h>
+#include <eikmenub.h>
+#include <eikmenup.h>
+#include <eikbtgpc.h>
+#include <eikclbd.h>
+#include <eiksbfrm.h>
+#include <eikscrlb.h>
+#include <eikfrlbd.h>
+#include <badesca.h>
+#include <AknIconArray.h>
+#include <gulicon.h>
+#include <AknsDrawUtils.h>
+#include <AknsBasicBackgroundControlContext.h>
+#include <AknsUtils.h>
+#include <avkon.hrh>
+#include <avkon.rsg>
+#include <fpgallery.rsg>
+#include "fpgallery.hrh"
 #include "fpui.h"
 
 namespace
@@ -35,26 +61,60 @@ _LIT(KWallpaper, "C:\\Data\\fpwallpaper.mbm");
 const TText* const KImageExts[] = { L".jpg", L".jpeg", L".png", L".gif", L".bmp", L".mbm" };
 const TText* const KSkipDirs[] = { L"\\sys\\", L"\\resource\\", L"\\private\\", L"\\fpjava\\", L"\\system\\" };
 
-enum TMenuFor { EMenuNone, EMenuList, EMenuPicture };
+// a picture in the list: its file, and what the list's second line shows
+struct TPic
+	{
+	TFileName iName;
+	TTime iTime;		// modified, UTC
+	TInt iSize;
+	};
 }
 
 class CGalleryView;
 
-// decodes one picture in the background (CImageDecoder is asynchronous)
+// opens one picture in the background, in three steps, none of which holds up the window (2026-12-08, the phone: a
+// large picture from File manager showed a white screen and never came; the whole file was read in the window's
+// thread before anything was drawn, and the card gives about 0.5 MB a second):
+//   1. a JPEG's own small picture (EXIF), shown at once while the rest is read;
+//   2. the file, up to KMaxInMemory, read into memory in pieces (RFile::Read with a TRequestStatus), the view showing
+//      how much; a larger file, or no memory for it, is decoded from the file;
+//   3. the decoder (its own thread), straight into a bitmap 1/2, 1/4 or 1/8 of the picture's size, the smallest one
+//      that still covers the screen.
 class CLoader : public CActive
 	{
 public:
-	CLoader(CGalleryView& aView) : CActive(EPriorityStandard), iView(aView) { CActiveScheduler::Add(this); }
-	~CLoader() { Cancel(); Release(); }
+	CLoader(CGalleryView& aView) : CActive(EPriorityStandard), iView(aView), iChunk(NULL, 0)
+		{ CActiveScheduler::Add(this); }
+	~CLoader() { Stop(); }
 	void StartL(RFs& aFs, const TDesC& aFile, const TSize& aFit);
+	void Stop() { Cancel(); Release(); }
+	TInt Percent() const { return iState == ERead && iSize > 0 ? (TInt)((TInt64)iRead * 100 / iSize) : -1; }
 	CFbsBitmap* TakeBitmap() { CFbsBitmap* b = iBitmap; iBitmap = NULL; return b; }
 	CFbsBitmap* TakeMask() { CFbsBitmap* m = iMask; iMask = NULL; return m; }
 private:
+	enum TState { EIdle, EThumb, ERead, EDecode };
 	void RunL();
-	void DoCancel() { if (iDecoder) iDecoder->Cancel(); }
-	void Release() { delete iDecoder; iDecoder = NULL; delete iBitmap; iBitmap = NULL; delete iMask; iMask = NULL; }
+	TInt RunError(TInt aError);
+	void DoCancel();
+	void Release();
+	TBool StartThumb();
+	TBool StartRead();
+	void ReadNext();
+	void StartDecodeL();
+	void ConvertL();
 	CGalleryView& iView;
+	TState iState;
+	RFs* iFs;
+	TFileName iFile;
+	TSize iFit;
+	RFile iRFile;
+	TBool iFileOpen;
 	CImageDecoder* iDecoder;
+	TUint8* iData;			// the file, read into memory (step 2)
+	TInt iSize;
+	TInt iRead;
+	TPtr8 iChunk;			// the piece being read, at iData + iRead
+	TPtrC8 iDataPtr;		// over iData, for the decoder
 	CFbsBitmap* iBitmap;
 	CFbsBitmap* iMask;
 	};
@@ -65,23 +125,36 @@ public:
 	~CGalleryView()
 		{
 		delete iScanner;
+		delete iStarter;
 		delete iLoader;
 		delete iBitmap;
-		delete iMask;
+		delete iShown;
+		delete iList;
+		delete iBg;
+		delete iStrings;
+		RemoveNavi();
 		iFiles.Close();
+		iFound.Close();
+		iDirs.Close();
+		iDepths.Close();
 		}
 
 	void ConstructL(const TRect& aRect)
 		{
 		CreateWindowL();
+		iStrings = iCoeEnv->ReadDesCArrayResourceL(R_FPGALLERY_STRINGS);
+		iBg = CAknsBasicBackgroundControlContext::NewL(KAknsIIDQsnBgAreaMain, aRect, EFalse);
+		ConstructListL();
 		SetRect(aRect);
 		iLoader = new (ELeave) CLoader(*this);
 		ActivateL();
+		SetViewing(EFalse);
 		// the list is searched for after the window is drawn (2026-12-03: the whole card was searched first, and the
 		// Gallery opened on a white screen for a few seconds)
-		iScanning = ETrue;
+		// one folder at a time (2026-12-07, the phone: a picture opened from File manager took seconds to show, the
+		// whole card was searched in one call before its decoded picture could be drawn, and no key was handled)
 		iScanner = CIdle::NewL(CActive::EPriorityIdle);
-		iScanner->Start(TCallBack(ScanLater, this));
+		StartScan();
 		}
 
 	// a picture named on the command line (Files opens a picture with the Gallery): shown at once, and in the list
@@ -89,20 +162,29 @@ public:
 		{
 		if (iScanning)
 			iPendingFile = aFile;		// placed in the list once it is made (ScanLater)
-		TInt at = KErrNotFound;
-		for (TInt i = 0; i < iFiles.Count() && at < 0; ++i)
-			if (iFiles[i].CompareF(aFile) == 0)
-				at = i;
-		if (at < 0)
-			{
-			TFileName f(aFile);
-			iFiles.Insert(f, 0);
-			at = 0;
-			}
-		iSel = at;
-		iMenu = EMenuNone;
-		iViewing = ETrue;
-		LoadL();
+		iSel = InsertFile(iFiles, aFile);
+		RebuildListL();
+		SetViewing(ETrue);
+		// "Opening..." on the screen first, the decoder after it (this is called before the application's first draw)
+		iLoading = ETrue;
+		DrawNow();
+		if (!iStarter)
+			iStarter = CIdle::NewL(CActive::EPriorityIdle);
+		iStarter->Cancel();
+		iStarter->Start(TCallBack(StartLater, this));
+		}
+
+	// the loader's news: a JPEG's small picture, shown while the picture itself is read (the bitmaps are ours)
+	void Preview(CFbsBitmap* aBitmap, CFbsBitmap* aMask)
+		{
+		MakeShown(aBitmap, aMask, ETrue);
+		delete aBitmap;
+		delete aMask;
+		DrawDeferred();
+		}
+	// how much of the file is read
+	void Progress()
+		{
 		DrawDeferred();
 		}
 
@@ -111,17 +193,25 @@ public:
 		{
 		delete iBitmap;
 		iBitmap = NULL;
-		delete iMask;
-		iMask = NULL;
 		iLoading = EFalse;
 		if (aErr == KErrNone)
 			{
+			// the decoded bitmap (about the screen's size, for the wallpaper) and the one drawn, made once
 			iBitmap = iLoader->TakeBitmap();
-			iMask = iLoader->TakeMask();
-			iMessage.Zero();
+			CFbsBitmap* mask = iLoader->TakeMask();
+			MakeShown(iBitmap, mask, EFalse);
+			delete mask;
 			}
 		else
-			iMessage.Format(_L("Cannot open this picture (%d)"), aErr);
+			{
+			TBuf<80> m;
+			if (aErr == KErrNoMemory)
+				m.Copy(Str(EFpGalStrNoMemory).Left(m.MaxLength()));
+			else
+				Format(m, EFpGalStrCannotOpen, aErr);
+			Note(m, EFalse);
+			}
+		ResumeScan();
 		if (iWallpaperPending)
 			{
 			iWallpaperPending = EFalse;
@@ -132,107 +222,402 @@ public:
 
 	TKeyResponse OfferKeyEventL(const TKeyEvent& aKey, TEventCode aType)
 		{
+		if (!iViewing)
+			{
+			if (aType == EEventKey && FpUi::IsSelect(aKey.iCode))
+				{
+				OpenCurrentL();
+				return EKeyWasConsumed;
+				}
+			return iList->OfferKeyEventL(aKey, aType);
+			}
 		if (aType != EEventKey)
 			return EKeyWasNotConsumed;
-		if (iMenu != EMenuNone)
-			return MenuKeyL(aKey.iCode);
-		if (iViewing)
-			{
-			if (aKey.iCode == EKeyDevice1)
-				CloseView();
-			else if (aKey.iCode == EKeyDevice0)
-				OpenMenu(EMenuPicture);
-			else if (aKey.iCode == EKeyRightArrow && iSel + 1 < iFiles.Count())
-				{
-				++iSel;
-				LoadL();
-				}
-			else if (aKey.iCode == EKeyLeftArrow && iSel > 0)
-				{
-				--iSel;
-				LoadL();
-				}
-			else
-				return EKeyWasConsumed;
-			DrawDeferred();
-			return EKeyWasConsumed;
-			}
-		if (aKey.iCode == EKeyDevice1)
-			{
-			// Exit (RunAppShutter did nothing here: the user, 2026-12-03)
-			static_cast<CAknAppUi*>(iEikonEnv->EikAppUi())->Exit();
-			return EKeyWasConsumed;
-			}
-		if (aKey.iCode == EKeyUpArrow && iFiles.Count())
-			iSel = (iSel + iFiles.Count() - 1) % iFiles.Count();
-		else if (aKey.iCode == EKeyDownArrow && iFiles.Count())
-			iSel = (iSel + 1) % iFiles.Count();
-		else if (FpUi::IsSelect(aKey.iCode) && iFiles.Count())
-			{
-			iViewing = ETrue;
-			LoadL();
-			}
-		else if (aKey.iCode == EKeyDevice0)
-			OpenMenu(EMenuList);
+		if (aKey.iCode == EKeyRightArrow)
+			StepL(1);
+		else if (aKey.iCode == EKeyLeftArrow)
+			StepL(-1);
+		else if (FpUi::IsSelect(aKey.iCode))
+			iEikonEnv->AppUiFactory()->MenuBar()->TryDisplayMenuBarL();
 		else
 			return EKeyWasNotConsumed;
-		DrawDeferred();
 		return EKeyWasConsumed;
 		}
 
-private:
-	// ---- the Options menu ----
-	TInt MenuCount() const { return 2; }
-	TPtrC MenuItem(TInt aIndex) const
+	// ---- commands: the Options menu and the soft keys (CGalleryAppUi::HandleCommandL) ----
+	void CommandL(TInt aCommand)
 		{
-		if (iMenu == EMenuList)
-			return aIndex == 0 ? TPtrC(_L("Rescan")) : TPtrC(_L("Default wallpaper"));
-		return aIndex == 0 ? TPtrC(_L("Set as wallpaper")) : TPtrC(_L("Back"));
-		}
-	void OpenMenu(TMenuFor aFor)
-		{
-		iMenu = aFor;
-		iMenuSel = 0;
-		DrawDeferred();
-		}
-	TKeyResponse MenuKeyL(TUint aCode)
-		{
-		if (aCode == EKeyUpArrow)
-			iMenuSel = (iMenuSel + MenuCount() - 1) % MenuCount();
-		else if (aCode == EKeyDownArrow)
-			iMenuSel = (iMenuSel + 1) % MenuCount();
-		else if (aCode == EKeyDevice1)
-			iMenu = EMenuNone;
-		else if (aCode == EKeyDevice0 || FpUi::IsSelect(aCode))
+		switch (aCommand)
 			{
-			const TMenuFor menu = iMenu;
-			iMenu = EMenuNone;
-			if (menu == EMenuList && iMenuSel == 0)
-				ScanFiles();
-			else if (menu == EMenuList)
+		case EAknSoftkeyBack:
+			CloseView();
+			break;
+		case EFpGalCmdOpen:
+			OpenCurrentL();
+			break;
+		case EFpGalCmdNext:
+			StepL(1);
+			break;
+		case EFpGalCmdPrevious:
+			StepL(-1);
+			break;
+		case EFpGalCmdWallpaper:
+			if (!iViewing)
 				{
-				const TInt r = iCoeEnv->FsSession().Delete(KWallpaper);
-				iMessage = r == KErrNone || r == KErrNotFound ? _L("The default wallpaper is back") : _L("Not changed");
-				iMessageInList = ETrue;
+				// from the list: the picture is opened, and set when it is there
+				iWallpaperPending = ETrue;
+				OpenCurrentL();
 				}
-			else if (iMenuSel == 0)
-				{
-				if (iLoading)
-					iWallpaperPending = ETrue;
-				else
-					SetWallpaper();
-				}
+			else if (iLoading)
+				iWallpaperPending = ETrue;
 			else
-				CloseView();
+				SetWallpaper();
+			break;
+		case EFpGalCmdDefaultWallpaper:
+			{
+			const TInt r = iCoeEnv->FsSession().Delete(KWallpaper);
+			Note(Str(r == KErrNone || r == KErrNotFound ? EFpGalStrDefaultBack : EFpGalStrNotChanged),
+				r == KErrNone || r == KErrNotFound);
 			}
+			break;
+		case EFpGalCmdRefresh:
+			if (!iScanning)		// the first search is still going: its list comes anyway
+				StartScan();
+			break;
+		default:
+			break;
+			}
+		}
+
+	void DynInitMenuPaneL(TInt aResourceId, CEikMenuPane* aPane)
+		{
+		if (aResourceId != R_FPGALLERY_MENU)
+			return;
+		const TBool any = iFiles.Count() > 0;
+		aPane->SetItemDimmed(EFpGalCmdOpen, iViewing || !any);
+		aPane->SetItemDimmed(EFpGalCmdNext, !iViewing || iSel + 1 >= iFiles.Count());
+		aPane->SetItemDimmed(EFpGalCmdPrevious, !iViewing || iSel <= 0);
+		aPane->SetItemDimmed(EFpGalCmdWallpaper, !any || (iViewing && !iLoading && !iBitmap));
+		aPane->SetItemDimmed(EFpGalCmdDefaultWallpaper, iViewing);
+		aPane->SetItemDimmed(EFpGalCmdRefresh, iViewing);
+		}
+
+	TTypeUid::Ptr MopSupplyObject(TTypeUid aId)
+		{
+		if (aId.iUid == MAknsControlContext::ETypeId && iBg)
+			return MAknsControlContext::SupplyMopObject(aId, iBg);
+		return CCoeControl::MopSupplyObject(aId);
+		}
+
+private:
+	// ---- CCoeControl ----
+	TInt CountComponentControls() const { return iList ? 1 : 0; }
+	CCoeControl* ComponentControl(TInt) const { return iList; }
+
+	void SizeChanged()
+		{
+		if (iBg)
+			iBg->SetRect(Rect());
+		if (iList)
+			iList->SetRect(Rect());
+		}
+
+	// ---- the list: an S60 list, two lines a row (the name; the date and the size), a picture icon ----
+	void ConstructListL()
+		{
+		iList = new (ELeave) CAknDoubleGraphicStyleListBox;
+		iList->SetContainerWindowL(*this);
+		iList->ConstructL(this, EAknListBoxSelectionList);
+		iList->CreateScrollBarFrameL(ETrue);
+		iList->ScrollBarFrame()->SetScrollBarVisibilityL(CEikScrollBarFrame::EOff, CEikScrollBarFrame::EAuto);
+		CAknIconArray* icons = new (ELeave) CAknIconArray(1);
+		CleanupStack::PushL(icons);
+		TRAPD(err, icons->AppendL(PictureIconL()));
+		if (err != KErrNone)
+			RDebug::Printf("fpgallery: the list's icon not made (%d)", err);
+		iListIcon = icons->Count() > 0;
+		iList->ItemDrawer()->ColumnData()->SetIconArray(icons);
+		CleanupStack::Pop(icons);
+		}
+
+	// the rows' icon, drawn here (Avkon's own picture icons are SVG, which this build does not draw): a landscape, a
+	// hill and a sun under a sky, in a frame; opaque, on the list's white
+	static CGulIcon* PictureIconL()
+		{
+		const TSize size(22, 22);
+		CFbsBitmap* bitmap = new (ELeave) CFbsBitmap;
+		CleanupStack::PushL(bitmap);
+		User::LeaveIfError(bitmap->Create(size, EColor64K));
+		CFbsBitmapDevice* dev = CFbsBitmapDevice::NewL(bitmap);
+		CleanupStack::PushL(dev);
+		CFbsBitGc* gc = NULL;
+		User::LeaveIfError(dev->CreateContext(gc));
+		CleanupStack::PushL(gc);
+		gc->SetBrushStyle(CGraphicsContext::ESolidBrush);
+		gc->SetBrushColor(KRgbWhite);
+		gc->Clear();
+		const TRect frame(TPoint(1, 3), TSize(20, 16));
+		gc->SetPenStyle(CGraphicsContext::ENullPen);
+		gc->SetBrushColor(TRgb(0x8C, 0xC4, 0xF0));
+		gc->DrawRect(frame);
+		gc->SetClippingRect(frame);
+		gc->SetBrushColor(TRgb(0xF5, 0xC5, 0x30));
+		gc->DrawEllipse(TRect(TPoint(13, 5), TSize(5, 5)));
+		gc->SetBrushColor(TRgb(0x3C, 0x9A, 0x40));
+		gc->DrawEllipse(TRect(TPoint(-4, 11), TSize(20, 14)));
+		gc->SetBrushColor(TRgb(0x2E, 0x7D, 0x32));
+		gc->DrawEllipse(TRect(TPoint(8, 13), TSize(18, 12)));
+		gc->CancelClippingRect();
+		gc->SetBrushStyle(CGraphicsContext::ENullBrush);
+		gc->SetPenStyle(CGraphicsContext::ESolidPen);
+		gc->SetPenColor(TRgb(0x4A, 0x5A, 0x70));
+		gc->DrawRect(frame);
+		CleanupStack::PopAndDestroy(2, dev);	// gc, dev
+		CGulIcon* icon = CGulIcon::NewL(bitmap);
+		CleanupStack::Pop(bitmap);		// the icon's
+		return icon;
+		}
+
+	// the list's rows from iFiles
+	void RebuildListL()
+		{
+		CDesCArray* items = static_cast<CDesCArray*>(iList->Model()->ItemTextArray());
+		items->Reset();
+		const TTimeIntervalSeconds offset = User::UTCOffset();
+		for (TInt i = 0; i < iFiles.Count(); ++i)
+			{
+			const TPic& pic = iFiles[i];
+			TBuf<KMaxFileName + 64> row;
+			if (iListIcon)
+				row.Append('0');
+			row.Append('\t');
+			row.Append(TParsePtrC(pic.iName).NameAndExt().Left(KMaxFileName));
+			row.Append('\t');
+			// the second line: the date (the locale's order) and the size
+			if (pic.iTime.Int64() != 0)
+				{
+				TTime local(pic.iTime);
+				local += offset;
+				TBuf<24> date;
+				TRAP_IGNORE(local.FormatL(date, _L("%/0%1%/1%2%/2%3%/3")));
+				row.Append(date);
+				row.Append(_L("  "));
+				}
+			TBuf<24> size;
+			Format(size, EFpGalStrKb, Max(1, (pic.iSize + 1023) / 1024));
+			row.Append(size);
+			items->AppendL(row);
+			}
+		iList->HandleItemRemovalL();
+		iList->HandleItemAdditionL();
+		if (iFiles.Count())
+			iList->SetCurrentItemIndex(Min(Max(iSel, 0), iFiles.Count() - 1));
+		iList->View()->SetListEmptyTextL(Str(iScanning ? EFpGalStrSearching : EFpGalStrNoPictures));
+		iList->DrawDeferred();
+		}
+
+	// aFile's place in aList, added at the top when it is not there
+	TInt InsertFile(RArray<TPic>& aList, const TDesC& aFile)
+		{
+		for (TInt i = 0; i < aList.Count(); ++i)
+			if (aList[i].iName.CompareF(aFile) == 0)
+				return i;
+		TPic pic;
+		pic.iName = aFile.Left(pic.iName.MaxLength());
+		TEntry e;
+		if (iCoeEnv->FsSession().Entry(aFile, e) == KErrNone)
+			{
+			pic.iTime = e.iModified;
+			pic.iSize = e.iSize;
+			}
+		else
+			{
+			pic.iTime = TTime(TInt64(0));
+			pic.iSize = 0;
+			}
+		aList.Insert(pic, 0);
+		return 0;
+		}
+
+	// ---- the screens: the list, or a picture ----
+	void SetViewing(TBool aViewing)
+		{
+		iViewing = aViewing;
+		iList->MakeVisible(!aViewing);
+		iList->SetFocus(!aViewing);
+		// the list's scroll bar is a window of its own: hidden with it
+		TRAP_IGNORE(iList->ScrollBarFrame()->SetScrollBarVisibilityL(CEikScrollBarFrame::EOff,
+				aViewing ? CEikScrollBarFrame::EOff : CEikScrollBarFrame::EAuto));
+		if (CEikScrollBar* bar = iList->ScrollBarFrame()->VerticalScrollBar())
+			bar->MakeVisible(!aViewing);
+		TRAP_IGNORE(UpdateTitleL(); UpdateCbaL());
+		UpdateNavi();
 		DrawDeferred();
-		return EKeyWasConsumed;
+		}
+
+	// the title: the Gallery, or the picture's name
+	void UpdateTitleL()
+		{
+		CEikStatusPane* sp = iEikonEnv->AppUiFactory()->StatusPane();
+		if (!sp)
+			return;
+		CAknTitlePane* title = static_cast<CAknTitlePane*>(sp->ControlL(TUid::Uid(EEikStatusPaneUidTitle)));
+		if (iViewing && iSel < iFiles.Count())
+			title->SetTextL(TParsePtrC(iFiles[iSel].iName).Name());
+		else
+			title->SetTextL(Str(EFpGalStrTitle));
+		}
+
+	// the navigation pane: "3/12" while a picture is shown, as S60's image viewer has
+	void UpdateNavi()
+		{
+		RemoveNavi();
+		if (!iViewing || iSel >= iFiles.Count())
+			return;
+		CEikStatusPane* sp = iEikonEnv->AppUiFactory()->StatusPane();
+		if (!sp)
+			return;
+		TRAPD(err,
+			CAknNavigationControlContainer* navi = static_cast<CAknNavigationControlContainer*>(
+					sp->ControlL(TUid::Uid(EEikStatusPaneUidNavi)));
+			TBuf<24> t;
+			t.Format(_L("%d/%d"), iSel + 1, iFiles.Count());
+			iNaviLabel = navi->CreateNavigationLabelL(t);
+			navi->PushL(*iNaviLabel);
+			iNavi = navi);
+		if (err != KErrNone)
+			{
+			delete iNaviLabel;
+			iNaviLabel = NULL;
+			iNavi = NULL;
+			}
+		}
+
+	void RemoveNavi()
+		{
+		if (iNavi && iNaviLabel)
+			iNavi->Pop(iNaviLabel);
+		delete iNaviLabel;
+		iNaviLabel = NULL;
+		iNavi = NULL;
+		}
+
+	// Options/Exit on the list, Options/Back with a picture
+	void UpdateCbaL()
+		{
+		CEikButtonGroupContainer* cba = static_cast<CAknAppUi*>(iEikonEnv->EikAppUi())->Cba();
+		if (!cba)
+			return;
+		const TInt id = iViewing ? R_AVKON_SOFTKEYS_OPTIONS_BACK : R_AVKON_SOFTKEYS_OPTIONS_EXIT;
+		if (id == iCbaId)
+			return;
+		iCbaId = id;
+		cba->SetCommandSetL(id);
+		cba->DrawDeferred();
+		}
+
+	TPtrC Str(TInt aIndex) const
+		{
+		return iStrings && aIndex < iStrings->Count() ? TPtrC((*iStrings)[aIndex]) : TPtrC(KNullDesC);
+		}
+
+	// a string of r_fpgallery_strings with its %N filled in
+	void Format(TDes& aOut, TInt aString, TInt aNumber) const
+		{
+		aOut.Copy(Str(aString).Left(aOut.MaxLength()));
+		const TInt at = aOut.Find(_L("%N"));
+		if (at >= 0)
+			{
+			TBuf<12> n;
+			n.AppendNum(aNumber);
+			aOut.Delete(at, 2);
+			if (aOut.Length() + n.Length() <= aOut.MaxLength())
+				aOut.Insert(at, n);
+			}
+		}
+
+	// Avkon's notes, which go by themselves: a confirmation (done) or information
+	void Note(const TDesC& aText, TBool aDone)
+		{
+		TRAP_IGNORE(
+			if (aDone)
+				(new (ELeave) CAknConfirmationNote)->ExecuteLD(aText);
+			else
+				(new (ELeave) CAknInformationNote)->ExecuteLD(aText));
+		}
+
+	// ---- the pictures ----
+	void OpenCurrentL()
+		{
+		const TInt at = iList->CurrentItemIndex();
+		if (at < 0 || at >= iFiles.Count())
+			{
+			iWallpaperPending = EFalse;
+			return;
+			}
+		iSel = at;
+		SetViewing(ETrue);
+		LoadL();
+		}
+
+	void StepL(TInt aBy)
+		{
+		const TInt to = iSel + aBy;
+		if (!iViewing || to < 0 || to >= iFiles.Count())
+			return;
+		iSel = to;
+		iWallpaperPending = EFalse;
+		TRAP_IGNORE(UpdateTitleL());
+		UpdateNavi();
+		LoadL();
+		DrawDeferred();
+		}
+
+	// the search, from the start: C:\ and E:\, one folder at a time (ScanLater)
+	void StartScan()
+		{
+		iScanner->Cancel();
+		iScanning = ETrue;
+		iScanPaused = EFalse;
+		iFound.Reset();
+		iDirs.Reset();
+		iDepths.Reset();
+		iDirs.Append(TFileName(_L("C:\\")));
+		iDepths.Append(6);
+		iDirs.Append(TFileName(_L("E:\\")));
+		iDepths.Append(6);
+		if (!iViewing)
+			{
+			iFiles.Reset();
+			TRAP_IGNORE(RebuildListL());
+			}
+		iScanner->Start(TCallBack(ScanLater, this));
 		}
 
 	static TInt ScanLater(TAny* aSelf)
 		{
 		CGalleryView* self = static_cast<CGalleryView*>(aSelf);
-		self->ScanFiles();
+		if (self->iLoading)
+			{
+			// the picture on its way first: the search goes on when it is shown (ResumeScan)
+			self->iScanPaused = ETrue;
+			return EFalse;
+			}
+		const TInt last = self->iDirs.Count() - 1;
+		if (last >= 0)
+			{
+			const TFileName dir(self->iDirs[last]);
+			const TInt depth = self->iDepths[last];
+			self->iDirs.Remove(last);
+			self->iDepths.Remove(last);
+			self->ScanDir(self->iCoeEnv->FsSession(), dir, depth);
+			return ETrue;
+			}
+		// the list is made: in place of the one shown meanwhile
+		self->iFiles.Reset();
+		for (TInt i = 0; i < self->iFound.Count(); ++i)
+			self->iFiles.Append(self->iFound[i]);
+		self->iFound.Reset();
 		self->iScanning = EFalse;
 		// the cache an earlier version kept (2026-12-03, removed: the user did not want the space used)
 		CFileMan* fm = NULL;
@@ -242,40 +627,28 @@ private:
 			fm->RmDir(_L("C:\\private\\E0FB0069\\cache\\"));
 			delete fm;
 			}
-		// a picture Files named while the list was being made: its place in the list now
-		if (self->iPendingFile.Length())
+		// the picture shown (from Files, or opened meanwhile) keeps its place: it is not decoded again
+		if (self->iPendingFile.Length() || self->iViewing)
 			{
-			TInt at = KErrNotFound;
-			for (TInt i = 0; i < self->iFiles.Count() && at < 0; ++i)
-				if (self->iFiles[i].CompareF(self->iPendingFile) == 0)
-					at = i;
-			if (at < 0)
-				{
-				self->iFiles.Insert(self->iPendingFile, 0);
-				at = 0;
-				}
-			self->iSel = at;		// the picture on the screen stays: it is not decoded again
+			TFileName shown(self->iPendingFile);
+			if (!shown.Length() && self->iSel < self->iFiles.Count())
+				shown = self->iFiles[self->iSel].iName;
+			if (shown.Length())
+				self->iSel = self->InsertFile(self->iFiles, shown);
 			self->iPendingFile.Zero();
 			}
-		self->DrawDeferred();
+		else
+			self->iSel = 0;
+		TRAP_IGNORE(self->RebuildListL());
+		if (self->iViewing)
+			self->UpdateNavi();
 		return EFalse;
 		}
 
-	// ---- the pictures ----
-	void ScanFiles()
-		{
-		iFiles.Reset();
-		RFs& fs = iCoeEnv->FsSession();
-		ScanDir(fs, _L("E:\\"), 6);
-		ScanDir(fs, _L("C:\\"), 6);
-		iSel = 0;
-		iTop = 0;
-		iMessage.Zero();
-		}
-
+	// the pictures in a folder into iFound; its folders onto iDirs, for ScanLater
 	void ScanDir(RFs& aFs, const TDesC& aDir, TInt aDepth)
 		{
-		if (aDepth <= 0 || iFiles.Count() >= KMaxImages)
+		if (aDepth <= 0 || iFound.Count() >= KMaxImages)
 			return;
 		for (TUint i = 0; i < sizeof(KSkipDirs) / sizeof(KSkipDirs[0]); ++i)
 			if (aDir.FindF(TPtrC(KSkipDirs[i])) == 2)
@@ -283,25 +656,30 @@ private:
 		CDir* list = NULL;
 		if (aFs.GetDir(aDir, KEntryAttNormal | KEntryAttDir, ESortByName | EDirsFirst, list) != KErrNone)
 			return;
-		for (TInt i = 0; i < list->Count() && iFiles.Count() < KMaxImages; ++i)
+		TInt dirsAt = iDirs.Count();	// this folder's folders, in their order, before the others still to do
+		for (TInt i = 0; i < list->Count() && iFound.Count() < KMaxImages; ++i)
 			{
 			const TEntry& e = (*list)[i];
-			TFileName full(aDir);
-			if (full.Length() + e.iName.Length() + 1 > full.MaxLength())
+			TPic pic;
+			pic.iName = aDir;
+			if (pic.iName.Length() + e.iName.Length() + 1 > pic.iName.MaxLength())
 				continue;
-			full.Append(e.iName);
+			pic.iName.Append(e.iName);
 			if (e.IsDir())
 				{
-				full.Append('\\');
-				ScanDir(aFs, full, aDepth - 1);
+				pic.iName.Append('\\');
+				if (iDirs.Insert(pic.iName, dirsAt) == KErrNone && iDepths.Insert(aDepth - 1, dirsAt) != KErrNone)
+					iDirs.Remove(dirsAt);
 				}
 			else
 				{
-				const TPtrC ext(TParsePtrC(full).Ext());
+				const TPtrC ext(TParsePtrC(pic.iName).Ext());
 				for (TUint k = 0; k < sizeof(KImageExts) / sizeof(KImageExts[0]); ++k)
-					if (ext.CompareF(TPtrC(KImageExts[k])) == 0 && full.CompareF(KWallpaper) != 0)
+					if (ext.CompareF(TPtrC(KImageExts[k])) == 0 && pic.iName.CompareF(KWallpaper) != 0)
 						{
-						iFiles.Append(full);
+						pic.iTime = e.iModified;
+						pic.iSize = e.iSize;
+						iFound.Append(pic);
 						break;
 						}
 				}
@@ -309,34 +687,124 @@ private:
 		delete list;
 		}
 
+	static TInt StartLater(TAny* aSelf)
+		{
+		CGalleryView* self = static_cast<CGalleryView*>(aSelf);
+		TRAPD(err, self->LoadL());
+		if (err != KErrNone)
+			self->Loaded(err);
+		return EFalse;
+		}
+
+	void ResumeScan()
+		{
+		if (iScanPaused && iScanner && !iScanner->IsActive())
+			{
+			iScanPaused = EFalse;
+			iScanner->Start(TCallBack(ScanLater, this));
+			}
+		}
+
+	// the picture to draw: aBitmap fitted to the view, on black (its mask applied), centred by Draw. A small picture
+	// is not enlarged, unless aEnlarge (a JPEG's small preview)
+	void MakeShown(const CFbsBitmap* aBitmap, const CFbsBitmap* aMask, TBool aEnlarge)
+		{
+		delete iShown;
+		iShown = NULL;
+		if (!aBitmap)
+			return;
+		TRAPD(err, MakeShownL(*aBitmap, aMask, aEnlarge));
+		if (err != KErrNone)
+			{
+			delete iShown;
+			iShown = NULL;
+			}
+		}
+
+	void MakeShownL(const CFbsBitmap& aBitmap, const CFbsBitmap* aMask, TBool aEnlarge)
+		{
+		const TSize img = aBitmap.SizeInPixels();
+		const TSize scr = Rect().Size();
+		if (img.iWidth <= 0 || img.iHeight <= 0)
+			return;
+		TInt w = img.iWidth, h = img.iHeight;
+		if (aEnlarge || w > scr.iWidth || h > scr.iHeight)
+			{
+			if (w * scr.iHeight > h * scr.iWidth)
+				{
+				h = Max(1, h * scr.iWidth / w);
+				w = scr.iWidth;
+				}
+			else
+				{
+				w = Max(1, w * scr.iHeight / h);
+				h = scr.iHeight;
+				}
+			}
+		CFbsBitmap* shown = new (ELeave) CFbsBitmap;
+		CleanupStack::PushL(shown);
+		User::LeaveIfError(shown->Create(TSize(w, h), EColor64K));
+		CFbsBitmapDevice* dev = CFbsBitmapDevice::NewL(shown);
+		CleanupStack::PushL(dev);
+		CFbsBitGc* gc = NULL;
+		User::LeaveIfError(dev->CreateContext(gc));
+		gc->SetBrushStyle(CGraphicsContext::ESolidBrush);
+		gc->SetBrushColor(KRgbBlack);
+		gc->Clear();
+		const TRect to(TSize(w, h));
+		if (aMask)
+			gc->DrawBitmapMasked(to, &aBitmap, TRect(img), aMask, EFalse);
+		else if (img == to.Size())
+			gc->BitBlt(TPoint(0, 0), &aBitmap);
+		else
+			gc->DrawBitmap(to, &aBitmap);
+		delete gc;
+		CleanupStack::PopAndDestroy(dev);
+		CleanupStack::Pop(shown);
+		iShown = shown;
+		}
+
 	void LoadL()
 		{
 		if (iSel >= iFiles.Count())
 			return;
-		iMessage.Zero();
+		if (iStarter)
+			iStarter->Cancel();
+		iLoader->Stop();
+		delete iShown;		// not the last picture while this one opens
+		iShown = NULL;
+		delete iBitmap;
+		iBitmap = NULL;
 		iLoading = ETrue;
-		TRAPD(err, iLoader->StartL(iCoeEnv->FsSession(), iFiles[iSel], Rect().Size()));
+		// decoded to cover the whole screen (the wallpaper's size), not only the view
+		TRAPD(err, iLoader->StartL(iCoeEnv->FsSession(), iFiles[iSel].iName, iCoeEnv->ScreenDevice()->SizeInPixels()));
 		if (err != KErrNone)
 			Loaded(err);
 		}
 
 	void CloseView()
 		{
-		iViewing = EFalse;
 		iWallpaperPending = EFalse;
+		if (iStarter)
+			iStarter->Cancel();
+		iLoader->Stop();		// Back while a picture opens: it is not waited for
+		iLoading = EFalse;
 		delete iBitmap;
 		iBitmap = NULL;
-		delete iMask;
-		iMask = NULL;
-		iMessage.Zero();
+		delete iShown;
+		iShown = NULL;
+		if (iSel < iFiles.Count())
+			iList->SetCurrentItemIndex(iSel);
+		SetViewing(EFalse);
+		ResumeScan();
 		}
 
 	// the shown picture, scaled to cover the screen (cut at the sides or at the top and bottom), as the wallpaper
 	void SetWallpaper()
 		{
 		TRAPD(err, SetWallpaperL());
-		iMessage = err == KErrNone ? _L("Set as the wallpaper") : _L("The wallpaper was not set");
 		RDebug::Printf("fpgallery: wallpaper -> %d", err);
+		Note(Str(err == KErrNone ? EFpGalStrWallpaperSet : EFpGalStrWallpaperNotSet), err == KErrNone);
 		}
 
 	void SetWallpaperL()
@@ -374,161 +842,191 @@ private:
 		CleanupStack::PopAndDestroy(out);
 		}
 
-	// ---- drawing ----
-	void Draw(const TRect&) const
+	// ---- drawing: a picture on black (the list draws itself) ----
+	void Draw(const TRect& aRect) const
 		{
 		CWindowGc& gc = SystemGc();
-		const CFont* font = iEikonEnv->NormalFont();
-		const TInt lh = FpUi::LineHeight(*font);
-		if (iViewing)
-			DrawPicture(gc, *font, lh);
-		else
-			DrawList(gc, *font, lh);
-		if (iMenu != EMenuNone)
-			DrawMenu(gc, *font, lh);
-		}
-
-	void DrawPicture(CWindowGc& gc, const CFont& font, TInt lh) const
-		{
-		FpUi::Fill(gc, Rect(), KRgbBlack);
-		if (iBitmap)
+		if (!iViewing)
 			{
-			// fit: the whole picture, centred (a small one is not enlarged)
-			const TSize img = iBitmap->SizeInPixels();
-			const TSize scr = Rect().Size();
-			TInt w = img.iWidth, h = img.iHeight;
-			if (w > scr.iWidth || h > scr.iHeight)
-				{
-				if (w * scr.iHeight > h * scr.iWidth)
-					{
-					h = h * scr.iWidth / w;
-					w = scr.iWidth;
-					}
-				else
-					{
-					w = w * scr.iHeight / h;
-					h = scr.iHeight;
-					}
-				}
-			const TRect dest(TPoint((scr.iWidth - w) / 2, (scr.iHeight - h) / 2), TSize(w, h));
-			gc.DrawBitmap(dest, iBitmap);
-			}
-		if (iLoading)
-			FpUi::Text(gc, font, Rect(), _L("Opening..."), 0, TRgb(0xF2, 0xF6, 0xFB));
-		// the band at the bottom: the picture's number and name, or a message
-		const TRect band(TPoint(0, Rect().iBr.iY - lh), Rect().iBr);
-		gc.SetBrushStyle(CGraphicsContext::ESolidBrush);
-		gc.SetBrushColor(TRgb(0x10, 0x18, 0x28));
-		gc.SetPenStyle(CGraphicsContext::ENullPen);
-		gc.DrawRect(band);
-		gc.SetBrushStyle(CGraphicsContext::ENullBrush);
-		gc.SetPenStyle(CGraphicsContext::ESolidPen);
-		if (iMessage.Length())
-			FpUi::Text(gc, font, band, iMessage, 0, TRgb(0xF2, 0xC1, 0x4E));
-		else if (iSel < iFiles.Count())
-			{
-			TBuf<80> label;
-			label.Format(_L("%d/%d  "), iSel + 1, iFiles.Count());
-			label.Append(TParsePtrC(iFiles[iSel]).Name().Left(60));
-			FpUi::Text(gc, font, band, label, 0, TRgb(0xF2, 0xF6, 0xFB));
-			}
-		const TRect soft(TPoint(0, band.iTl.iY - lh), TSize(Rect().Width(), lh));
-		if (iMenu == EMenuNone)
-			{
-			FpUi::Text(gc, font, soft, _L("Options"), -1, TRgb(0xB9, 0xCB, 0xE2));
-			FpUi::Text(gc, font, soft, _L("Back"), 1, TRgb(0xB9, 0xCB, 0xE2));
-			}
-		}
-
-	void DrawList(CWindowGc& gc, const CFont& font, TInt lh) const
-		{
-		TBuf<30> title;
-		title.Format(_L("Gallery (%d)"), iFiles.Count());
-		const TRect body = FpUi::Frame(gc, Rect(), font, title, _L("Options"), _L("Exit"));
-		if (iMessageInList && iMessage.Length())
-			{
-			const_cast<CGalleryView*>(this)->iMessageInList = EFalse;
-			FpUi::Text(gc, font, TRect(body.iTl, TSize(body.Width(), lh)), iMessage, 0, FpUi::Accent());
-			const_cast<CGalleryView*>(this)->iMessage.Zero();
-			}
-		if (iFiles.Count() == 0)
-			{
-			FpUi::Text(gc, font, body, iScanning ? _L("Searching for pictures...") : _L("No pictures found"), 0,
-				FpUi::Dim());
+			if (!AknsDrawUtils::Background(AknsUtils::SkinInstance(), iBg, this, gc, aRect))
+				FpUi::Fill(gc, aRect, KRgbWhite);
 			return;
 			}
-		const TInt rows = body.Height() / lh;
-		CGalleryView* self = const_cast<CGalleryView*>(this);
-		if (iSel < iTop)
-			self->iTop = iSel;
-		else if (iSel >= iTop + rows)
-			self->iTop = iSel - rows + 1;
-		for (TInt i = iTop; i < iFiles.Count() && i < iTop + rows; ++i)
+		FpUi::Fill(gc, Rect(), KRgbBlack);
+		if (iShown)
 			{
-			const TRect row(TPoint(body.iTl.iX, body.iTl.iY + (i - iTop) * lh), TSize(body.Width(), lh));
-			if (i == iSel)
-				FpUi::Highlight(gc, row);
-			const TParsePtrC p(iFiles[i]);
-			TBuf<8> drive(p.Drive());
-			drive.Append(' ');
-			FpUi::Text(gc, font, row, drive, -1, FpUi::Dim());
-			TRect name(row);
-			name.iTl.iX += font.TextWidthInPixels(drive) + 4;
-			FpUi::TextFit(gc, font, name, p.NameAndExt(), -1, i == iSel ? FpUi::SelectedText() : FpUi::Text());
+			// made once (MakeShown): the whole picture, fitted and centred
+			const TSize img = iShown->SizeInPixels();
+			const TSize scr = Rect().Size();
+			gc.BitBlt(Rect().iTl + TPoint((scr.iWidth - img.iWidth) / 2, (scr.iHeight - img.iHeight) / 2), iShown);
+			}
+		if (!iLoading)
+			return;
+		// "Opening..." and how much is read: in the middle, or on a band at the bottom over the small preview
+		TBuf<40> opening(Str(EFpGalStrOpening).Left(32));
+		const TInt percent = iLoader->Percent();
+		if (percent >= 0)
+			opening.AppendFormat(_L(" %d%%"), percent);
+		const CFont& font = *iEikonEnv->NormalFont();
+		if (!iShown)
+			FpUi::Text(gc, font, Rect(), opening, 0, TRgb(0xF2, 0xF6, 0xFB));
+		else
+			{
+			const TInt lh = FpUi::LineHeight(font);
+			const TRect band(TPoint(Rect().iTl.iX, Rect().iBr.iY - lh), Rect().iBr);
+			FpUi::Fill(gc, band, TRgb(0x10, 0x18, 0x28));
+			FpUi::Text(gc, font, band, opening, 0, TRgb(0xF2, 0xF6, 0xFB));
 			}
 		}
 
-	void DrawMenu(CWindowGc& gc, const CFont& font, TInt lh) const
-		{
-		const TInt n = MenuCount();
-		const TRect panel(TPoint(8, Rect().iBr.iY - lh * (n + 1) - 12), TSize(Rect().Width() - 16, lh * n + 8));
-		FpUi::PopupPanel(gc, panel);
-		for (TInt i = 0; i < n; ++i)
-			{
-			const TRect row(TPoint(panel.iTl.iX + 4, panel.iTl.iY + 4 + i * lh), TSize(panel.Width() - 8, lh));
-			if (i == iMenuSel)
-				FpUi::Highlight(gc, row);
-			FpUi::Text(gc, font, row, MenuItem(i), -1, i == iMenuSel ? FpUi::SelectedText() : FpUi::Text());
-			}
-		const TRect soft(TPoint(0, Rect().iBr.iY - lh), Rect().iBr);
-		FpUi::Fill(gc, soft, FpUi::SoftBand());
-		FpUi::Text(gc, font, soft, _L("Select"), -1, FpUi::Text());
-		FpUi::Text(gc, font, soft, _L("Cancel"), 1, FpUi::Text());
-		}
-
-	RArray<TFileName> iFiles;
-	TInt iSel;
-	TInt iTop;
+	RArray<TPic> iFiles;
+	RArray<TPic> iFound;		// the list being made (ScanLater), and the folders still to search, with their depth
+	RArray<TFileName> iDirs;
+	RArray<TInt> iDepths;
+	CAknDoubleGraphicStyleListBox* iList;
+	TBool iListIcon;			// the rows' icon made
+	CAknsBasicBackgroundControlContext* iBg;
+	CDesCArray* iStrings;		// r_fpgallery_strings (TFpGalleryString)
+	CAknNavigationControlContainer* iNavi;
+	CAknNavigationDecorator* iNaviLabel;	// "3/12", while a picture is shown
+	TInt iCbaId;				// the soft keys shown (UpdateCbaL)
+	TInt iSel;					// the picture shown
 	TBool iViewing;
 	TBool iLoading;
 	TBool iScanning;			// the list is being made (CIdle, after the first draw)
 	CIdle* iScanner;
+	TBool iScanPaused;			// stopped while a picture opens (ScanLater, ResumeScan)
+	CIdle* iStarter;			// a picture from the command line, opened after the first draw (OpenFileL)
 	TFileName iPendingFile;		// a picture named before the list was made
 	TBool iWallpaperPending;
-	TBool iMessageInList;
-	TMenuFor iMenu;
-	TInt iMenuSel;
 	CLoader* iLoader;
-	CFbsBitmap* iBitmap;
-	CFbsBitmap* iMask;
-	TBuf<60> iMessage;
+	CFbsBitmap* iBitmap;		// the picture as decoded, about the screen's size: for the wallpaper
+	CFbsBitmap* iShown;			// the picture as drawn (MakeShown)
 	};
+
+namespace
+{
+// the file is read into memory up to this size (the heap's limit is 8 MB, fpgallery.mmp); a larger one is decoded
+// from the file, a piece at a time
+const TInt KMaxInMemory = 4 * 1024 * 1024;
+const TInt KReadPiece = 256 * 1024;		// about half a second from the card: the view shows how much is read
+// its own thread (the window is drawn meanwhile), and no dithering (the error diffuser is slow, and the screen is
+// EColor64K like the bitmap)
+const CImageDecoder::TOptions KDecodeOptions =
+	(CImageDecoder::TOptions)(CImageDecoder::EOptionAlwaysThread | CImageDecoder::EOptionNoDither);
+}
+
+void CLoader::Release()
+	{
+	delete iDecoder;
+	iDecoder = NULL;
+	delete iBitmap;
+	iBitmap = NULL;
+	delete iMask;
+	iMask = NULL;
+	if (iFileOpen)
+		{
+		iRFile.Close();
+		iFileOpen = EFalse;
+		}
+	User::Free(iData);
+	iData = NULL;
+	iDataPtr.Set(KNullDesC8);
+	iState = EIdle;
+	}
+
+void CLoader::DoCancel()
+	{
+	if (iState == ERead)
+		iRFile.ReadCancel(iStatus);
+	else if (iDecoder)
+		iDecoder->Cancel();
+	}
 
 void CLoader::StartL(RFs& aFs, const TDesC& aFile, const TSize& aFit)
 	{
-	Cancel();
-	Release();
-	iDecoder = CImageDecoder::FileNewL(aFs, aFile, CImageDecoder::EOptionAlwaysThread);
-	const TFrameInfo& info = iDecoder->FrameInfo(0);
-	TSize size = info.iOverallSizeInPixels;
-	// a large picture (a camera's) is decoded at 1/2, 1/4 or 1/8 of its size, the least that still covers the
-	// screen: memory and time
-	TInt reduce = 0;
-	while (reduce < 3 && size.iWidth / 2 >= aFit.iWidth && size.iHeight / 2 >= aFit.iHeight)
+	Stop();
+	iFs = &aFs;
+	iFile = aFile;
+	iFit = aFit;
+	const TPtrC ext(TParsePtrC(aFile).Ext());
+	if ((ext.CompareF(_L(".jpg")) == 0 || ext.CompareF(_L(".jpeg")) == 0) && StartThumb())
+		return;
+	if (!StartRead())
+		StartDecodeL();
+	}
+
+// step 1: a camera's JPEG carries a small copy of itself (EXIF, about 160x120) in its first few KB
+TBool CLoader::StartThumb()
+	{
+	iState = EThumb;
+	TRAPD(err,
+		iDecoder = CImageDecoder::FileNewL(*iFs, iFile, KDecodeOptions);
+		iDecoder->SetImageTypeL(CImageDecoder::EImageTypeThumbnail);
+		ConvertL());
+	if (err == KErrNone)
+		return ETrue;
+	Release();		// no small picture (KErrNotFound): on to the picture itself
+	return EFalse;
+	}
+
+// step 2: ETrue when the first piece is on its way; EFalse: decoded from the file
+TBool CLoader::StartRead()
+	{
+	iSize = 0;
+	iRead = 0;
+	TEntry entry;
+	if (iFs->Entry(iFile, entry) != KErrNone || entry.iSize <= 0 || entry.iSize > KMaxInMemory)
+		return EFalse;
+	// User::Alloc, not HBufC8::New, which crashed (KERN-EXEC 3) when the heap had no room (2026-12-08, the phone)
+	iData = static_cast<TUint8*>(User::Alloc(entry.iSize));
+	if (iData && iRFile.Open(*iFs, iFile, EFileRead | EFileShareReadersOrWriters) == KErrNone)
 		{
-		size.iWidth = (size.iWidth + 1) / 2;
-		size.iHeight = (size.iHeight + 1) / 2;
-		++reduce;
+		iFileOpen = ETrue;
+		iSize = entry.iSize;
+		iState = ERead;
+		ReadNext();
+		return ETrue;
+		}
+	User::Free(iData);
+	iData = NULL;
+	return EFalse;
+	}
+
+void CLoader::ReadNext()
+	{
+	const TInt n = Min(KReadPiece, iSize - iRead);
+	iChunk.Set(iData + iRead, 0, n);
+	iRFile.Read(iChunk, n, iStatus);
+	SetActive();
+	}
+
+// step 3
+void CLoader::StartDecodeL()
+	{
+	iState = EDecode;
+	if (iData)
+		iDecoder = CImageDecoder::DataNewL(*iFs, iDataPtr, KDecodeOptions);
+	else
+		iDecoder = CImageDecoder::FileNewL(*iFs, iFile, KDecodeOptions);
+	ConvertL();
+	}
+
+// the decoder's frame into a bitmap of the least size that still covers iFit: the decoder's own reduction (1/2, 1/4,
+// 1/8; a JPEG's is done in its IDCT, the others' as the rows are written), never a full-size bitmap
+void CLoader::ConvertL()
+	{
+	const TFrameInfo& info = iDecoder->FrameInfo(0);
+	const TSize full = info.iOverallSizeInPixels;
+	if (full.iWidth <= 0 || full.iHeight <= 0)
+		User::Leave(KErrCorrupt);
+	TSize size = full;
+	for (TInt r = 1; r <= 3; ++r)
+		{
+		TSize s;
+		if (iDecoder->ReducedSize(full, r, s) != KErrNone || s.iWidth < iFit.iWidth || s.iHeight < iFit.iHeight)
+			break;
+		size = s;
 		}
 	iBitmap = new (ELeave) CFbsBitmap;
 	User::LeaveIfError(iBitmap->Create(size, EColor64K));
@@ -546,16 +1044,73 @@ void CLoader::StartL(RFs& aFs, const TDesC& aFile, const TSize& aFit)
 void CLoader::RunL()
 	{
 	const TInt err = iStatus.Int();
-	delete iDecoder;
-	iDecoder = NULL;
-	if (err != KErrNone)
+	switch (iState)
 		{
+	case EThumb:
+		delete iDecoder;
+		iDecoder = NULL;
+		if (err == KErrNone)
+			{
+			CFbsBitmap* bitmap = TakeBitmap();
+			iView.Preview(bitmap, TakeMask());		// the view's now
+			}
 		delete iBitmap;
 		iBitmap = NULL;
 		delete iMask;
 		iMask = NULL;
+		if (!StartRead())
+			StartDecodeL();
+		break;
+	case ERead:
+		if (err == KErrNone && iChunk.Length() > 0)
+			{
+			iRead += iChunk.Length();
+			if (iRead < iSize)
+				{
+				ReadNext();
+				iView.Progress();
+				return;
+				}
+			}
+		iRFile.Close();
+		iFileOpen = EFalse;
+		if (iRead == iSize)
+			iDataPtr.Set(iData, iSize);
+		else
+			{
+			User::Free(iData);		// a read failed: from the file
+			iData = NULL;
+			}
+		iView.Progress();
+		StartDecodeL();
+		break;
+	case EDecode:
+		delete iDecoder;
+		iDecoder = NULL;
+		User::Free(iData);
+		iData = NULL;
+		iDataPtr.Set(KNullDesC8);
+		iState = EIdle;
+		if (err != KErrNone)
+			{
+			delete iBitmap;
+			iBitmap = NULL;
+			delete iMask;
+			iMask = NULL;
+			}
+		iView.Loaded(err);
+		break;
+	default:
+		break;
 		}
-	iView.Loaded(err);
+	}
+
+// a decoder that could not be made or started (StartDecodeL in RunL): the message, not a panic
+TInt CLoader::RunError(TInt aError)
+	{
+	Release();
+	iView.Loaded(aError);
+	return KErrNone;
 	}
 
 class CGalleryAppUi : public CAknAppUi
@@ -563,13 +1118,15 @@ class CGalleryAppUi : public CAknAppUi
 public:
 	void ConstructL()
 		{
-		BaseConstructL(ENoAppResourceFile | ENoScreenFurniture);
+		// an S60 application (2026-12-09): its resource file (fpgallery.rss), the skin, the status pane and the CBA
+		BaseConstructL(EAknEnableSkin);
 		iView = new (ELeave) CGalleryView;
-		iView->ConstructL(ApplicationRect());
+		iView->SetMopParent(this);
+		iView->ConstructL(ClientRect());
 		AddToStackL(iView);
 		}
 	// Files names the picture to show (the command line's document); Uikon's own version would put a default name
-	// in its place. EFalse: no document for Uikon to open
+	// in its place.
 	// as Notepad: ETrue for a file that is there, and Uikon passes it to the document's OpenFileL (below), which
 	// shows it. EFalse made Uikon open a document of its own, which ended the Gallery at once (the phone)
 	TBool ProcessCommandParametersL(TApaCommand /*aCommand*/, TFileName& aDocumentName, const TDesC8& /*aTail*/)
@@ -582,9 +1139,25 @@ public:
 		if (iView)
 			iView->OpenFileL(aFile);
 		}
-	void HandleCommandL(TInt /*aCommand*/)
+	// Exit (the list's right soft key, Options > Exit) and the system's (End, a shutdown) close it; the rest is the
+	// view's
+	void HandleCommandL(TInt aCommand)
 		{
-		Exit();		// the exit commands (End, a system shutdown)
+		if (aCommand == EEikCmdExit || aCommand == EAknCmdExit || aCommand == EAknSoftkeyExit || !iView)
+			Exit();
+		else
+			iView->CommandL(aCommand);
+		}
+	void DynInitMenuPaneL(TInt aResourceId, CEikMenuPane* aMenuPane)
+		{
+		if (iView)
+			iView->DynInitMenuPaneL(aResourceId, aMenuPane);
+		}
+	void HandleResourceChangeL(TInt aType)
+		{
+		CAknAppUi::HandleResourceChangeL(aType);
+		if (iView && aType == KEikDynamicLayoutVariantSwitch)
+			iView->SetRect(ClientRect());
 		}
 	~CGalleryAppUi()
 		{

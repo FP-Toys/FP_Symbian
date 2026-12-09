@@ -1,0 +1,208 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpword.rss -- Documents' resources, as an S60 application has them (2026-12-08, the user: "Documents should look
+// like S60"): EIK_APP_INFO (the status pane, Options/Exit), the Options menu with its cascades, the queries, and the
+// texts. The Hebrew comes from i18n/hebrew.xlsx (fpi18n.py builds fpword.r57 from the strings here)
+NAME FPWD
+
+#include <eikon.rh>
+#include <avkon.rh>
+#include <avkon.rsg>
+#include <avkon.hrh>
+#include "fpword.hrh"
+
+RESOURCE RSS_SIGNATURE { }
+
+RESOURCE TBUF { buf = "fpword"; }
+
+RESOURCE EIK_APP_INFO
+	{
+	menubar = r_fpword_menubar;
+	cba = R_AVKON_SOFTKEYS_OPTIONS_EXIT;
+	}
+
+RESOURCE MENU_BAR r_fpword_menubar
+	{
+	titles = { MENU_TITLE { menu_pane = r_fpword_menu; } };
+	}
+
+// one menu for the list, a document and a sheet: DynInitMenuPaneL hides what the current screen has not
+RESOURCE MENU_PANE r_fpword_menu
+	{
+	items =
+		{
+		MENU_ITEM { command = EFpWordCmdOpenItem; txt = "Open"; },
+		MENU_ITEM { command = EFpWordCmdRemoveRecent; txt = "Remove from list"; },
+		MENU_ITEM { command = EFpWordCmdEditCell; txt = "Edit cell"; },
+		MENU_ITEM { command = EFpWordCmdClearCell; txt = "Clear cell"; },
+		MENU_ITEM { command = EFpWordCmdFormat; cascade = r_fpword_format; txt = "Text format"; },
+		MENU_ITEM { command = EFpWordCmdParagraph; cascade = r_fpword_paragraph; txt = "Paragraph"; },
+		MENU_ITEM { command = EFpWordCmdSize; cascade = r_fpword_size; txt = "Text size"; },
+		MENU_ITEM { command = EFpWordCmdColour; cascade = r_fpword_colour; txt = "Text colour"; },
+		MENU_ITEM { command = EFpWordCmdMark; txt = "Mark text"; },
+		MENU_ITEM { command = EFpWordCmdFind; txt = "Find"; },
+		MENU_ITEM { command = EFpWordCmdFindNext; txt = "Find next"; },
+		MENU_ITEM { command = EFpWordCmdReplace; txt = "Replace"; },
+		MENU_ITEM { command = EFpWordCmdNextSheet; txt = "Next sheet"; },
+		MENU_ITEM { command = EFpWordCmdAddSheet; txt = "Add sheet"; },
+		MENU_ITEM { command = EFpWordCmdSave; txt = "Save"; },
+		MENU_ITEM { command = EFpWordCmdSaveAs; txt = "Save as"; },
+		MENU_ITEM { command = EFpWordCmdOpenFile; txt = "Open file"; },
+		MENU_ITEM { command = EFpWordCmdNewDoc; txt = "New Writer document"; },
+		MENU_ITEM { command = EFpWordCmdNewSheet; txt = "New Calc sheet"; },
+		MENU_ITEM { command = EFpWordCmdWordCount; txt = "Word count"; },
+		MENU_ITEM { command = EFpWordCmdUndo; txt = "Undo"; },
+		MENU_ITEM { command = EFpWordCmdExit; txt = "Exit"; }
+		};
+	}
+
+RESOURCE MENU_PANE r_fpword_format
+	{
+	items =
+		{
+		MENU_ITEM { command = EFpWordCmdBold; txt = "Bold"; flags = EEikMenuItemCheckBox; },
+		MENU_ITEM { command = EFpWordCmdItalic; txt = "Italic"; flags = EEikMenuItemCheckBox; },
+		MENU_ITEM { command = EFpWordCmdUnderline; txt = "Underline"; flags = EEikMenuItemCheckBox; },
+		MENU_ITEM { command = EFpWordCmdStrike; txt = "Strikethrough"; flags = EEikMenuItemCheckBox; },
+		MENU_ITEM { command = EFpWordCmdBullet; txt = "Bullet list"; }
+		};
+	}
+
+RESOURCE MENU_PANE r_fpword_paragraph
+	{
+	items =
+		{
+		MENU_ITEM { command = EFpWordCmdAlignL; txt = "Align left"; },
+		MENU_ITEM { command = EFpWordCmdAlignC; txt = "Align center"; },
+		MENU_ITEM { command = EFpWordCmdAlignR; txt = "Align right"; },
+		MENU_ITEM { command = EFpWordCmdH1; txt = "Heading 1"; },
+		MENU_ITEM { command = EFpWordCmdH2; txt = "Heading 2"; },
+		MENU_ITEM { command = EFpWordCmdH3; txt = "Heading 3"; },
+		MENU_ITEM { command = EFpWordCmdNormal; txt = "Normal text"; }
+		};
+	}
+
+RESOURCE MENU_PANE r_fpword_size
+	{
+	items =
+		{
+		MENU_ITEM { command = EFpWordCmdSizeSmall; txt = "Small"; },
+		MENU_ITEM { command = EFpWordCmdSizeNormal; txt = "Normal"; },
+		MENU_ITEM { command = EFpWordCmdSizeLarge; txt = "Large"; },
+		MENU_ITEM { command = EFpWordCmdSizeHuge; txt = "Huge"; }
+		};
+	}
+
+RESOURCE MENU_PANE r_fpword_colour
+	{
+	items =
+		{
+		MENU_ITEM { command = EFpWordCmdColourBlack; txt = "Black"; },
+		MENU_ITEM { command = EFpWordCmdColourRed; txt = "Red"; },
+		MENU_ITEM { command = EFpWordCmdColourBlue; txt = "Blue"; },
+		MENU_ITEM { command = EFpWordCmdColourGreen; txt = "Green"; }
+		};
+	}
+
+// a line of text: a file name, a search, a cell's content (the prompt is set by the code)
+RESOURCE DIALOG r_fpword_text_query
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_DATA_QUERY
+				{
+				layout = EDataLayout;
+				label = "";
+				control = EDWIN { flags = EEikEdwinNoHorizScrolling | EEikEdwinResizable; maxlength = 255; width = 16; lines = 3; };
+				};
+			}
+		};
+	}
+
+RESOURCE DIALOG r_fpword_confirm_query
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_YES_NO;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_CONFIRMATION_QUERY { layout = EConfirmationQueryLayout; label = ""; };
+			}
+		};
+	}
+
+// New document (the home list): what to make, as Quickoffice's "Create:" list (the icons are set by the code)
+RESOURCE AVKON_LIST_QUERY r_fpword_new_query
+	{
+	flags = EGeneralQueryFlags;
+	softkeys = R_AVKON_SOFTKEYS_SELECT_CANCEL;
+	items =
+		{
+		AVKON_LIST_QUERY_DLG_LINE
+			{
+			control = AVKON_LIST_QUERY_CONTROL
+				{
+				listtype = EAknCtSingleGraphicPopupMenuListBox;
+				heading = "Create:";
+				listbox = AVKON_LIST_QUERY_LIST { };
+				};
+			}
+		};
+	}
+
+// its rows, in order: Writer, Calc, Text
+RESOURCE ARRAY r_fpword_new_items
+	{
+	items =
+		{
+		LBUF { txt = "Writer document"; },
+		LBUF { txt = "Calc spreadsheet"; },
+		LBUF { txt = "Text document"; }
+		};
+	}
+
+// TFpWordString, in order
+RESOURCE ARRAY r_fpword_strings
+	{
+	items =
+		{
+		LBUF { txt = "Documents"; },
+		LBUF { txt = "Writer"; },
+		LBUF { txt = "Calc"; },
+		LBUF { txt = "Save as:"; },
+		LBUF { txt = "Find:"; },
+		LBUF { txt = "Replace:"; },
+		LBUF { txt = "Replace with:"; },
+		LBUF { txt = "Save changes?"; },
+		LBUF { txt = "Replace %U?"; },
+		LBUF { txt = "Not found"; },
+		LBUF { txt = "Saved"; },
+		LBUF { txt = "Cannot open the file"; },
+		LBUF { txt = "File too big"; },
+		LBUF { txt = "Not a valid docx"; },
+		LBUF { txt = "%N words"; },
+		LBUF { txt = "Replaced: %N"; },
+		LBUF { txt = "Marking: arrows select"; },
+		LBUF { txt = "Marking off"; },
+		LBUF { txt = "CSV: this sheet only"; },
+		LBUF { txt = "Drives"; },
+		LBUF { txt = "No files"; },
+		LBUF { txt = "Sheet"; },
+		LBUF { txt = "Recent files"; },
+		LBUF { txt = "New document"; },
+		LBUF { txt = "%U: Phone memory"; },
+		LBUF { txt = "%U: Memory card"; },
+		LBUF { txt = "Too long for the phone's memory: only the beginning is shown. Save will ask for a new name"; },
+		LBUF { txt = "Only part of the sheet is shown (999 rows, 52 columns at most). Save will ask for a new name"; },
+		LBUF { txt = "The file was opened in part: save it under a new name"; },
+		LBUF { txt = "Pictures and other content of the original will be lost. Save over it?"; }
+		};
+	}

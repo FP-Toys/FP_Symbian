@@ -1,0 +1,63 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpsysinfo.rss -- SysInfo's resources, as an S60 application has them (2026-12-09): EIK_APP_INFO (the status pane,
+// Options/Exit), the Options menu and the texts (fpi18n.py makes the Hebrew fpsysinfo.r57 from i18n/hebrew.xlsx)
+NAME FPSI
+
+#include <eikon.rh>
+#include <avkon.rh>
+#include <avkon.rsg>
+#include <avkon.hrh>
+#include "fpsysinfo.hrh"
+
+RESOURCE RSS_SIGNATURE { }
+
+RESOURCE TBUF { buf = "fpsysinfo"; }
+
+RESOURCE EIK_APP_INFO
+	{
+	menubar = r_fpsysinfo_menubar;
+	cba = R_AVKON_SOFTKEYS_OPTIONS_EXIT;
+	}
+
+RESOURCE MENU_BAR r_fpsysinfo_menubar
+	{
+	titles = { MENU_TITLE { menu_pane = r_fpsysinfo_menu; } };
+	}
+
+RESOURCE MENU_PANE r_fpsysinfo_menu
+	{
+	items =
+		{
+		MENU_ITEM { command = EFpSysInfoCmdRefresh; txt = "Refresh"; },
+		MENU_ITEM { command = EAknCmdExit; txt = "Exit"; }
+		};
+	}
+
+// TFpSysInfoString, in order
+RESOURCE ARRAY r_fpsysinfo_strings
+	{
+	items =
+		{
+		LBUF { txt = "System info"; },
+		LBUF { txt = "FP_Symbian version"; },
+		LBUF { txt = "Based on"; },
+		LBUF { txt = "Symbian^3 build %d"; },
+		LBUF { txt = "Kernel"; },
+		LBUF { txt = "%d.%d build %d"; },
+		LBUF { txt = "Time"; },
+		LBUF { txt = "Uptime"; },
+		LBUF { txt = "%d h %d min %d s"; },
+		LBUF { txt = "Machine UID"; },
+		LBUF { txt = "CPU (kHz)"; },
+		LBUF { txt = "Screen width"; },
+		LBUF { txt = "Screen height"; },
+		LBUF { txt = "Colours"; },
+		LBUF { txt = "Total RAM"; },
+		LBUF { txt = "Free RAM"; },
+		LBUF { txt = "ROM size"; },
+		LBUF { txt = "Keyboard"; },
+		LBUF { txt = "Language"; },
+		LBUF { txt = "C: free/total"; },
+		LBUF { txt = "E: free/total"; }
+		};
+	}

@@ -18,12 +18,27 @@ if "phejava" not in t:
         add += f"    --data 'phejava\\cfg\\{f}=/build/jrt/j3/data/cfg/{f}' \\\n"
     t = t.replace(old, old + add)
     open(p, "w").write(t)
+# the menu's names (2026-12-08): menu/matrixmenudata.xml, which build_rom.sh reads from /fpsym as it is now, names our
+# applications by entities whose text is in menu/matrixmenudata_01.dtd and _57.dtd. apply.sh adds them, but only a full
+# build runs it: a volume made before them showed the menu's tiles as "&fp_menu_...;". Here for every ROM
+import re
+dtd_lines = "".join(f"    --data 'private\\200113dd\\content\\{l}\\matrixmenudata.dtd=/fpsym/layers/ui/menu/matrixmenudata_{l}.dtd' \\\n"
+                    for l in ("01", "57"))
+if dtd_lines not in t:
+    t = re.sub(r"    --data 'private\\200113dd\\content\\\d+\\matrixmenudata\.dtd=[^']*' \\\n", "", t)
+    xml = "    --data 'private\\200113dd\\content\\matrixmenudata.xml="
+    assert t.count(xml) == 1
+    t = t.replace(xml, dtd_lines + xml)
+    open(p, "w").write(t)
+print("build_rom.sh menu DTD lines:", t.count("matrixmenudata_"))
 # X-plore is not in the ROM since 2026-12-01 (the user's list for v0.2): its resource pack is not added either
 print("build_rom.sh phejava lines:", t.count("phejava"))
 PY
 B=toolchain/shims_ui/bootui.txt
 sed -i '/^!fpjava$/d' $B
 grep -n "fphome\|fpjava" $B
+# the Hebrew resources (.r57 beside each .rsc) from the translation table, i18n/hebrew.xlsx (i18n/fpi18n.py)
+python3 /fpsym/layers/ui/i18n/fpi18n.py build /fpsym/layers/ui/i18n/hebrew.xlsx
 bash kernel/build_rom.sh > out/log/e-rom.log 2>&1 || { tail -20 out/log/e-rom.log; exit 1; }
 tail -1 out/log/e-rom.log
 grep -ic "fpjava\|phejava" .ekern-build/rombuild.args

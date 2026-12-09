@@ -2,38 +2,45 @@
 <!DOCTYPE xcfwml SYSTEM "matrixmenudata.dtd">
 <!-- FP_Symbian (2026), EPL-1.0: the Menu Content Service's root folder, in place of the release's matrixmenudata.xml
      (its Nokia applications are not in this build). Our applications at the top level; packages installed later go
-     to the Applications folder (default="1": the Menu Content Service puts a new application without a group there). Their names are here,
-     because their registration files carry no caption, and their icons are ours (menu/fpmenuicons.py: the ids are
+     to the Applications folder (default="1": the Menu Content Service puts a new application without a group there). Their names are here (the
+     Applications folder's too), as entities of our own: their text in matrixmenudata_01.dtd (English) and
+     matrixmenudata_57.dtd (Hebrew, 2026-12-08), which apply.sh puts beside this file in Z:\private\200113dd\content\<NN>, and their icons are ours (menu/fpmenuicons.py: the ids are
      16384 + 2 * the icon's place in its list). The home screen (fphome) is hidden. apply.sh puts this file into
      Z:\private\200113DD\content. docs/ui-roadmap.md, step 3 -->
 <menu:data xmlns:menu="http:://www.s60.com/xml/applicationshell/1" version="5.0">
     <menu:folder title_name="&qtn_fldr_root_level;" long_name="&qtn_fldr_root_level;" short_name="&qtn_fldr_root_level;">
-        <menu:application uid="0xE0FB0060" short_name="Files" long_name="Files" title_name="Files"
+        <menu:application uid="0x101F84EB"
                     icon_file="z:\resource\apps\fpmenuicons.mif" icon_id="16384" mask_id="16385"/>
-        <menu:application uid="0xE0FB0035" short_name="Notepad" long_name="Notepad" title_name="Notepad"
+        <!-- 2026-12-07 (the user): S60's Notepad here; ours (fpedit, Text) and the PDF reader open from Documents. No names:
+             the menu takes its caption from apparc, which the translation makes "הערות" in Hebrew -->
+        <menu:application uid="0x10005907"
                     icon_file="z:\resource\apps\fpmenuicons.mif" icon_id="16386" mask_id="16387"/>
-        <menu:application uid="0xE0FB0080" short_name="Documents" long_name="Documents" title_name="Documents"
+        <menu:application uid="0xE0FB0080" short_name="&fp_menu_documents;" long_name="&fp_menu_documents;" title_name="&fp_menu_documents;"
                     icon_file="z:\resource\apps\fpmenuicons.mif" icon_id="16388" mask_id="16389"/>
-        <menu:application uid="0xE0FB0031" short_name="Calculator" long_name="Calculator" title_name="Calculator"
+        <menu:application uid="0x10005902"
                     icon_file="z:\resource\apps\fpmenuicons.mif" icon_id="16390" mask_id="16391"/>
-        <menu:application uid="0xE0FB0032" short_name="Clock" long_name="Clock" title_name="Clock"
+        <menu:application uid="0xE0FB0032" short_name="&fp_menu_clock;" long_name="&fp_menu_clock;" title_name="&fp_menu_clock;"
                     icon_file="z:\resource\apps\fpmenuicons.mif" icon_id="16392" mask_id="16393"/>
-        <menu:application uid="0xE0FB0062" short_name="PDF" long_name="PDF reader" title_name="PDF"
-                    icon_file="z:\resource\apps\fpmenuicons.mif" icon_id="16394" mask_id="16395"/>
-        <menu:application uid="0xE0FB0037" short_name="Snake" long_name="Snake" title_name="Snake"
+        <!-- 2026-12-08: S60's Calendar (the N8 release's). Its caption from apparc, "לוח שנה" in Hebrew -->
+        <menu:application uid="0x10005901"
+                    icon_file="z:\resource\apps\fpmenuicons.mif" icon_id="16414" mask_id="16415"/>
+        <menu:application uid="0xE0FB0037" short_name="&fp_menu_snake;" long_name="&fp_menu_snake;" title_name="&fp_menu_snake;"
                     icon_file="z:\resource\apps\fpmenuicons.mif" icon_id="16396" mask_id="16397"/>
-        <menu:application uid="0xE0FB0071" short_name="SysInfo" long_name="System info" title_name="SysInfo"
+        <menu:application uid="0xE0FB0071" short_name="&fp_menu_sysinfo;" long_name="&fp_menu_sysinfo_long;" title_name="&fp_menu_sysinfo;"
                     icon_file="z:\resource\apps\fpmenuicons.mif" icon_id="16398" mask_id="16399"/>
         <menu:application uid="0x101f7ae7" short_name="eshell" long_name="Shell" title_name="eshell"
                     icon_file="z:\resource\apps\fpmenuicons.mif" icon_id="16402" mask_id="16403"/>
-        <menu:application uid="0xE0FB0069" short_name="Gallery" long_name="Gallery" title_name="Gallery"
+        <menu:application uid="0xE0FB0069" short_name="&fp_menu_gallery;" long_name="&fp_menu_gallery;" title_name="&fp_menu_gallery;"
                     icon_file="z:\resource\apps\fpmenuicons.mif" icon_id="16406" mask_id="16407"/>
+        <menu:application uid="0x100058EC" short_name="&fp_menu_settings;" long_name="&fp_menu_settings;" title_name="&fp_menu_settings;"
+                    icon_file="z:\resource\apps\fpmenuicons.mif" icon_id="16408" mask_id="16409"/>
         <menu:folder applicationgroup_name="applications" default="1"
-                    title_name="&qtn_apps_appsfolder_title;"
-                    long_name="&qtn_apps_applications_list;"
-                    short_name="&qtn_apps_applications_grid;"
+                    title_name="&fp_menu_applications;" long_name="&fp_menu_applications;" short_name="&fp_menu_applications;"
                     icon_file="z:\resource\apps\fpmenuicons.mif" icon_id="16400" mask_id="16401">
         </menu:folder>
         <menu:application uid="0xE0FB0015" flags="hidden"/>
+        <!-- the PDF reader and our text editor: from Documents only (not in Applications either) -->
+        <menu:application uid="0xE0FB0062" flags="hidden"/>
+        <menu:application uid="0xE0FB0035" flags="hidden"/>
     </menu:folder>
 </menu:data>

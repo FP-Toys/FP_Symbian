@@ -1,0 +1,75 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpgsplugin_reg.rss -- the ECOM registration of FP_Symbian's Settings plug-ins: GS's plug-in interface (0x10207236),
+// default_data the parent folder's UID, opaque_data the order in it
+#include <registryinfo.rh>
+#include "fpgsplugin.hrh"
+
+RESOURCE REGISTRY_INFO theInfo
+	{
+	dll_uid = KFpGsDllUid;
+	interfaces =
+		{
+		INTERFACE_INFO
+			{
+			interface_uid = 0x10207236;
+			implementations =
+				{
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = KFpGsDateTimeUid; version_no = 1; display_name = "Date and time";
+					default_data = "0x10207237"; opaque_data = "10";
+					},
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = KFpGsTimeUid; version_no = 1; display_name = "Time";
+					default_data = "0xE0FB0085"; opaque_data = "10";
+					},
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = KFpGsDateUid; version_no = 1; display_name = "Date";
+					default_data = "0xE0FB0085"; opaque_data = "20";
+					},
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = KFpGsTimeFormatUid; version_no = 1; display_name = "Time format";
+					default_data = "0xE0FB0085"; opaque_data = "30";
+					},
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = KFpGsSecurityUid; version_no = 1; display_name = "Security";
+					default_data = "0x10207237"; opaque_data = "20";
+					},
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = KFpGsAutoLockUid; version_no = 1; display_name = "Automatic keypad lock";
+					default_data = "0xE0FB0089"; opaque_data = "10";
+					},
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = KFpGsLockCodeUid; version_no = 1; display_name = "Lock code";
+					default_data = "0xE0FB0089"; opaque_data = "20";
+					},
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = KFpGsChangeCodeUid; version_no = 1; display_name = "Change lock code";
+					default_data = "0xE0FB0089"; opaque_data = "30";
+					},
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = KFpGsDisplayUid; version_no = 1; display_name = "Display";
+					default_data = "0x10207237"; opaque_data = "15";
+					},
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = KFpGsDarkUid; version_no = 1; display_name = "Dark mode";
+					default_data = "0xE0FB008D"; opaque_data = "10";
+					},
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = KFpGsBrightnessUid; version_no = 1; display_name = "Brightness";
+					default_data = "0xE0FB008D"; opaque_data = "20";
+					}
+				};
+			}
+		};
+	}

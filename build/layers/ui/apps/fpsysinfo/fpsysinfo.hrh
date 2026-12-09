@@ -1,0 +1,38 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpsysinfo.hrh -- SysInfo's menu commands and strings, shared by fpsysinfo.rss and fpsysinfo.cpp
+#ifndef FPSYSINFO_HRH
+#define FPSYSINFO_HRH
+
+enum TFpSysInfoCommand
+	{
+	EFpSysInfoCmdRefresh = 0x7100
+	};
+
+// the strings of r_fpsysinfo_strings, in order
+enum TFpSysInfoString
+	{
+	EFpSysStrTitle,
+	EFpSysStrVersion,
+	EFpSysStrBasedOn,
+	EFpSysStrBasedOnValue,
+	EFpSysStrKernel,
+	EFpSysStrKernelValue,
+	EFpSysStrTime,
+	EFpSysStrUptime,
+	EFpSysStrUptimeValue,
+	EFpSysStrMachineUid,
+	EFpSysStrCpu,
+	EFpSysStrScreenWidth,
+	EFpSysStrScreenHeight,
+	EFpSysStrColours,
+	EFpSysStrRamTotal,
+	EFpSysStrRamFree,
+	EFpSysStrRom,
+	EFpSysStrKeyboard,
+	EFpSysStrLanguage,
+	EFpSysStrDriveC,
+	EFpSysStrDriveE,
+	EFpSysStrCount
+	};
+
+#endif

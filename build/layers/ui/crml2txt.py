@@ -46,6 +46,22 @@ CRMLS = [
     # KCRUidLockConf: the keylock notifier (aknoldstylenotif, loaded for every global note) opens it unguarded, and its
     # leave left the whole notifier library unloaded (2026-12-02, docs/ui-roadmap.md step 2.1)
     "oss.FCL.sf.mw.securitysrv/securitydialogs/Autolock/conf/lock_10283322.crml",
+    # KCRUidMiscSettings: the Settings application (GS) opens it unguarded (2026-12-05, docs/s60-ui/stage4-scan.md)
+    "oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/conf/s60settingsuis_1000A82B.crml",
+    # the Language plug-in's (GSLangPlugin, 2026-12-06): locale and personalisation settings (GS), the UI language
+    # (common engine), the starter's configuration and the screensaver's; it opens each of them unguarded
+    "oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/conf/s60settingsuis_101F8780.crml",
+    "oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/conf/s60settingsuis_101F877C.crml",
+    "oss.FCL.sf.os.devicesrv/commonservices/commonengine/conf/commonengine_1020503B.crml",
+    "oss.FCL.sf.mw.appsupport/startupservices/Startup/conf/startup_101F8763.crml",
+    "oss.FCL.sf.app.screensaver/conf/screensaver_101F8770.crml",
+    # KCRUidFileManagerSettings: S60's File manager (2026-12-07) opens it when it starts (its feature manager), and
+    # without it the application showed "System error" and closed
+    "oss.FCL.sf.app.files/filemanager/conf/s60filemanager_1020506B.crml",
+    # S60's Calendar (2026-12-08): its UI's settings, the Calendar (agenda) server's and the missed alarm store's
+    "n8.app.organizer/organizer/calendarui/conf/calendarUI_101F874B.crml",
+    "n8.app.organizer/organizer/pimappservices/calendar/conf/calendar_10003a5b.crml",
+    "n8.app.organizer/organizer/alarmengines/missedalarmstore/conf/missedalarmstore_2001111B.crml",
 ]
 # board values over a .crml's defaults: {uid: {key: value}}
 OVERRIDES = {

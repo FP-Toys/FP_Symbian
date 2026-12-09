@@ -1,0 +1,20 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpgsplugin.hrh -- the UIDs of FP_Symbian's Settings plug-ins (fpgsplugin.cpp), for the C++ and the ECOM registration
+#ifndef FPGSPLUGIN_HRH
+#define FPGSPLUGIN_HRH
+
+#define KFpGsDllUid             0xE0FB0084
+#define KFpGsDateTimeUid        0xE0FB0085  // the "Date and time" folder, in Device (KGSGenPluginUid)
+#define KFpGsTimeUid            0xE0FB0086  // its rows
+#define KFpGsDateUid            0xE0FB0087
+#define KFpGsTimeFormatUid      0xE0FB0088
+#define KFpGsSecurityUid        0xE0FB0089  // the "Security" folder, in Device
+#define KFpGsAutoLockUid        0xE0FB008A  // its rows
+#define KFpGsLockCodeUid        0xE0FB008B
+#define KFpGsChangeCodeUid      0xE0FB008C
+#define KFpGsDisplayUid         0xE0FB008D  // the "Display" folder, in Device
+#define KFpGsDarkUid            0xE0FB008E  // its row
+#define KFpGsBrightnessUid      0xE0FB0090  // the Display folder's second row
+#define KFpDarkSkinUid          0xE0FB008F  // the dark skin package (skin/fpskin.py --dark), private\10207114\import\e0fb008f
+
+#endif

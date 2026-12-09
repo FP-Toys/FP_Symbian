@@ -1,0 +1,14 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// mgfetch.mmp -- our stand-in MGFetch.dll (mgfetch_fpsym.cpp says why). Exports: MGFETCHU.DEF beside this file (the
+// N8 release's, metadatasrv/mediamanagementutilities/mediafetch/EABI/MGFetchU.DEF, EPL-1.0), through the "def" entry
+// in components_ui.py. UID3: the original's.
+#include <platform_paths.hrh>
+TARGET          mgfetch.dll
+TARGETTYPE      dll
+UID             0x1000008D 0x101F4D8F
+CAPABILITY      All -TCB
+VENDORID        0
+SOURCEPATH      .
+SOURCE          mgfetch_fpsym.cpp
+MW_LAYER_SYSTEMINCLUDE
+LIBRARY         euser.lib bafl.lib commondialogs.lib

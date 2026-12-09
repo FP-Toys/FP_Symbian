@@ -1,0 +1,4 @@
+// FP_Symbian (2026). EPL-1.0. Sendnorm.rsg -- in place of SendUI's resource header (messagingmw's Sendnorm.rss, not
+// in this build): S60's Notepad names only R_SENDUI_MENU, as a case of its menus' switch (2026-12-07). No menu of
+// that id is ever offered here (apps/sendsubst adds no Send item), so any value other than Notepad's own will do
+#define R_SENDUI_MENU	0x7f5e0001

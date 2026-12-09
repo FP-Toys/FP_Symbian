@@ -1,24 +1,24 @@
 // FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
-// fpedit.cpp -- FP_Symbian's text editor ("Notepad" in the menu): a small application around CEikEdwin, in place of DEdit.
+// fpedit.cpp -- FP_Symbian's text editor ("Text" in Documents): a small application around CEikEdwin, in place of DEdit.
 //
 // Why (2026-11-30, docs/work-plan.md task 9, the user's request): DEdit is a third-party freeware package unpacked into
 // the ROM; the user wanted our own editor, built here and also as a .sis, that:
-//   1. opens .txt files (from the file browser, which starts it with the file's name, or with Options > Open)
+//   1. opens .txt files (from the file browser, which starts it with the file's name, or with Options > Open file)
 //   2. edits with the phone's keypad (multi-tap: our FEP, fpfep, types into the CEikEdwin as into any editor)
 //   3. saves, and saves as another name
 //   4. finds text in the document (Find, Find next: from the cursor on, then from the start again)
 //   5. reads and writes UTF-8 (with or without a byte order mark); UTF-16 files (with their mark) and other 8-bit
 //      files (taken as Latin-1) are read too, and written back as they came. A Latin-1 file that gains a character
 //      beyond Latin-1 is written as UTF-8. The line ends are kept as the file had them (CR LF or LF)
-//   6. looks like the Nokia phones' editors: the title band (the file's name, '*' when changed), the editing area,
-//      and the soft keys: Options (left; the selection key too) and Clear / Back (right: our FEP deletes with it
-//      while the editor has text; on an empty editor it is Back)
-// The modes: editing, the Options menu (a list above the soft keys: Find, Find next, Save, Save as, Open, New, Exit;
-// 1..7 pick an item), a prompt (one line, for Find and Save as), the file picker (folders and text files; Back goes
-// up, then to the drives) and a question (Yes / No: save the changes? replace the file?). While a list or a question
-// is up, neither editor has the focus, so that the digits are not typed into the text.
+// The look (2026-12-09, the user: our applications should look and behave like S60's, as fpword and fppdf now do): an
+// Avkon application with its own resource file (fpedit.rss): the status pane's title (the file's name, '*' when
+// changed), Options/Back (the selection key opens Options too; our FEP makes Back delete while the editor has text),
+// one Options menu (Find, Find next, Save, Save as, Open file, New text, Details, Exit), Avkon's text and
+// confirmation queries and notes, and the file picker as an S60 list (folders and text files; Back goes up, then to
+// the drives).
 // End (fphome closes the application in front) closes it without asking: there would be no time to answer.
 // Loops that GCC would turn into memcpy/memset/strlen calls are avoided (no DLL here exports those: a link stub).
+#include <apgwgnam.h>
 #include <e32base.h>
 #include <e32debug.h>
 #include <eikstart.h>
@@ -37,28 +37,35 @@
 #include <f32file.h>
 #include <s32file.h>
 #include <utf.h>
+#include <aknlists.h>
+#include <akntitle.h>
+#include <aknnotewrappers.h>
+#include <aknquerydialog.h>
+#include <eikmenub.h>
+#include <eikmenup.h>
+#include <eikbtgpc.h>
+#include <eikclbd.h>
+#include <badesca.h>
+#include <AknIconArray.h>
+#include <AknIconUtils.h>
+#include <gulicon.h>
+#include <avkon.hrh>
+#include <avkon.rsg>
+#include <avkon.mbg>
+#include <fpedit.rsg>
+#include "fpedit.hrh"
 #include "fpui.h"
 
 namespace
 {
 const TUid KUidFpEdit = { 0xE0FB0035 };
 const TInt KMaxFileBytes = 1024 * 1024;		// a larger file is not opened (the phone has 16 MB of RAM)
-const TInt KMessageUs = 3000000;			// a message in the title band, this long
 const TText KParagraph = 0x2029;			// CEditableText::EParagraphDelimiter
 const TText KLineBreak = 0x2028;			// CEditableText::ELineBreak
-_LIT(KUntitled, "Untitled.txt");
+_LIT(KTxtExt, ".txt");
 
 enum TEncoding { EUtf8, EUtf8Bom, EUtf16Le, EUtf16Be, ELatin1 };
-enum TMode { EEdit, EMenu, EPrompt, EPicker, EQuestion };
-enum TPromptFor { EPromptFind, EPromptSaveAs };
 enum TAfter { EAfterNothing, EAfterExit, EAfterOpen, EAfterNew };
-enum TQuestion { EQuestionSaveChanges, EQuestionReplace };
-enum TMenuItem { EMenuFind, EMenuFindNext, EMenuSave, EMenuSaveAs, EMenuOpen, EMenuNew, EMenuExit, EMenuCount };
-const TText* const KMenu[EMenuCount] =
-	{
-	(const TText*)L"Find", (const TText*)L"Find next", (const TText*)L"Save", (const TText*)L"Save as",
-	(const TText*)L"Open", (const TText*)L"New", (const TText*)L"Exit"
-	};
 // the files the picker shows (besides folders): text files by their extension
 const TText* const KTextExts[] =
 	{
@@ -268,6 +275,7 @@ const TText* EncodingName(TEncoding aEnc)
 		}
 	}
 
+
 // a picker line: a folder, a file or a drive
 struct TPickEntry
 	{
@@ -282,19 +290,23 @@ public:
 	~CEditView()
 		{
 		delete iEditor;
-		delete iInput;
-		delete iMessageTimer;
+		delete iPickList;
+		delete iStrings;
 		iPick.ResetAndDestroy();
 		}
 
-	void SetEditorFontL(CEikEdwin& aEditor)
+	// the text in the system font at its normal size (the editors' default format, a size in twips, came out at about
+	// 8 pixels here, too small to read Hebrew, 2026-12-03), black on the white page
+	void SetEditorFormatL(CEikEdwin& aEditor)
 		{
 		const CFont* normal = iCoeEnv->NormalFont();
 		TCharFormat format;
 		TCharFormatMask mask;
 		format.iFontSpec = normal->FontSpecInTwips();
+		format.iFontPresentation.iTextColor = KRgbBlack;
 		mask.SetAttrib(EAttFontTypeface);
 		mask.SetAttrib(EAttFontHeight);
+		mask.SetAttrib(EAttColor);
 		CCharFormatLayer* layer = CCharFormatLayer::NewL(format, mask);
 		aEditor.SetCharFormatLayer(layer);		// takes it
 		}
@@ -302,20 +314,15 @@ public:
 	void ConstructL(const TRect& aRect)
 		{
 		CreateWindowL();
+		iStrings = iCoeEnv->ReadDesCArrayResourceL(R_FPEDIT_STRINGS);
 		iEditor = new (ELeave) CEikEdwin;
 		iEditor->SetContainerWindowL(*this);
 		iEditor->ConstructL(CEikEdwin::ENoAutoSelection | CEikEdwin::EAllowUndo, 0, 0, 0);
 		iEditor->SetEdwinObserver(this);
-		iInput = new (ELeave) CEikEdwin;
-		iInput->SetContainerWindowL(*this);
-		iInput->ConstructL(CEikEdwin::ENoAutoSelection | CEikEdwin::ENoLineOrParaBreaks, 0, 255, 1);
-		iInput->SetEdwinObserver(this);
-		iInput->MakeVisible(EFalse);
-		// the text in the system font at its normal size: the editors' default format (a size in twips) came out at
-		// about 8 pixels here, too small to read Hebrew (DejaVu Sans Condensed, 2026-12-03)
-		SetEditorFontL(*iEditor);
-		SetEditorFontL(*iInput);
-		iMessageTimer = CPeriodic::NewL(CActive::EPriorityStandard);
+		SetEditorFormatL(*iEditor);
+		iEditor->CreateScrollBarFrameL()->SetScrollBarVisibilityL(CEikScrollBarFrame::EOff,
+				CEikScrollBarFrame::EAuto);
+		ConstructPickerL();
 		iEnc = EUtf8;
 		iCrLf = ETrue;
 		SetRect(aRect);
@@ -323,7 +330,7 @@ public:
 		SetMode(EEdit);
 		}
 
-	// a file given on the command line (the file browser's), or by Options > Open
+	// a file given on the command line (the file browser's), or by Options > Open file
 	void OpenL(const TDesC& aFile)
 		{
 		RFs& fs = iCoeEnv->FsSession();
@@ -331,8 +338,8 @@ public:
 		TInt r = f.Open(fs, aFile, EFileRead | EFileShareReadersOnly);
 		if (r != KErrNone)
 			{
-			Message(_L("Cannot open the file"));
 			RDebug::Print(_L("fpedit: open %S -> %d"), &aFile, r);
+			NoteL(Str(EFpEditStrCannotOpen));
 			return;
 			}
 		CleanupClosePushL(f);
@@ -341,7 +348,7 @@ public:
 		if (size > KMaxFileBytes)
 			{
 			CleanupStack::PopAndDestroy(&f);
-			Message(_L("The file is too big"));
+			NoteL(Str(EFpEditStrTooBig));
 			return;
 			}
 		HBufC8* bytes = HBufC8::NewLC(Max(size, 1));
@@ -355,267 +362,246 @@ public:
 		CleanupStack::PopAndDestroy(text);
 		iFile = aFile;
 		iModified = EFalse;
+		UpdateCbaL();
 		RDebug::Print(_L("fpedit: opened %S, %d bytes, %s, %s"), &aFile, size, EncodingName(iEnc),
 			iCrLf ? (const TText*)L"CR LF" : (const TText*)L"LF");
-		TBuf<64> m;
-		m.Format(_L("%s, %d bytes"), EncodingName(iEnc), size);
-		Message(m);
+		UpdateTitleL();
 		}
 
 	const TDesC& File() const { return iFile; }
 
-	// End, Exit: no question when nothing changed
-	void ExitL()
+	// ---- commands: the Options menu and the soft keys (CEditAppUi::HandleCommandL) ----
+	void CommandL(TInt aCommand)
 		{
-		AskSaveThenL(EAfterExit);
+		switch (aCommand)
+			{
+		case EAknSoftkeyBack:
+			if (iMode == EPicker)
+				PickBackL();
+			else
+				AskSaveThenL(EAfterExit);
+			break;
+		case EAknSoftkeySelect:
+			if (iMode == EPicker)
+				PickOpenL();
+			break;
+		case EAknCmdExit:
+		case EFpEditCmdExit:		// Options > Exit: the question first, when the text changed
+			AskSaveThenL(EAfterExit);
+			break;
+		case EFpEditCmdFind:
+			FindAskL();
+			break;
+		case EFpEditCmdFindNext:
+			if (iFind.Length())
+				FindL();
+			else
+				FindAskL();
+			break;
+		case EFpEditCmdSave:
+			SaveOrAskNameL();
+			break;
+		case EFpEditCmdSaveAs:
+			SaveAsL();
+			break;
+		case EFpEditCmdOpen:
+			AskSaveThenL(EAfterOpen);
+			break;
+		case EFpEditCmdNew:
+			AskSaveThenL(EAfterNew);
+			break;
+		case EFpEditCmdDetails:
+			DetailsL();
+			break;
+		default:
+			break;
+			}
+		}
+
+	void DynInitMenuPaneL(TInt aResourceId, CEikMenuPane* aPane)
+		{
+		if (aResourceId != R_FPEDIT_MENU)
+			return;
+		aPane->SetItemDimmed(EFpEditCmdFindNext, !iFind.Length());
 		}
 
 private:
 	// ---- CCoeControl ----
 	TInt CountComponentControls() const { return 2; }
-	CCoeControl* ComponentControl(TInt aIndex) const { return aIndex == 0 ? iEditor : iInput; }
+	CCoeControl* ComponentControl(TInt aIndex) const
+		{
+		return aIndex == 0 ? static_cast<CCoeControl*>(iEditor) : static_cast<CCoeControl*>(iPickList);
+		}
 
 	void SizeChanged()
 		{
-		Layout();
+		if (iEditor)
+			iEditor->SetRect(Rect());
+		if (iPickList)
+			iPickList->SetRect(Rect());
 		}
 
 	TKeyResponse OfferKeyEventL(const TKeyEvent& aKey, TEventCode aType)
 		{
-		if (aType != EEventKey)
+		if (iMode == EPicker)
 			{
-			if (iMode == EEdit)
-				return iEditor->OfferKeyEventL(aKey, aType);
-			if (iMode == EPrompt)
-				return iInput->OfferKeyEventL(aKey, aType);
-			return EKeyWasNotConsumed;
+			if (aType == EEventKey && FpUi::IsSelect(aKey.iCode))
+				{
+				PickOpenL();
+				return EKeyWasConsumed;
+				}
+			return iPickList->OfferKeyEventL(aKey, aType);
 			}
-		const TUint code = aKey.iCode;
-		switch (iMode)
+		// the selection key opens Options, as in S60's Notepad (the soft keys are the CBA's: CommandL)
+		if (aType == EEventKey && (aKey.iCode == EKeyDevice3 || aKey.iCode == EKeyOK))
 			{
-		case EEdit:
-			if (code == EKeyDevice0 || code == EKeyDevice3 || code == EKeyOK)
-				{
-				iMenuSel = 0;
-				SetMode(EMenu);
-				return EKeyWasConsumed;
-				}
-			if (code == EKeyDevice1)		// it reaches here only with no text (fpfep makes it Clear otherwise)
-				{
-				ExitL();
-				return EKeyWasConsumed;
-				}
-			return iEditor->OfferKeyEventL(aKey, aType);
-		case EMenu:
-			if (code == EKeyUpArrow || code == EKeyDownArrow)
-				{
-				iMenuSel = (iMenuSel + (code == EKeyUpArrow ? EMenuCount - 1 : 1)) % EMenuCount;
-				DrawDeferred();
-				}
-			else if (code >= '1' && code < TUint('1' + EMenuCount))
-				MenuItemL(TInt(code - '1'));
-			else if (code == EKeyDevice0 || FpUi::IsSelect(code))
-				MenuItemL(iMenuSel);
-			else if (code == EKeyDevice1)
-				SetMode(EEdit);
-			return EKeyWasConsumed;
-		case EPrompt:
-			if (code == EKeyDevice0 || FpUi::IsSelect(code))
-				{
-				PromptDoneL();
-				return EKeyWasConsumed;
-				}
-			if (code == EKeyDevice1)		// an empty prompt: cancel
-				{
-				iAfter = EAfterNothing;
-				SetMode(EEdit);
-				return EKeyWasConsumed;
-				}
-			return iInput->OfferKeyEventL(aKey, aType);
-		case EPicker:
-			PickerKeyL(code);
-			return EKeyWasConsumed;
-		case EQuestion:
-			if (code == EKeyDevice0 || FpUi::IsSelect(code))
-				AnswerL(ETrue);
-			else if (code == EKeyDevice1)
-				AnswerL(EFalse);
+			iEikonEnv->AppUiFactory()->MenuBar()->TryDisplayMenuBarL();
 			return EKeyWasConsumed;
 			}
-		return EKeyWasNotConsumed;
+		return iEditor->OfferKeyEventL(aKey, aType);
 		}
 
-	void Draw(const TRect& /*aRect*/) const
+	// the page under the editor (the editor and the list cover the rest)
+	void Draw(const TRect& aRect) const
 		{
 		CWindowGc& gc = SystemGc();
-		const CFont& font = *iCoeEnv->NormalFont();
-		TBuf<80> title;
-		if (iMessage.Length())
-			title = iMessage;
-		else
-			{
-			title = (iFile.Length() ? TParsePtrC(iFile).NameAndExt() : TPtrC(KUntitled)).Left(title.MaxLength() - 1);
-			if (iModified)
-				title.Append('*');
-			}
-		TPtrC left(_L("Options")), right(iEditor->TextLength() ? _L("Clear") : _L("Exit"));	// Exit on the main screen, as every application (2026-12-03)
-		switch (iMode)
-			{
-		case EMenu:
-		case EPicker:
-			left.Set(_L("Select"));
-			right.Set(iMode == EMenu ? _L("Cancel") : _L("Back"));
-			break;
-		case EPrompt:
-			left.Set(_L("OK"));
-			right.Set(iInput->TextLength() ? _L("Clear") : _L("Cancel"));
-			break;
-		case EQuestion:
-			left.Set(_L("Yes"));
-			right.Set(_L("No"));
-			break;
-		default:
-			break;
-			}
-		const TRect body = FpUi::Frame(gc, Rect(), font, title, left, right);
-		const TInt line = FpUi::LineHeight(font);
-		if (iMode == EMenu)
-			{
-			const TRect box(TPoint(body.iTl.iX, body.iBr.iY - EMenuCount * line), body.iBr);
-			FpUi::Fill(gc, box, FpUi::SoftBand());
-			for (TInt i = 0; i < EMenuCount; ++i)
-				{
-				const TRect row(TPoint(box.iTl.iX, box.iTl.iY + i * line), TSize(box.Width(), line));
-				if (i == iMenuSel)
-					FpUi::Highlight(gc, row);
-				TBuf<24> item;
-				item.AppendNum(i + 1);
-				item.Append(_L("  "));
-				item.Append(TPtrC(KMenu[i]));
-				FpUi::Text(gc, font, row, item, -1, i == iMenuSel ? FpUi::SelectedText() : FpUi::Text());
-				}
-			}
-		else if (iMode == EPrompt || iMode == EQuestion)
-			{
-			const TRect band = PromptBand(body, line);
-			FpUi::Fill(gc, band, FpUi::SoftBand());
-			FpUi::Text(gc, font, TRect(band.iTl, TSize(band.Width(), line)), iPromptText, -1, FpUi::Accent());
-			}
-		else if (iMode == EPicker)
-			DrawPicker(gc, font, body, line);
+		gc.SetBrushStyle(CGraphicsContext::ESolidBrush);
+		gc.SetBrushColor(KRgbWhite);
+		gc.Clear(aRect);
 		}
 
 	// ---- MEikEdwinObserver ----
 	void HandleEdwinEventL(CEikEdwin* aEdwin, TEdwinEvent aEvent)
 		{
-		if (aEdwin == iEditor && aEvent == EEventTextUpdate && !iModified)
+		if (aEdwin != iEditor || aEvent != EEventTextUpdate)
+			return;
+		if (!iModified)
 			{
 			iModified = ETrue;
-			Window().Invalidate(TitleRect());
+			UpdateTitleL();
 			}
-		if (aEdwin == iInput && aEvent == EEventTextUpdate)
-			Window().Invalidate(SoftRect());		// Clear / Cancel
-		if (aEdwin == iEditor && aEvent == EEventTextUpdate)
-			Window().Invalidate(SoftRect());		// Clear / Back
+		UpdateCbaL();		// Clear / Back
 		}
 
-	// ---- the modes ----
+	// ---- the screens: the text, or the file picker ----
+	enum TMode { EEdit, EPicker };
+
 	void SetMode(TMode aMode)
 		{
 		iMode = aMode;
-		iEditor->MakeVisible(aMode != EPicker);
-		iInput->MakeVisible(aMode == EPrompt);
+		iEditor->MakeVisible(aMode == EEdit);
+		iPickList->MakeVisible(aMode == EPicker);
 		iEditor->SetFocus(aMode == EEdit);
-		iInput->SetFocus(aMode == EPrompt);
-		Layout();
+		iPickList->SetFocus(aMode == EPicker);
+		TRAP_IGNORE(UpdateTitleL(); UpdateCbaL());
 		DrawDeferred();
 		}
 
-	void Layout()
+	// the status pane's title: the file's name ('*' when changed), or the picker's folder
+	void UpdateTitleL()
 		{
-		if (!iEditor)
+		CEikStatusPane* sp = iEikonEnv->AppUiFactory()->StatusPane();
+		if (!sp)
 			return;
-		const CFont& font = *iCoeEnv->NormalFont();
-		const TInt line = FpUi::LineHeight(font);
-		const TRect body(TPoint(Rect().iTl.iX, Rect().iTl.iY + line), TPoint(Rect().iBr.iX, Rect().iBr.iY - line));
-		TRect edit(body);
-		if (iMode == EMenu)
-			edit.iBr.iY -= EMenuCount * line;
-		else if (iMode == EPrompt || iMode == EQuestion)
-			edit.iBr.iY = PromptBand(body, line).iTl.iY;
-		if (edit.Height() < line)
-			edit.iBr.iY = edit.iTl.iY + line;
-		iEditor->SetRect(edit);
-		const TRect band = PromptBand(body, line);
-		iInput->SetRect(TRect(TPoint(band.iTl.iX + 4, band.iTl.iY + line), TPoint(band.iBr.iX - 4, band.iBr.iY - 4)));
-		}
-
-	TRect PromptBand(const TRect& aBody, TInt aLine) const
-		{
-		return TRect(TPoint(aBody.iTl.iX, aBody.iBr.iY - 2 * aLine - 4), aBody.iBr);
-		}
-
-	TRect TitleRect() const
-		{
-		return TRect(Rect().iTl, TSize(Rect().Width(), FpUi::LineHeight(*iCoeEnv->NormalFont())));
-		}
-
-	TRect SoftRect() const
-		{
-		return TRect(TPoint(Rect().iTl.iX, Rect().iBr.iY - FpUi::LineHeight(*iCoeEnv->NormalFont())), Rect().iBr);
-		}
-
-	void Message(const TDesC& aText)
-		{
-		iMessage = aText.Left(iMessage.MaxLength());
-		iMessageTimer->Cancel();
-		iMessageTimer->Start(KMessageUs, KMessageUs, TCallBack(MessageGone, this));
-		Window().Invalidate(TitleRect());
-		}
-
-	static TInt MessageGone(TAny* aSelf)
-		{
-		CEditView* self = static_cast<CEditView*>(aSelf);
-		self->iMessageTimer->Cancel();
-		self->iMessage.Zero();
-		self->Window().Invalidate(self->TitleRect());
-		return 0;
-		}
-
-	// ---- the menu ----
-	void MenuItemL(TInt aItem)
-		{
-		SetMode(EEdit);
-		switch (aItem)
+		CAknTitlePane* title = static_cast<CAknTitlePane*>(sp->ControlL(TUid::Uid(EEikStatusPaneUidTitle)));
+		TBuf<KMaxFileName + 2> t;
+		if (iMode == EPicker)
+			t.Copy(iPickFolder.Length() ? TPtrC(iPickFolder) : Str(EFpEditStrDrives));
+		else
 			{
-		case EMenuFind:
-			PromptL(EPromptFind, _L("Find:"), iFind);
-			break;
-		case EMenuFindNext:
-			if (iFind.Length())
-				FindL();
+			if (iFile.Length())
+				t.Copy(TParsePtrC(iFile).NameAndExt());
 			else
-				PromptL(EPromptFind, _L("Find:"), iFind);
-			break;
-		case EMenuSave:
-			SaveOrAskNameL();
-			break;
-		case EMenuSaveAs:
-			PromptL(EPromptSaveAs, _L("Save as:"), iFile.Length() ? TParsePtrC(iFile).NameAndExt() : TPtrC(KUntitled));
-			break;
-		case EMenuOpen:
-			AskSaveThenL(EAfterOpen);
-			break;
-		case EMenuNew:
-			AskSaveThenL(EAfterNew);
-			break;
-		case EMenuExit:
-			ExitL();
-			break;
+				{
+				t.Copy(Str(EFpEditStrUntitled).Left(t.MaxLength() - 6));
+				t.Append(KTxtExt);
+				}
+			if (iModified)
+				t.Append('*');
+			}
+		title->SetTextL(t);
+		}
+
+	// Options/Back with the text, Select/Back in the picker. While the editor has text our FEP makes the right soft
+	// key delete (the 215 has no Clear key), so it says Clear then, as this editor's soft keys did before
+	void UpdateCbaL()
+		{
+		CEikButtonGroupContainer* cba = static_cast<CAknAppUi*>(iEikonEnv->EikAppUi())->Cba();
+		if (!cba)
+			return;
+		const TInt id = iMode == EPicker ? R_AVKON_SOFTKEYS_SELECT_BACK : R_AVKON_SOFTKEYS_OPTIONS_BACK;
+		const TBool clear = iMode == EEdit && iEditor->TextLength() > 0;
+		if (id == iCbaId && clear == iCbaClear)
+			return;
+		iCbaId = id;
+		iCbaClear = clear;
+		cba->SetCommandSetL(id);
+		if (clear)
+			cba->SetCommandL(CEikButtonGroupContainer::ERightSoftkeyPosition, EAknSoftkeyBack, Str(EFpEditStrClear));
+		cba->DrawDeferred();
+		}
+
+	TPtrC Str(TInt aIndex) const
+		{
+		return iStrings && aIndex < iStrings->Count() ? TPtrC((*iStrings)[aIndex]) : TPtrC(KNullDesC);
+		}
+
+	// a string of r_fpedit_strings with its %U and %N filled in
+	void Format(TDes& aOut, TInt aString, const TDesC& aText, TInt aNumber = 0) const
+		{
+		aOut.Copy(Str(aString).Left(aOut.MaxLength()));
+		TInt at = aOut.Find(_L("%U"));
+		if (at >= 0)
+			{
+			aOut.Delete(at, 2);
+			aOut.Insert(at, aText.Left(aOut.MaxLength() - aOut.Length()));
+			}
+		at = aOut.Find(_L("%N"));
+		if (at >= 0)
+			{
+			TBuf<12> n;
+			n.AppendNum(aNumber);
+			aOut.Delete(at, 2);
+			if (aOut.Length() + n.Length() <= aOut.MaxLength())
+				aOut.Insert(at, n);
 			}
 		}
 
+	// Avkon's notes (they go by themselves)
+	void NoteL(const TDesC& aText)
+		{
+		CAknInformationNote* note = new (ELeave) CAknInformationNote;
+		note->ExecuteLD(aText);
+		}
+
+	// ---- queries (Avkon's: fpedit.rss) ----
+	TBool QueryTextL(const TDesC& aPrompt, TDes& aText)
+		{
+		CAknTextQueryDialog* dlg = CAknTextQueryDialog::NewL(aText);
+		dlg->PrepareLC(R_FPEDIT_TEXT_QUERY);
+		dlg->SetPromptL(aPrompt);
+		return dlg->RunLD() != 0;
+		}
+
+	TBool ConfirmL(const TDesC& aText)
+		{
+		CAknQueryDialog* dlg = CAknQueryDialog::NewL();
+		dlg->PrepareLC(R_FPEDIT_CONFIRM_QUERY);
+		dlg->SetPromptL(aText);
+		return dlg->RunLD() != 0;
+		}
+
 	// ---- find ----
+	void FindAskL()
+		{
+		TBuf<128> text(iFind);
+		if (QueryTextL(Str(EFpEditStrFind), text) && text.Length())
+			{
+			iFind = text;
+			FindL();
+			}
+		}
+
 	void FindL()
 		{
 		const TInt from = iEditor->CursorPos();
@@ -624,57 +610,23 @@ private:
 			at = iEditor->FindTextL(&iFind, 0, CEikEdwin::ENoBusyMessage);		// from the start again
 		if (at == KErrNotFound)
 			{
-			Message(_L("Not found"));
+			NoteL(Str(EFpEditStrNotFound));
 			return;
 			}
 		iEditor->SetSelectionL(at + iFind.Length(), at);
 		}
 
-	// ---- the prompt (Find, Save as) ----
-	void PromptL(TPromptFor aFor, const TDesC& aLabel, const TDesC& aText)
+	// the file's encoding and size, as it will be saved
+	void DetailsL()
 		{
-		iPromptFor = aFor;
-		iPromptText = aLabel;
-		iInput->SetTextL(&aText);
-		iInput->SetSelectionL(aText.Length(), 0);
-		SetMode(EPrompt);
-		}
-
-	void PromptDoneL()
-		{
-		HBufC* text = iInput->GetTextInHBufL();
-		if (!text || !text->Length())
-			{
-			delete text;
-			return;
-			}
-		CleanupStack::PushL(text);
-		SetMode(EEdit);
-		if (iPromptFor == EPromptFind)
-			{
-			iFind = text->Left(iFind.MaxLength());
-			FindL();
-			}
-		else
-			{
-			// a name in the current file's folder (or the default one); ".txt" when it has no extension
-			TFileName name(Folder());
-			name.Append(text->Left(name.MaxLength() - name.Length() - 4));
-			if (!TParsePtrC(name).ExtPresent())
-				name.Append(_L(".txt"));
-			TEntry e;
-			if (name.CompareF(iFile) != 0 && iCoeEnv->FsSession().Entry(name, e) == KErrNone)
-				{
-				iPendingName = name;
-				TBuf<80> q(_L("Replace "));
-				q.Append(TParsePtrC(name).NameAndExt().Left(60));
-				q.Append('?');
-				AskL(EQuestionReplace, q);
-				}
-			else
-				SaveToL(name);
-			}
-		CleanupStack::PopAndDestroy(text);
+		TInt size = 0;
+		TEntry e;
+		if (iFile.Length() && iCoeEnv->FsSession().Entry(iFile, e) == KErrNone)
+			size = e.iSize;
+		TBuf<128> text;
+		Format(text, EFpEditStrDetails, TPtrC(EncodingName(iEnc)), size);
+		CAknInformationNote* note = new (ELeave) CAknInformationNote(ETrue);
+		note->ExecuteLD(text);
 		}
 
 	// ---- saving ----
@@ -683,7 +635,41 @@ private:
 		if (iFile.Length())
 			SaveToL(iFile);
 		else
-			PromptL(EPromptSaveAs, _L("Save as:"), KUntitled);
+			SaveAsL();
+		}
+
+	void SaveAsL()
+		{
+		TBuf<128> text;
+		if (iFile.Length())
+			text.Copy(TParsePtrC(iFile).NameAndExt().Left(text.MaxLength()));
+		else
+			{
+			text.Copy(Str(EFpEditStrUntitled).Left(text.MaxLength() - 4));
+			text.Append(KTxtExt);
+			}
+		if (!QueryTextL(Str(EFpEditStrSaveAs), text) || !text.Length())
+			{
+			iAfter = EAfterNothing;
+			return;
+			}
+		// a name in the current file's folder (or the default one); ".txt" when it has no extension
+		TFileName name(Folder());
+		name.Append(text.Left(name.MaxLength() - name.Length() - 4));
+		if (!TParsePtrC(name).ExtPresent())
+			name.Append(KTxtExt);
+		TEntry e;
+		if (name.CompareF(iFile) != 0 && iCoeEnv->FsSession().Entry(name, e) == KErrNone)
+			{
+			TBuf<128> q;
+			Format(q, EFpEditStrReplaceFile, TParsePtrC(name).NameAndExt());
+			if (!ConfirmL(q))
+				{
+				iAfter = EAfterNothing;
+				return;
+				}
+			}
+		SaveToL(name);
 		}
 
 	void SaveToL(const TDesC& aName)
@@ -715,48 +701,26 @@ private:
 		CleanupStack::PopAndDestroy(2, text);
 		if (r != KErrNone)
 			{
-			TBuf<40> m;
-			m.Format(_L("Not saved (error %d)"), r);
-			Message(m);
+			TBuf<64> m;
+			Format(m, EFpEditStrNotSaved, KNullDesC, r);
+			NoteL(m);
 			iAfter = EAfterNothing;
 			return;
 			}
 		iFile = aName;
 		iEnc = enc;
 		iModified = EFalse;
-		Message(_L("Saved"));
+		UpdateTitleL();
+		CAknConfirmationNote* note = new (ELeave) CAknConfirmationNote;
+		note->ExecuteLD(Str(EFpEditStrSaved));
 		ContinueL();
 		}
 
-	// ---- questions, and what comes after them ----
+	// ---- leaving the text: the question first when it changed ----
 	void AskSaveThenL(TAfter aAfter)
 		{
 		iAfter = aAfter;
-		if (iModified)
-			AskL(EQuestionSaveChanges, _L("Save changes?"));
-		else
-			ContinueL();
-		}
-
-	void AskL(TQuestion aQuestion, const TDesC& aText)
-		{
-		iQuestion = aQuestion;
-		iPromptText = aText.Left(iPromptText.MaxLength());
-		SetMode(EQuestion);
-		}
-
-	void AnswerL(TBool aYes)
-		{
-		SetMode(EEdit);
-		if (iQuestion == EQuestionReplace)
-			{
-			if (aYes)
-				SaveToL(iPendingName);
-			else
-				iAfter = EAfterNothing;
-			return;
-			}
-		if (aYes)
+		if (iModified && ConfirmL(Str(EFpEditStrSaveChanges)))
 			SaveOrAskNameL();		// ContinueL when it is saved
 		else
 			ContinueL();
@@ -778,11 +742,14 @@ private:
 			{
 			const TPtrC empty;
 			iEditor->SetTextL(&empty);
+			iEditor->HandleTextChangedL();
 			}
 			iFile.Zero();
 			iEnc = EUtf8;
 			iCrLf = ETrue;
 			iModified = EFalse;
+			UpdateTitleL();
+			UpdateCbaL();
 			DrawDeferred();
 			break;
 		default:
@@ -790,7 +757,39 @@ private:
 			}
 		}
 
-	// ---- the file picker ----
+	// ---- the file picker: an S60 list (a folder and a page icon from Avkon's own icon file), the title pane naming
+	// the folder ----
+	void ConstructPickerL()
+		{
+		iPickList = new (ELeave) CAknSingleGraphicStyleListBox;
+		iPickList->SetContainerWindowL(*this);
+		iPickList->ConstructL(this, EAknListBoxSelectionList);
+		iPickList->CreateScrollBarFrameL(ETrue);
+		iPickList->ScrollBarFrame()->SetScrollBarVisibilityL(CEikScrollBarFrame::EOff, CEikScrollBarFrame::EAuto);
+		iPickList->View()->SetListEmptyTextL(Str(EFpEditStrNoFiles));
+		CAknIconArray* icons = new (ELeave) CAknIconArray(2);
+		CleanupStack::PushL(icons);
+		TRAPD(err, AppendIconL(*icons, EMbmAvkonQgn_prop_folder_small, EMbmAvkonQgn_prop_folder_small_mask);
+				AppendIconL(*icons, EMbmAvkonQgn_prop_nrtyp_note, EMbmAvkonQgn_prop_nrtyp_note_mask));
+		if (err != KErrNone)
+			RDebug::Printf("fpedit: the picker's icons not loaded (%d)", err);
+		iPickIcons = icons->Count() == 2;
+		iPickList->ItemDrawer()->ColumnData()->SetIconArray(icons);
+		CleanupStack::Pop(icons);
+		}
+
+	static void AppendIconL(CAknIconArray& aIcons, TInt aId, TInt aMask)
+		{
+		CFbsBitmap* bitmap = NULL;
+		CFbsBitmap* mask = NULL;
+		AknIconUtils::CreateIconL(bitmap, mask, AknIconUtils::AvkonIconFileName(), aId, aMask);
+		AknIconUtils::SetSize(bitmap, TSize(20, 20));
+		CGulIcon* icon = CGulIcon::NewL(bitmap, mask);
+		CleanupStack::PushL(icon);
+		aIcons.AppendL(icon);
+		CleanupStack::Pop(icon);
+		}
+
 	// the current file's folder; with none, the memory card's root, else C:'s
 	TFileName Folder() const
 		{
@@ -803,8 +802,6 @@ private:
 	void OpenPickerL(const TDesC& aFolder)
 		{
 		iPick.ResetAndDestroy();
-		iPickSel = 0;
-		iPickTop = 0;
 		iPickFolder = aFolder;
 		RFs& fs = iCoeEnv->FsSession();
 		if (!aFolder.Length())
@@ -847,111 +844,109 @@ private:
 				CleanupStack::PopAndDestroy(dir);
 				}
 			}
+		CDesCArray* items = static_cast<CDesCArray*>(iPickList->Model()->ItemTextArray());
+		items->Reset();
+		for (TInt i = 0; i < iPick.Count(); ++i)
+			{
+			TBuf<KMaxFileName + 4> row;
+			if (iPickIcons)
+				row.Append(iPick[i]->iFolder ? _L("0") : _L("1"));
+			row.Append('\t');
+			row.Append(iPick[i]->iName.Left(KMaxFileName));
+			items->AppendL(row);
+			}
+		iPickList->HandleItemAdditionL();
+		if (iPick.Count())
+			iPickList->SetCurrentItemIndex(0);
 		SetMode(EPicker);
 		}
 
-	void PickerKeyL(TUint aCode)
+	void PickOpenL()
 		{
-		const TInt n = iPick.Count();
-		if ((aCode == EKeyUpArrow || aCode == EKeyDownArrow) && n)
+		const TInt sel = iPickList->CurrentItemIndex();
+		if (sel < 0 || sel >= iPick.Count())
+			return;
+		const TPickEntry& e = *iPick[sel];
+		TFileName path(iPickFolder);
+		path.Append(e.iName);
+		if (e.iFolder)
 			{
-			iPickSel = (iPickSel + (aCode == EKeyUpArrow ? n - 1 : 1)) % n;
-			DrawDeferred();
+			path.Append('\\');
+			OpenPickerL(path);
 			}
-		else if ((aCode == EKeyDevice0 || FpUi::IsSelect(aCode)) && n)
+		else
 			{
-			const TPickEntry& e = *iPick[iPickSel];
-			TFileName path(iPickFolder);
-			path.Append(e.iName);
-			if (e.iFolder)
-				{
-				path.Append('\\');
-				OpenPickerL(path);
-				}
-			else
-				{
-				SetMode(EEdit);
-				OpenL(path);
-				}
-			}
-		else if (aCode == EKeyDevice1)
-			{
-			if (!iPickFolder.Length())
-				SetMode(EEdit);				// the drives: back to the text
-			else
-				{
-				// the folder above; from a drive's root, the drives
-				TFileName up(iPickFolder);
-				up.SetLength(up.Length() - 1);
-				const TInt slash = up.LocateReverse('\\');
-				up.SetLength(slash >= 0 ? slash + 1 : 0);
-				OpenPickerL(up.Length() > 3 || (up.Length() == 3 && up[2] == '\\') ? up : TFileName());
-				}
+			SetMode(EEdit);
+			OpenL(path);
 			}
 		}
 
-	void DrawPicker(CWindowGc& aGc, const CFont& aFont, const TRect& aBody, TInt aLine) const
+	// the folder above; from a drive's root, the drives; from the drives, back to the text
+	void PickBackL()
 		{
-		FpUi::Text(aGc, aFont, TRect(aBody.iTl, TSize(aBody.Width(), aLine)),
-				iPickFolder.Length() ? TPtrC(iPickFolder) : TPtrC(_L("Drives")), -1, FpUi::Accent());
-		const TInt rows = aBody.Height() / aLine - 1;
-		if (!iPick.Count())
+		if (!iPickFolder.Length())
 			{
-			FpUi::Text(aGc, aFont, TRect(TPoint(aBody.iTl.iX, aBody.iTl.iY + aLine), TSize(aBody.Width(), aLine)),
-					_L("No text files"), 0, FpUi::Dim());
+			SetMode(EEdit);
 			return;
 			}
-		CEditView* self = const_cast<CEditView*>(this);
-		if (iPickSel < iPickTop)
-			self->iPickTop = iPickSel;
-		else if (iPickSel >= iPickTop + rows)
-			self->iPickTop = iPickSel - rows + 1;
-		for (TInt i = iPickTop; i < iPick.Count() && i < iPickTop + rows; ++i)
-			{
-			const TRect row(TPoint(aBody.iTl.iX, aBody.iTl.iY + (i - iPickTop + 1) * aLine), TSize(aBody.Width(), aLine));
-			if (i == iPickSel)
-				FpUi::Highlight(aGc, row);
-			TFileName name(iPick[i]->iName);
-			if (iPick[i]->iFolder && iPickFolder.Length())
-				name.Insert(0, _L("[ ] "));
-			TPtrC shown(name);
-			while (shown.Length() > 1 && aFont.TextWidthInPixels(shown) > row.Width() - 12)
-				shown.Set(shown.Left(shown.Length() - 1));
-			FpUi::Text(aGc, aFont, row, shown, -1, i == iPickSel ? FpUi::SelectedText() : FpUi::Text());
-			}
+		TFileName up(iPickFolder);
+		up.SetLength(up.Length() - 1);
+		const TInt slash = up.LocateReverse('\\');
+		up.SetLength(slash >= 0 ? slash + 1 : 0);
+		OpenPickerL(up.Length() > 3 || (up.Length() == 3 && up[2] == '\\') ? up : TFileName());
 		}
 
 	CEikEdwin* iEditor;
-	CEikEdwin* iInput;
-	CPeriodic* iMessageTimer;
+	CAknSingleGraphicStyleListBox* iPickList;
+	TBool iPickIcons;		// the picker's two icons loaded
+	CDesCArray* iStrings;	// r_fpedit_strings (TFpEditString)
 	TMode iMode;
-	TInt iMenuSel;
-	TPromptFor iPromptFor;
-	TBuf<80> iPromptText;
-	TBuf<64> iMessage;
+	TInt iCbaId;			// the soft keys shown (UpdateCbaL)
+	TBool iCbaClear;		// the right one says Clear
 	TBuf<128> iFind;
 	TFileName iFile;
-	TFileName iPendingName;
 	TEncoding iEnc;
 	TBool iCrLf;
 	TBool iModified;
 	TAfter iAfter;
-	TQuestion iQuestion;
 	RPointerArray<TPickEntry> iPick;
 	TFileName iPickFolder;
-	TInt iPickSel;
-	TInt iPickTop;
 	};
 
 class CEditAppUi : public CAknAppUi
 	{
+	// hidden from the menu (its registration), but not from Active applications while it runs (2026-12-07): the
+	// framework marks the window group hidden from the registration (CEikonEnv::UpdateTaskNameL, after ConstructL
+	// too), and the list leaves hidden ones out. So again each time it comes to the front
+	void ShowInTaskList()
+		{
+		CApaWindowGroupName* wgName = NULL;
+		TRAPD(err, wgName = CApaWindowGroupName::NewL(iCoeEnv->WsSession(), iCoeEnv->RootWin().Identifier()));
+		if (err == KErrNone)
+			{
+			if (wgName->Hidden())
+				{
+				wgName->SetHidden(EFalse);
+				wgName->SetWindowGroupName(iCoeEnv->RootWin());
+				}
+			delete wgName;
+			}
+		}
+	void HandleForegroundEventL(TBool aForeground)
+		{
+		CAknAppUi::HandleForegroundEventL(aForeground);
+		if (aForeground)
+			ShowInTaskList();
+		}
 public:
 	void ConstructL()
 		{
-		BaseConstructL(ENoAppResourceFile | ENoScreenFurniture);
+		// an S60 application (2026-12-09): its resource file (fpedit.rss), the skin, the status pane and the CBA
+		BaseConstructL(EAknEnableSkin);
+		ShowInTaskList();
 		iView = new (ELeave) CEditView;
 		iView->SetMopParent(this);
-		iView->ConstructL(ApplicationRect());
+		iView->ConstructL(ClientRect());
 		AddToStackL(iView);
 		if (iPendingFile.Length())
 			iView->OpenL(iPendingFile);
@@ -964,9 +959,25 @@ public:
 			delete iView;
 			}
 		}
-	void HandleCommandL(TInt /*aCommand*/)
+	// the system's exit (End, the task list, shutdown) closes it at once: see the header about End; the rest is the
+	// view's (Back and Options > Exit ask about unsaved changes first)
+	void HandleCommandL(TInt aCommand)
 		{
-		Exit();		// the exit commands (End, Exit, a system shutdown): see the header about End
+		if (aCommand == EEikCmdExit || !iView)
+			Exit();
+		else
+			iView->CommandL(aCommand);
+		}
+	void DynInitMenuPaneL(TInt aResourceId, CEikMenuPane* aMenuPane)
+		{
+		if (iView)
+			iView->DynInitMenuPaneL(aResourceId, aMenuPane);
+		}
+	void HandleResourceChangeL(TInt aType)
+		{
+		CAknAppUi::HandleResourceChangeL(aType);
+		if (iView && aType == KEikDynamicLayoutVariantSwitch)
+			iView->SetRect(ClientRect());
 		}
 	// the document on the command line (the file browser's) stays as it is: Uikon's own version puts the
 	// application's default document name in its place (empty here), and then nothing was opened (2026-11-30).

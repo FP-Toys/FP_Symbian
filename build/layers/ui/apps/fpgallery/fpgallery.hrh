@@ -1,0 +1,33 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpgallery.hrh -- the Gallery's (fpgallery) menu commands and strings, shared by fpgallery.rss and fpgallery.cpp
+#ifndef FPGALLERY_HRH
+#define FPGALLERY_HRH
+
+enum TFpGalleryCommand
+	{
+	EFpGalCmdOpen = 0x6400,
+	EFpGalCmdWallpaper,
+	EFpGalCmdDefaultWallpaper,
+	EFpGalCmdNext,
+	EFpGalCmdPrevious,
+	EFpGalCmdRefresh
+	};
+
+// the strings of r_fpgallery_strings, in order
+enum TFpGalleryString
+	{
+	EFpGalStrTitle,
+	EFpGalStrSearching,
+	EFpGalStrNoPictures,
+	EFpGalStrOpening,
+	EFpGalStrNoMemory,
+	EFpGalStrCannotOpen,
+	EFpGalStrWallpaperSet,
+	EFpGalStrWallpaperNotSet,
+	EFpGalStrDefaultBack,
+	EFpGalStrNotChanged,
+	EFpGalStrKb,
+	EFpGalStrCount
+	};
+
+#endif

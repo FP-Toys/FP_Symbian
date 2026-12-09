@@ -1,0 +1,37 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpclock.hrh -- the clock's menu commands and strings, shared by fpclock.rss and fpclock.cpp
+#ifndef FPCLOCK_HRH
+#define FPCLOCK_HRH
+
+enum TFpClockCommand
+	{
+	EFpClockCmdSwStart = 0x7300,	// the stopwatch
+	EFpClockCmdSwStop,
+	EFpClockCmdSwLap,
+	EFpClockCmdSwReset,
+	EFpClockCmdTmSet,				// the timer
+	EFpClockCmdTmStart,
+	EFpClockCmdTmPause,
+	EFpClockCmdTmReset,
+	EFpClockCmdAddCity,				// the world clock
+	EFpClockCmdRemoveCity
+	};
+
+// the strings of r_fpclock_strings, in order
+enum TFpClockString
+	{
+	EFpClockStrTitle,
+	EFpClockStrTabClock,
+	EFpClockStrTabStopwatch,
+	EFpClockStrTabTimer,
+	EFpClockStrTabWorld,
+	EFpClockStrLap,
+	EFpClockStrTimeUp,
+	EFpClockStrPaused,
+	EFpClockStrSetTimer,
+	EFpClockStrTimeNotSet,
+	EFpClockStrNoCities,
+	EFpClockStrCount
+	};
+
+#endif

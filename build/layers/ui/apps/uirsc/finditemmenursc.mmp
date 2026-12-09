@@ -1,0 +1,20 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// finditemmenursc.mmp -- resources only: CommonUi's z:\resource\finditemmenu.rsc and FindItemmenu.rsg (S60's
+// "Find" submenu). This build's commonui.dll is our stand-in (apps/commonuisubst); S60's Notepad includes the .rsg
+// (its menus name R_FINDITEMMENU_MENU), 2026-12-07. Include paths as in CommonUI.mmp
+#include <data_caging_paths.hrh>
+#include <platform_paths.hrh>
+TARGET          finditemmenursc.dll
+TARGETTYPE      dll
+UID             0x1000008D 0x10000000
+SOURCEPATH      ../../oss.FCL.sf.mw.classicui/commonuis/CommonUi/data
+USERINCLUDE     ../../oss.FCL.sf.mw.classicui/commonuis/CommonUi/inc
+USERINCLUDE     ../../oss.FCL.sf.mw.classicui/commonuis/CommonUi/loc
+MW_LAYER_SYSTEMINCLUDE
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.classicui/classicui_plat/find_item_ui_api/inc
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.classicui/classicui_plat/aiw_criteria_api/inc
+SYSTEMINCLUDE   ../../oss.FCL.sf.mw.classicui/commonuis/CommonUi/loc
+START RESOURCE  FindItemmenu.rss
+HEADER
+TARGETPATH      RESOURCE_FILES_DIR
+END

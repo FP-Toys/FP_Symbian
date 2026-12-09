@@ -29,6 +29,9 @@
 #include <w32std.h>
 #include <gdi.h>
 #include <coeinput.h>
+#include <fepitfr.h>
+#include <centralrepository.h>
+#include <f32file.h>
 #include <fepbase.h>
 #include <fepplugin.h>
 #include <fepbutils.h>
@@ -58,7 +61,7 @@ enum TMode { EModeLower, EModeFirstUpper, EModeUpper, EModeDigits, EModeHebrew, 
 
 class CFpFep;
 
-// the input mode in the top right corner while an editor has the focus, as on every keypad phone (2026-12-03, the
+// the input mode in the top right corner (top left in Hebrew) while an editor has the focus, as on every keypad phone (2026-12-03, the
 // user): abc, Abc, ABC, 123, and the Hebrew letters (stored in display order: the window draws them as they are)
 class CFpFepIndicator : public CCoeControl
 	{
@@ -69,7 +72,11 @@ public:
 		const TSize screen = iCoeEnv->ScreenDevice()->SizeInPixels();
 		const CFont* font = iCoeEnv->NormalFont();
 		const TSize size(font->TextWidthInPixels(_L("ABC")) + 12, font->HeightInPixels() + 6);
-		SetExtent(TPoint(screen.iWidth - size.iWidth - 4, 3), size);
+		// in Hebrew the title is on the right and the clock on the left: the indicator goes over the clock, as it
+		// does on the right in English, and no longer covers the title (2026-12-09, the user: a new document's title
+		// showed only "W")
+		const TBool rtl = User::Language() == ELangHebrew;
+		SetExtent(TPoint(rtl ? 4 : screen.iWidth - size.iWidth - 4, 3), size);
 		Window().SetShadowDisabled(ETrue);
 		MakeVisible(EFalse);
 		ActivateL();
@@ -133,6 +140,19 @@ public:
 		{
 		BaseConstructL(aFepParameters);
 		iLastKey = -1;
+		// the writing language of Settings (Language > Writing language, KCRUidAknFep 0x101F876D key 5): Hebrew (57)
+		// starts in Hebrew, every other language in abc (2026-12-06; # still goes through every mode)
+		TRAP_IGNORE(
+			CRepository* fepRepository = CRepository::NewLC(TUid::Uid(0x101F876D));
+			TInt language = 0;
+			if (fepRepository->Get(5, language) == KErrNone && language == ELangHebrew)
+				iMode = EModeHebrew;
+			CleanupStack::PopAndDestroy(fepRepository);
+			);
+		// a mode whose language is not ticked in Settings (Writing language, below): the first one that is
+		const TInt mask = WritingLanguages();
+		for (TInt i = 0; i < EModeCount && !ModeAllowed(iMode, mask); ++i)
+			iMode = (iMode + 1) % EModeCount;
 		iForeground = ETrue;		// a FEP is made as its application starts, in front
 		iControl = new (ELeave) CFpFepControl(*this);
 		iControl->ConstructL();
@@ -159,15 +179,32 @@ public:
 	TBool NumericOnly() const
 		{
 		const TCoeInputCapabilities caps = CCoeEnv::Static()->AppUi()->InputCapabilities();
+		// a field editor (time, date, number: CEikMfne) is FEP-aware too, and says it takes letters (the am/pm field:
+		// 0x3000009), but it keeps no editor state, as a text editor does (CAknEdwinState, through Extension1):
+		// its keys go to it as they are (2026-12-06, the emulator: the Settings' time query got letters for its digits)
+		MCoeFepAwareTextEditor* editor = caps.FepAwareTextEditor();
+		MCoeFepAwareTextEditor_Extension1* extension = editor ? editor->Extension1() : NULL;
+		if (editor && (!extension || !extension->State(KNullUid)))
+			return ETrue;
 		// (not SupportsAllText: a dialog adds EAllText to its PIN editor's own, numbers and secret text: 0x3000101)
 		return !caps.SupportsWesternAlphabetic() &&
 			(caps.SupportsWesternNumericIntegerPositive() || caps.SupportsWesternNumericIntegerNegative() ||
 			 caps.SupportsWesternNumericReal());
 		}
+	// a text editor (an edwin: it keeps a FEP state, CAknEdwinState, through Extension1) with text in it. Only then is
+	// the right soft key a Backspace. 2026-12-09 (the emulator, S60's Calendar editor): a date, time or number field
+	// (CEikMfne) is FEP-aware too, with its digits as its "document": the right soft key deleted the day of a date
+	// field instead of being the editor's "Done", and the entry could not be saved. Such a field keeps no FEP state
+	// (as NumericOnly says): the key goes on to the soft keys
 	TBool EditorHasText() const
 		{
 		MCoeFepAwareTextEditor* editor = CCoeEnv::Static()->AppUi()->InputCapabilities().FepAwareTextEditor();
-		return editor && editor->DocumentLengthForFep() > 0;
+		if (!editor)
+			return EFalse;
+		MCoeFepAwareTextEditor_Extension1* extension = editor->Extension1();
+		if (!extension || !extension->State(KNullUid))
+			return EFalse;
+		return editor->DocumentLengthForFep() > 0;
 		}
 	TBool EditorFocused() const
 		{
@@ -231,9 +268,44 @@ public:
 		iPendingFirstUpper = (iMode == EModeFirstUpper);
 		return ETrue;
 		}
+	// the writing languages ticked in Settings > Language > Writing language (our GSLangPlugin patch,
+	// patches_fpsym/oss.FCL.sf.mw.inputmethods.patch, 2026-12-07): bits 1 English (abc, Abc, ABC), 2 Hebrew, 4 numbers
+	// (123), in C:\System\Data\fpwritelangs.ini. Read at every '#', so a change counts at once; all three without it
+	static TInt WritingLanguages()
+		{
+		TInt mask = 7;
+		RFs fs;
+		if (fs.Connect() == KErrNone)
+			{
+			RFile f;
+			if (f.Open(fs, _L("C:\\System\\Data\\fpwritelangs.ini"), EFileRead | EFileShareReadersOnly) == KErrNone)
+				{
+				TBuf8<8> b;
+				TInt v = 0;
+				if (f.Read(b) == KErrNone && TLex8(b).Val(v) == KErrNone && (v & 7))
+					mask = v & 7;
+				f.Close();
+				}
+			fs.Close();
+			}
+		return mask;
+		}
+	static TBool ModeAllowed(TInt aMode, TInt aMask)
+		{
+		if (aMode == EModeDigits) return (aMask & 4) != 0;
+		if (aMode == EModeHebrew) return (aMask & 2) != 0;
+		return (aMask & 1) != 0;
+		}
+	// '#': the next mode of a ticked language
 	void NextMode()
 		{
-		iMode = (iMode + 1) % EModeCount;
+		const TInt mask = WritingLanguages();
+		for (TInt i = 0; i < EModeCount; ++i)
+			{
+			iMode = (iMode + 1) % EModeCount;
+			if (ModeAllowed(iMode, mask))
+				break;
+			}
 		iLastKey = -1;
 		RDebug::Printf("fpfep: mode %d", iMode);
 		UpdateIndicator();
@@ -295,7 +367,9 @@ TKeyResponse CFpFepControl::OfferKeyEventL(const TKeyEvent& aKeyEvent, TEventCod
 		{
 		if (aKeyEvent.iCode == EKeyDevice1)
 			{
-			if (iFep.EditorHasText())
+			const TBool clear = iFep.EditorHasText();
+			RDebug::Printf("fpfep: right soft key in an editor: %s", clear ? "delete" : "to the soft keys");
+			if (clear)
 				{
 				iFep.BackspaceL();
 				response = EKeyWasConsumed;
@@ -307,6 +381,9 @@ TKeyResponse CFpFepControl::OfferKeyEventL(const TKeyEvent& aKeyEvent, TEventCod
 			iFep.NextMode();
 			response = EKeyWasConsumed;
 			}
+		// '*' held repeats (its key-up comes on its release since 2026-12-04): one symbol, not a run of them
+		else if (aKeyEvent.iCode == '*' && aKeyEvent.iRepeats > 0)
+			response = EKeyWasConsumed;
 		else if (iFep.TapL(aKeyEvent.iCode))
 			response = EKeyWasConsumed;
 		else

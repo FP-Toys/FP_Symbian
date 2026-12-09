@@ -11,4 +11,4 @@ SOURCEPATH      .
 SOURCE          sendas2_fpsym.cpp
 MW_LAYER_SYSTEMINCLUDE
 LIBRARY         euser.lib
-LIBRARY         bafl.lib
+LIBRARY         bafl.lib estor.lib

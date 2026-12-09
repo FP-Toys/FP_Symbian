@@ -345,3 +345,584 @@
  #include <egl.h>
  
  #define MAX_WIDTH 		640 //*4 // in bytes
+--- a/windowing/windowserver/minigui/src/econswserv.cpp
++++ b/windowing/windowserver/minigui/src/econswserv.cpp
+@@ -20,6 +20,25 @@
+ #include <gdi.h>
+ #include <bitstd.h>
+ #include <bitdev.h>
++#include <f32file.h>
++
++// FP_Symbian (2026-12-06): the dark look (Settings > Display > Dark mode) in eshell's console too: "dark=1" in our
++// settings file (build/layers/ui/apps/common/fpsettings.h, which writes it)
++static TBool FpDarkLook()
++	{
++	RFs fs;
++	if (fs.Connect() != KErrNone)
++		return EFalse;
++	TBuf8<256> text;
++	RFile f;
++	if (f.Open(fs, _L("C:\\System\\Data\\fpsettings.ini"), EFileRead | EFileShareReadersOrWriters) == KErrNone)
++		{
++		f.Read(text);
++		f.Close();
++		}
++	fs.Close();
++	return text.Find(_L8("dark=1")) >= 0;
++	}
+ 
+ const TInt KGroupId = 0x100039e7;
+ 
+@@ -145,6 +164,7 @@
+ 	// FP_Symbian (2026-12-02): the soft-key band at the bottom, as in our applications: its height and its font
+ 	// (one of the screen device: the window's gc cannot use the bitmap device's)
+ 	TInt iSoftBand;
++	TBool iDark;	// FP_Symbian: the dark look
+ 	CFont* iBandFont;
+ 	TSize iCharSize;
+ 	TInt iFontAscent;
+@@ -452,9 +472,10 @@
+ 	err = iBitDev->CreateContext(iBitGc);
+ 	User::LeaveIfError(err);
+ 
+-	iBitGc->SetPenColor(KRgbBlack);
++	iDark = FpDarkLook();
++	iBitGc->SetPenColor(iDark ? KRgbWhite : KRgbBlack);
+ 	iBitGc->SetBrushStyle(CGraphicsContext::ESolidBrush);
+-	iBitGc->SetBrushColor(KRgbWhite);
++	iBitGc->SetBrushColor(iDark ? KRgbBlack : KRgbWhite);
+ 	iBitGc->Clear();
+ 
+ 	TFontSpec fs(_L("DejaVu Sans Mono"), 12);
+@@ -793,7 +814,8 @@
+ 	{
+ 	CWindowGc& gc = iMux->Gc();
+ 	const TRect band(0, iWindowSize.iHeight - iSoftBand, iWindowSize.iWidth, iWindowSize.iHeight);
+-	const TRgb top(0xED, 0xF1, 0xF6), bottom(0xCA, 0xD5, 0xE3);
++	const TRgb top(iDark ? TRgb(0x28, 0x30, 0x41) : TRgb(0xED, 0xF1, 0xF6));
++	const TRgb bottom(iDark ? TRgb(0x16, 0x1B, 0x25) : TRgb(0xCA, 0xD5, 0xE3));
+ 	gc.SetBrushStyle(CGraphicsContext::ENullBrush);
+ 	gc.SetPenStyle(CGraphicsContext::ESolidPen);
+ 	const TInt h = band.Height();
+@@ -803,12 +825,12 @@
+ 			top.Blue() + (bottom.Blue() - top.Blue()) * y / h));
+ 		gc.DrawLine(TPoint(0, band.iTl.iY + y), TPoint(band.iBr.iX, band.iTl.iY + y));
+ 		}
+-	gc.SetPenColor(TRgb(0xA9, 0xB7, 0xC9));
++	gc.SetPenColor(iDark ? TRgb(0x3C, 0x47, 0x5A) : TRgb(0xA9, 0xB7, 0xC9));
+ 	gc.DrawLine(band.iTl, TPoint(band.iBr.iX, band.iTl.iY));
+ 	if (!iBandFont)
+ 		return;
+ 	gc.UseFont(iBandFont);
+-	gc.SetPenColor(TRgb(0x4B, 0x58, 0x79));
++	gc.SetPenColor(iDark ? TRgb(0xD6, 0xDE, 0xE8) : TRgb(0x4B, 0x58, 0x79));
+ 	const TInt base = band.iTl.iY + (h + iBandFont->AscentInPixels() - iBandFont->DescentInPixels()) / 2;
+ 	_LIT(KLeft, "Clear");
+ 	_LIT(KRight, "Exit");
+--- a/windowing/windowserver/minigui/group/econswserv.mmp
++++ b/windowing/windowserver/minigui/group/econswserv.mmp
+@@ -33,6 +33,8 @@
+ SOURCE			econswserv.cpp
+ 
+ LIBRARY			euser.lib ws32.lib gdi.lib fbscli.lib bitgdi.lib
++// FP_Symbian (2026-12-06): the dark look reads our settings file (econswserv.cpp, FpDarkLook)
++LIBRARY			efsrv.lib
+ 
+ VENDORID		0x70000001
+ 
+--- a/openvg/openvgrefimplementation/sfopenvg/sfopenvg/riRasterizer.cpp
++++ b/openvg/openvgrefimplementation/sfopenvg/sfopenvg/riRasterizer.cpp
+@@ -319,22 +319,25 @@
+ * \return	
+ * \note		
+ *//*-------------------------------------------------------------------*/
++
++// FP_Symbian (2026): fill()'s fixed-point edges and crossings (namespace scope: C++03 takes no local types as
++// template arguments)
++struct RasterFixedEdge { int y0, y1, x0, dxdy, direction; };
++struct RasterCrossing { int x, direction; };
++static inline int rasterFloor(RScalar v) { int i = (int)v; return ((RScalar)i > v) ? i - 1 : i; }	//no libm (double) call
+ 
+ void Rasterizer::fill()
+ {
+ 	if(m_scissor && !m_scissorEdges.size())
+ 		return;	//scissoring is on, but there are no scissor rectangles => nothing is visible
+-
+-	//proceed scanline by scanline
+-	//keep track of edges that can intersect the pixel filters of the current scanline (Active Edge Table)
+-	//until all pixels of the scanline have been processed
+-	//  for all sampling points of the current pixel
+-	//    determine the winding number using edge functions
+-	//    add filter weight to coverage
+-	//  divide coverage by the number of samples
+-	//  determine a run of pixels with constant coverage
+-	//  call fill callback for each pixel of the run
+ 
++	// FP_Symbian (2026): the same coverage as the reference loop, computed per sampling row instead of per pixel.
++	// The reference evaluated, for every pixel and every sample, the edge function of every edge to the left of the
++	// pixel: (pixels * samples * edges) float operations, all of them soft-float calls on this ARMv5 build. An app's
++	// SVG icon (39x39, a few hundred edges) took 2 to 33 s to draw (the matrix menu's Applications folder, item 10).
++	// Here the edges are converted to 20.12 fixed point once; for each scanline and each sampling row the edges'
++	// crossings are sorted, and the winding number of the row's samples is swept left to right in integers. A sample
++	// is inside an edge when it lies on or right of the edge's crossing (side <= 0 in the reference's edge function).
+ 	int fillRuleMask = 1;
+ 	if(m_fillRule == VG_NON_ZERO)
+ 		fillRuleMask = -1;
+@@ -351,10 +354,49 @@
+     if(sy < m_covMiny) m_covMiny = sy;
+     if(ex > m_covMaxx) m_covMaxx = ex;
+     if(ey > m_covMaxy) m_covMaxy = ey;
++	if(sx >= ex || sy >= ey || !m_edges.size())
++		return;
+ 
+-	//fill the screen
+-	Array<ActiveEdge> aet;
++	const int FB = 12;				//fraction bits
++	const RScalar FS = 4096.0f;		//1 << FB
++	const RScalar FMAX = 500000.0f;	//pixels: keeps the 20.12 values inside 32 bits
++
++	//the edges in fixed point, once per fill (x at y0 and the slope; horizontal edges were dropped by addEdge)
++	Array<RasterFixedEdge> fe;
++	fe.resize(m_edges.size());	//throws bad_alloc
++	for(int e=0;e<m_edges.size();e++)
++	{
++		const Edge& ed = m_edges[e];
++		RI_ASSERT(ed.v0.y < ed.v1.y);
++		RasterFixedEdge& f = fe[e];
++		f.y0 = rasterFloor(RI_CLAMP(ed.v0.y, -FMAX, FMAX) * FS);
++		f.y1 = rasterFloor(RI_CLAMP(ed.v1.y, -FMAX, FMAX) * FS);
++		f.x0 = rasterFloor(RI_CLAMP(ed.v0.x, -FMAX, FMAX) * FS);
++		RScalar d = (ed.v1.x - ed.v0.x) / (ed.v1.y - ed.v0.y);
++		f.dxdy = rasterFloor(RI_CLAMP(d, -FMAX, FMAX) * FS);
++		f.direction = ed.direction;
++	}
++
++	//the sampling pattern in fixed point: offsets from the pixel's corner, and weights summing to 1 << 16
++	int ns = m_numSamples;
++	int sox[RI_MAX_SAMPLES], soy[RI_MAX_SAMPLES], sw[RI_MAX_SAMPLES];
++	for(int s=0;s<ns;s++)
++	{
++		sox[s] = (int)floor((m_samples[s].x + 0.5f) * FS);
++		soy[s] = (int)floor((m_samples[s].y + 0.5f) * FS);
++		sw[s] = (int)floor(m_samples[s].weight / m_sumWeights * 65536.0f + 0.5f);
++	}
++	int rad = (int)ceil(m_sampleRadius * FS);
++
++	int w = ex - sx;
++	Array<int> acc;
++	Array<RIuint32> msk;
++	acc.resize(w);	//throws bad_alloc
++	msk.resize(w);	//throws bad_alloc
++	Array<int> cand;
++	Array<RasterCrossing> cr;
+ 	Array<ScissorEdge> scissorAet;
++
+ 	for(int j=sy;j<ey;j++)
+ 	{
+ 		//gather scissor edges intersecting this scanline
+@@ -371,125 +413,90 @@
+ 				continue;	//scissoring is on, but there are no scissor rectangles on this scanline
+ 		}
+ 
+-		//simple AET: scan through all the edges and pick the ones intersecting this scanline
+-		aet.clear();
+-		for(int e=0;e<m_edges.size();e++)
+-		{
+-			RScalar cminy = (RScalar)j - m_sampleRadius + 0.5f;
+-			RScalar cmaxy = (RScalar)j + m_sampleRadius + 0.5f;
+-			const Edge& ed = m_edges[e];
+-			RI_ASSERT(ed.v0.y <= ed.v1.y);	//horizontal edges should have been dropped already
++		//the edges that can reach a sample of this scanline
++		int jc = (j << FB) + (1 << (FB - 1));
++		int cminy = jc - rad, cmaxy = jc + rad;
++		cand.clear();
++		for(int e=0;e<fe.size();e++)
++			if(cmaxy >= fe[e].y0 && cminy < fe[e].y1)
++				cand.push_back(e);	//throws bad_alloc
++		if(!cand.size())
++			continue;	//no edges on the whole scanline, skip it
+ 
+-			ActiveEdge ae;
+-			ae.v0 = ed.v0;
+-			ae.v1 = ed.v1;
+-			ae.direction = ed.direction;
+-
+-			if(cmaxy >= ae.v0.y && cminy < ae.v1.y)
++		for(int i=0;i<w;i++)
++		{
++			acc[i] = 0;
++			msk[i] = 0;
++		}
++		bool any = false;
++		for(int s=0;s<ns;s++)
++		{
++			int spy = (j << FB) + soy[s];
++			cr.clear();
++			for(int c=0;c<cand.size();c++)
+ 			{
+-				ae.n.set(ae.v0.y - ae.v1.y, ae.v1.x - ae.v0.x);	//edge normal
+-				ae.cnst = ae.v0.x * ae.n.x + ae.v0.y * ae.n.y;	//distance of v0 from the origin along the edge normal
+-				
+-				//compute edge min and max x-coordinates for this scanline
+-				Vector2 vd(ae.v1.x - ae.v0.x, ae.v1.y - ae.v0.y);
+-				RScalar wl = 1.0f / vd.y;
+-				RScalar sx = ae.v0.x + vd.x * (cminy - ae.v0.y) * wl;
+-				RScalar ex = ae.v0.x + vd.x * (cmaxy - ae.v0.y) * wl;
+-				RScalar bminx = RI_MIN(ae.v0.x, ae.v1.x);
+-				RScalar bmaxx = RI_MAX(ae.v0.x, ae.v1.x);
+-				sx = RI_CLAMP(sx, bminx, bmaxx);
+-				ex = RI_CLAMP(ex, bminx, bmaxx);
+-				ae.minx = RI_MIN(sx,ex);
+-				ae.maxx = RI_MAX(sx,ex);
+-				aet.push_back(ae);	//throws bad_alloc
++				const RasterFixedEdge& f = fe[cand[c]];
++				if(spy >= f.y0 && spy < f.y1)
++				{
++					RasterCrossing k;
++					k.x = f.x0 + (int)(((long long)(spy - f.y0) * f.dxdy) >> FB);
++					k.direction = f.direction;
++					//insertion sort by x (rows hold few crossings)
++					cr.push_back(k);	//throws bad_alloc
++					int p = cr.size() - 1;
++					while(p > 0 && cr[p - 1].x > k.x)
++					{
++						cr[p] = cr[p - 1];
++						p--;
++					}
++					cr[p] = k;
++				}
+ 			}
++			if(!cr.size())
++				continue;
++			int n = cr.size();
++			int ci = 0;
++			int winding = 0;
++			int bit = (int)(1u << s);
++			for(int i=0;i<w;i++)
++			{
++				int x = ((sx + i) << FB) + sox[s];
++				while(ci < n && cr[ci].x <= x)
++					winding += cr[ci++].direction;
++				if(winding & fillRuleMask)
++				{
++					acc[i] += sw[s];
++					msk[i] |= (RIuint32)bit;
++					any = true;
++				}
++				else if(ci == n)
++					break;	//past every crossing: the winding stays 0
++			}
+ 		}
+-		if(!aet.size())
+-			continue;	//no edges on the whole scanline, skip it
++		if(!any)
++			continue;
+ 
+-		//sort AET by edge minx
+-		aet.sort();
+-		
+-		//sort scissor AET by edge x
+-		scissorAet.sort();
+-
+-		//fill the scanline
++		//paint the covered pixels of the scanline
+ 		int scissorWinding = m_scissor ? 0 : 1;	//if scissoring is off, winding is always 1
+ 		int scissorIndex = 0;
+-		int aes = 0;
+-		int aen = 0;
+-		for(int i=sx;i<ex;)
++		for(int i=0;i<w;i++)
+ 		{
+-			Vector2 pc(i + 0.5f, j + 0.5f);		//pixel center
+-			
+-			//find edges that intersect or are to the left of the pixel antialiasing filter
+-			while(aes < aet.size() && pc.x + m_sampleRadius >= aet[aes].minx)
+-				aes++;
+-			//edges [0,aes[ may have an effect on winding, and need to be evaluated while sampling
+-
+-			//compute coverage
+-			RScalar coverage = 0.0f;
+-			unsigned int sampleMask = 0;
+-			for(int s=0;s<m_numSamples;s++)
++			if(!msk[i])
++				continue;
++			int px = sx + i;
++			//update scissor winding number
++			while(scissorIndex < scissorAet.size() && scissorAet[scissorIndex].x <= px)
++				scissorWinding += scissorAet[scissorIndex++].direction;
++			RI_ASSERT(scissorWinding >= 0);
++			if(!scissorWinding)
++				continue;
++			if(m_covBuffer)
++				m_covBuffer[j*m_vpwidth+px] |= msk[i];
++			else
+ 			{
+-				Vector2 sp = pc;	//sampling point
+-				sp.x += m_samples[s].x;
+-				sp.y += m_samples[s].y;
+-
+-				//compute winding number by evaluating the edge functions of edges to the left of the sampling point
+-				int winding = 0;
+-				for(int e=0;e<aes;e++)
+-				{
+-					if(sp.y >= aet[e].v0.y && sp.y < aet[e].v1.y)
+-					{	//evaluate edge function to determine on which side of the edge the sampling point lies
+-						RScalar side = sp.x * aet[e].n.x + sp.y * aet[e].n.y - aet[e].cnst;
+-						if(side <= 0.0f)	//implicit tie breaking: a sampling point on an opening edge is in, on a closing edge it's out
+-						{
+-                            winding += aet[e].direction;
+-						}
+-					}
+-				}
+-                if(winding & fillRuleMask)
+-				{
+-					coverage += m_samples[s].weight;
+-					sampleMask |= (unsigned int)(1<<s);
+-				}
++				int a = acc[i] > 65536 ? 65536 : acc[i];
++				m_pixelPipe->pixelPipe(px, j, (RScalar)a * (1.0f / 65536.0f), msk[i]);
+ 			}
+-
+-			//constant coverage optimization:
+-			//scan AET from left to right and skip all the edges that are completely to the left of the pixel filter.
+-			//since AET is sorted by minx, the edge we stop at is the leftmost of the edges we haven't passed yet.
+-			//if that edge is to the right of this pixel, coverage is constant between this pixel and the start of the edge.
+-			while(aen < aet.size() && aet[aen].maxx < pc.x - m_sampleRadius - 0.01f)	//0.01 is a safety region to prevent too aggressive optimization due to numerical inaccuracy
+-				aen++;
+-
+-			int endSpan = m_vpx + m_vpwidth;	//endSpan is the first pixel NOT part of the span
+-			if(aen < aet.size())
+-				endSpan = RI_INT_MAX(i+1, RI_INT_MIN(endSpan, (int)ceil(aet[aen].minx - m_sampleRadius - 0.5f)));
+-
+-			coverage /= m_sumWeights;
+-			RI_ASSERT(coverage >= 0.0f && coverage <= 1.0f);
+-
+-			//fill a run of pixels with constant coverage
+-			if(sampleMask)
+-			{
+-				for(;i<endSpan;i++)
+-				{
+-					//update scissor winding number
+-					while(scissorIndex < scissorAet.size() && scissorAet[scissorIndex].x <= i)
+-						scissorWinding += scissorAet[scissorIndex++].direction;
+-					RI_ASSERT(scissorWinding >= 0);
+-
+-					if(scissorWinding)
+-                    {
+-                        if(m_covBuffer)
+-                            m_covBuffer[j*m_vpwidth+i] |= (RIuint32)sampleMask;
+-                        else
+-                            m_pixelPipe->pixelPipe(i, j, coverage, sampleMask);
+-                    }
+-				}
+-			}
+-			i = endSpan;
+ 		}
+ 	}
+ }
+--- a/openvg/openvgrefimplementation/sfopenvg/sfopenvg/riPath.cpp
++++ b/openvg/openvgrefimplementation/sfopenvg/sfopenvg/riPath.cpp
+@@ -39,6 +39,10 @@
+ 
+ namespace OpenVGRI
+ {
++
++// FP_Symbian (2026): adaptive curve tessellation for fill and stroke (tessSegments(), below)
++static bool s_tessAdaptiveRequest = false;	//set by fill() and stroke() just before tessellate()
++static bool s_tessAdaptive = false;			//tessellate() takes the request and clears it
+ 
+ RIfloat inputFloat(VGfloat f);	//defined in riApi.cpp
+ 
+@@ -1166,6 +1170,7 @@
+ 	RI_ASSERT(m_referenceCount > 0);
+ 	RI_ASSERT(pathToSurface.isAffine());
+ 
++	s_tessAdaptiveRequest = true;
+ 	tessellate(pathToSurface, 0.0f);	//throws bad_alloc
+ 
+ 	try
+@@ -1438,6 +1443,7 @@
+ 	RI_ASSERT(strokeWidth >= 0.0f);
+ 	RI_ASSERT(miterLimit >= 1.0f);
+ 
++	s_tessAdaptiveRequest = true;
+ 	tessellate(pathToSurface, strokeWidth);	//throws bad_alloc
+ 
+ 	if(!m_vertices.size())
+@@ -1977,6 +1983,34 @@
+ 	return true;
+ }
+ 
++// FP_Symbian (2026): the number of line segments for a curve. The reference cut every quadratic, cubic and arc into
++// RI_NUM_TESSELLATED_SEGMENTS (256), whatever its size: a 39x39 SVG icon became hundreds of thousands of edges, each
++// costing dozens of soft-float operations (an app's icon in the matrix menu's Applications folder took 2 to 33 s to
++// draw, item 10). For fill and stroke (whose transform gives the size on the surface) the count now follows the
++// curve's length in pixels: 2 * sqrt(length), 4 to 256 (a quarter circle of radius 20 px: 13 segments, under 0.05 px
++// from the curve). Other users (vgPathLength, vgPointAlongPath, the bounds) tessellate untransformed and keep 256.
++
++static int tessSegments(const Matrix3x3& m, const Vector2* p, int n, RIfloat extra)
++{
++	if(!s_tessAdaptive)
++		return RI_NUM_TESSELLATED_SEGMENTS;
++	RIfloat len = extra;
++	Vector2 a = affineTransform(m, p[0]);
++	for(int i=1;i<n;i++)
++	{
++		Vector2 b = affineTransform(m, p[i]);
++		Vector2 d = b - a;
++		len += (RIfloat)sqrt(d.x*d.x + d.y*d.y);
++		a = b;
++	}
++	int segments = (int)ceil(2.0f * (RIfloat)sqrt(len));
++	if(segments < 4)
++		segments = 4;
++	if(segments > RI_NUM_TESSELLATED_SEGMENTS)
++		segments = RI_NUM_TESSELLATED_SEGMENTS;
++	return segments;
++}
++
+ /*-------------------------------------------------------------------*//*!
+ * \brief	Tessellates a quad-to segment.
+ * \param	
+@@ -1986,7 +2020,6 @@
+ 
+ bool Path::addQuadTo(const Matrix3x3& pathToSurface, const Vector2& p0, const Vector2& p1, const Vector2& p2, bool subpathHasGeometry, float strokeWidth)
+ {
+-	RI_UNREF(pathToSurface);
+ 	RI_UNREF(strokeWidth);
+ 	if(p0 == p1 && p0 == p2)
+ 	{
+@@ -2009,7 +2042,8 @@
+ 	if(!subpathHasGeometry)
+ 		startFlags |= START_SUBPATH;
+ 
+-	const int segments = RI_NUM_TESSELLATED_SEGMENTS;
++	Vector2 tq[3] = { p0, p1, p2 };
++	const int segments = tessSegments(pathToSurface, tq, 3, 0.0f);
+ 	Vector2 pp = p0;
+ 	Vector2 tp = incomingTangent;
+ 	unsigned int prevFlags = startFlags;
+@@ -2042,7 +2076,6 @@
+ 
+ bool Path::addCubicTo(const Matrix3x3& pathToSurface, const Vector2& p0, const Vector2& p1, const Vector2& p2, const Vector2& p3, bool subpathHasGeometry, float strokeWidth)
+ {
+-	RI_UNREF(pathToSurface);
+ 	RI_UNREF(strokeWidth);
+ 
+ 	if(p0 == p1 && p0 == p2 && p0 == p3)
+@@ -2073,7 +2106,8 @@
+ 	if(!subpathHasGeometry)
+ 		startFlags |= START_SUBPATH;
+ 
+-	const int segments = RI_NUM_TESSELLATED_SEGMENTS;
++	Vector2 tc[4] = { p0, p1, p2, p3 };
++	const int segments = tessSegments(pathToSurface, tc, 4, 0.0f);
+ 	Vector2 pp = p0;
+ 	Vector2 tp = incomingTangent;
+ 	unsigned int prevFlags = startFlags;
+@@ -2210,7 +2244,6 @@
+ 
+ bool Path::addArcTo(const Matrix3x3& pathToSurface, const Vector2& p0, RIfloat rh, RIfloat rv, RIfloat rot, const Vector2& p1, const Vector2& p1r, VGPathSegment segment, bool subpathHasGeometry, float strokeWidth)
+ {
+-	RI_UNREF(pathToSurface);
+ 	RI_UNREF(strokeWidth);
+ 	if(p0 == p1)
+ 		return false;	//discard zero-length segments
+@@ -2241,7 +2274,11 @@
+ 	outgoingTangent = normalize(outgoingTangent);
+ 	RI_ASSERT(!isZero(incomingTangent) && !isZero(outgoingTangent));
+ 
+-	const int segments = RI_NUM_TESSELLATED_SEGMENTS;
++	//an arc is at most the whole ellipse: its circumference bounds the length (the transform's larger column scale)
++	RIfloat arcScale = RI_MAX((RIfloat)sqrt(pathToSurface[0][0]*pathToSurface[0][0] + pathToSurface[1][0]*pathToSurface[1][0]),
++							  (RIfloat)sqrt(pathToSurface[0][1]*pathToSurface[0][1] + pathToSurface[1][1]*pathToSurface[1][1]));
++	Vector2 ta[2] = { p0, p1 };
++	const int segments = tessSegments(pathToSurface, ta, 2, 2.0f * PI * RI_MAX(RI_ABS(rh), RI_ABS(rv)) * arcScale);
+ 	Vector2 pp = p0;
+ 	Vector2 tp = incomingTangent;
+ 	unsigned int prevFlags = startFlags;
+@@ -2280,6 +2317,8 @@
+ 
+ void Path::tessellate(const Matrix3x3& pathToSurface, float strokeWidth)
+ {
++	s_tessAdaptive = s_tessAdaptiveRequest;
++	s_tessAdaptiveRequest = false;
+ 	m_vertices.clear();
+ 
+ 	m_userMinx = RI_FLOAT_MAX;
+--- a/openvg/openvgrefimplementation/sfopenvg/sfopenvg/riImage.cpp
++++ b/openvg/openvgrefimplementation/sfopenvg/sfopenvg/riImage.cpp
+@@ -164,7 +164,7 @@
+ * \note		
+ *//*-------------------------------------------------------------------*/
+ 
+-static RIfloat gamma(RIfloat c)
++static RIfloat gammaExact(RIfloat c)
+ {
+ 	if( c <= 0.00304f )
+ 		c *= 12.92f;
+@@ -173,15 +173,63 @@
+ 	return c;
+ }
+ 
+-static RIfloat invgamma(RIfloat c)
++static RIfloat invgammaExact(RIfloat c)
+ {
+ 	if( c <= 0.03928f )
+ 		c /= 12.92f;
+ 	else
+ 		c = (RIfloat)pow((c + 0.0556f)/1.0556f, 2.4f);
+ 	return c;
++}
++
++// FP_Symbian (2026): the sRGB curves from tables. Blending converts every pixel's colour between sRGB and linear RGB,
++// and pow() is a double-precision libm call: soft float on this ARMv5 build, the largest cost left in drawing an SVG
++// icon (item 10, the matrix menu's Applications folder). 1024 steps, linear in between: within 0.0003 of the curve,
++// under a tenth of an 8-bit step. Values outside [0,1] keep the exact formula.
++static const int KGammaSteps = 1024;
++static RIfloat s_gammaTable[KGammaSteps + 1];
++static RIfloat s_invgammaTable[KGammaSteps + 1];
++static bool s_gammaTables = false;
++
++static void makeGammaTables()
++{
++	for(int i=0;i<=KGammaSteps;i++)
++	{
++		RIfloat c = (RIfloat)i / (RIfloat)KGammaSteps;
++		s_gammaTable[i] = gammaExact(c);
++		s_invgammaTable[i] = invgammaExact(c);
++	}
++	s_gammaTables = true;
++}
++
++static RIfloat fromTable(const RIfloat* table, RIfloat c)
++{
++	RIfloat x = c * (RIfloat)KGammaSteps;
++	int i = (int)x;
++	if(i >= KGammaSteps)
++		return table[KGammaSteps];
++	RIfloat f = x - (RIfloat)i;
++	return table[i] + (table[i + 1] - table[i]) * f;
+ }
+ 
++static RIfloat gamma(RIfloat c)
++{
++	if(!(c >= 0.0f && c <= 1.0f))
++		return gammaExact(c);
++	if(!s_gammaTables)
++		makeGammaTables();
++	return fromTable(s_gammaTable, c);
++}
++
++static RIfloat invgamma(RIfloat c)
++{
++	if(!(c >= 0.0f && c <= 1.0f))
++		return invgammaExact(c);
++	if(!s_gammaTables)
++		makeGammaTables();
++	return fromTable(s_invgammaTable, c);
++}
++
+ static RIfloat lRGBtoL(RIfloat r, RIfloat g, RIfloat b)
+ {
+ 	return 0.2126f*r + 0.7152f*g + 0.0722f*b;

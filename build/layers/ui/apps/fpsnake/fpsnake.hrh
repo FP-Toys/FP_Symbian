@@ -1,0 +1,24 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpsnake.hrh -- Snake's menu commands and strings, shared by fpsnake.rss and fpsnake.cpp
+#ifndef FPSNAKE_HRH
+#define FPSNAKE_HRH
+
+enum TFpSnakeCommand
+	{
+	EFpSnakeCmdStart = 0x7200,
+	EFpSnakeCmdContinue,
+	EFpSnakeCmdNewGame
+	};
+
+// the strings of r_fpsnake_strings, in order
+enum TFpSnakeString
+	{
+	EFpSnakeStrTitle,
+	EFpSnakeStrScore,
+	EFpSnakeStrReady,
+	EFpSnakeStrPaused,
+	EFpSnakeStrOver,
+	EFpSnakeStrCount
+	};
+
+#endif

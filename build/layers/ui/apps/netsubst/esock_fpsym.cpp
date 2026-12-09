@@ -213,3 +213,21 @@ EXPORT_C TInt RConnection::GetConnectionInfo(TUint /*aIndex*/, TDes8& /*aConnect
 	{
 	return KErrNotFound;
 	}
+
+// 2026-12-08 (the stub audit: libc's htons and htonl import them): byte order swapping, as the 2010 esock does
+class ByteOrder
+	{
+public:
+	IMPORT_C static TUint32 Swap32(TUint32 aVal);
+	IMPORT_C static TUint16 Swap16(TUint16 aVal);
+	};
+
+EXPORT_C TUint32 ByteOrder::Swap32(TUint32 aVal)
+	{
+	return (aVal >> 24) | ((aVal >> 8) & 0xFF00) | ((aVal << 8) & 0xFF0000) | (aVal << 24);
+	}
+
+EXPORT_C TUint16 ByteOrder::Swap16(TUint16 aVal)
+	{
+	return (TUint16)((aVal >> 8) | (aVal << 8));
+	}

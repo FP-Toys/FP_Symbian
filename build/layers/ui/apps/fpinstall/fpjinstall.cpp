@@ -18,6 +18,7 @@
 // No signature or permission check (the user's rule, as for .sis). Loops that GCC would turn into memcpy, memset or
 // strlen are avoided (no DLL here exports them).
 #include "fpjinstall.h"
+#include "../common/fptext.h"	// FPTXT: the texts in Hebrew with the device language Hebrew
 #include <e32debug.h>
 #include <ezdecompressor.h>
 #include <ezbufman.h>
@@ -428,7 +429,7 @@ void FpJava::InstallL(RFs& aFs, const TDesC& aPackage, TChar aDrive, TDes& aName
 			jar.Append(_L(".jar"));
 			if (aFs.Entry(jar, e) != KErrNone)
 				{
-				aWhy.Format(_L("the .jar is not beside the .jad (%S)"), &byUrl);
+				aWhy.Format(FPTXT("the .jar is not beside the .jad (%S)", "קובץ ה-.jar לא נמצא ליד ה-.jad (%S)"), &byUrl);
 				User::Leave(KErrNotFound);
 				}
 			}
@@ -438,7 +439,7 @@ void FpJava::InstallL(RFs& aFs, const TDesC& aPackage, TChar aDrive, TDes& aName
 	TRAPD(r, manifest = ReadEntryLC(aFs, jar, KManifestName, KMaxAttributes); CleanupStack::Pop(manifest));
 	if (r != KErrNone)
 		{
-		aWhy.Format(_L("cannot read the .jar (error %d)"), r);
+		aWhy.Format(FPTXT("cannot read the .jar (error %d)", "לא ניתן לקרוא את ה-.jar (שגיאה %d)"), r);
 		User::Leave(r);
 		}
 	if (manifest)
@@ -453,7 +454,7 @@ void FpJava::InstallL(RFs& aFs, const TDesC& aPackage, TChar aDrive, TDes& aName
 	const TPtrC8 vendor8 = attrs->Get(_L8("MIDlet-Vendor"));
 	if (!attrs->Get(_L8("MIDlet-1")).Length())
 		{
-		aWhy = _L("no MIDlet-1 in the suite's attributes");
+		aWhy = FPTXT("no MIDlet-1 in the suite's attributes", "אין MIDlet-1 במאפייני החבילה");
 		User::Leave(KErrNotSupported);
 		}
 	// the suite's folder
@@ -485,7 +486,7 @@ void FpJava::InstallL(RFs& aFs, const TDesC& aPackage, TChar aDrive, TDes& aName
 		CleanupStack::PopAndDestroy(fm);
 		if (r != KErrNone)
 			{
-			aWhy.Format(_L("cannot copy the .jar (error %d)"), r);
+			aWhy.Format(FPTXT("cannot copy the .jar (error %d)", "לא ניתן להעתיק את ה-.jar (שגיאה %d)"), r);
 			User::Leave(r);
 			}
 		aFs.SetAtt(file, 0, KEntryAttReadOnly);
@@ -560,7 +561,7 @@ void FpJava::InstallL(RFs& aFs, const TDesC& aPackage, TChar aDrive, TDes& aName
 	CleanupStack::PopAndDestroy(attrs);
 	if (!aCount)
 		{
-		aWhy = _L("no MIDlet with a class in the suite");
+		aWhy = FPTXT("no MIDlet with a class in the suite", "אין בחבילה MIDlet עם מחלקה");
 		User::Leave(KErrNotSupported);
 		}
 	}

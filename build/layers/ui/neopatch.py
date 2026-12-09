@@ -67,7 +67,8 @@ def main() -> None:
     args = sys.argv[1:]
     if args == ["--all"]:
         pkgs = sorted({f[:-len(".patch")] for d in PATCH_DIRS if os.path.isdir(d) for f in os.listdir(d)
-                       if f.startswith("oss.") and f.endswith(".patch")})   # build-emitter-toolchain.patch: apply.sh
+                       if f.startswith(("oss.", "n8.")) and f.endswith(".patch")})   # build-emitter-toolchain.patch: apply.sh
+        # (n8.*: the N8 release's packages in /rcl3, sources-rcl3.lock, 2026-12-07)
         for pkg in pkgs:
             fixes = sections(pkg)
             for rel in fixes:

@@ -6,8 +6,8 @@
 
 A port of Symbian OS — from the 2010 open-source release — to the **Nokia 215 4G (2024)**, a modern feature phone with a Unisoc UMS9117 SoC (Cortex-A7, 64 MB RAM, 240×320 screen). It boots to our own home screen and the Symbian^3 menu, in an S60 look of our own, with Hebrew display and Hebrew typing; the long-term goal is a full classic S60 keypad interface.
 
-**Current version: v0.0.3** — S60 look, the Symbian^3 menu, Hebrew display and typing, Java apps as applications, global notes.
-Previous: v0.0.2 — graphical home screen with S60 3rd Edition app compatibility; v0.0.1 — text shell (eshell).
+**Current version: v0.0.4** — a second device language, Hebrew (English remains the default; Hebrew mirrors the S60 interface right-to-left), the S60 Control Panel, S60 applications (File manager, Calendar with alarms, Notepad, Calculator), Documents with spreadsheets and large files, PDF with images and Hebrew.
+Previous: v0.0.3 — S60 look, the Symbian^3 menu, Hebrew display and typing, Java apps; v0.0.2 — graphical home screen with S60 3rd Edition app compatibility; v0.0.1 — text shell (eshell).
 
 <p align="center">
   <img src="build/boards/ums9117/art/emulator-home.png" alt="Home screen (v0.0.3, emulator)" height="320">
@@ -27,6 +27,7 @@ Previous: v0.0.2 — graphical home screen with S60 3rd Edition app compatibilit
 | **v0.0.1 — CLI** | eshell on the 215's screen with full keypad | Done |
 | **v0.0.2 — GUI** | Avkon UI stack (211 components), home screen, S60 SIS apps run | Done |
 | **v0.0.3 — S60 look** | Symbian^3 menu, our own skin, Hebrew display and multi-tap Hebrew typing with an input-language indicator, Word with formatting on a selection, MIDlets as apps, Gallery, global notes, keypad lock | Done |
+| **v0.0.4 — A second language and S60 apps** | Hebrew as a second device language, selectable in Settings (the S60 interface mirrored right-to-left), S60 settings (language, date and time, dark mode, brightness, keypad lock and code), File manager, Calendar with alarms, Notepad, Calculator, Documents in a Quickoffice-like layout with .xlsx/.csv and no size limit, PDF with images and Hebrew text | Done |
 | S60 key mapping | Softkeys, OK, dial/hangup for S60 apps | Done |
 | AknFep input | Multi-tap text input inside S60 apps | Done |
 | SD card | FAT32 via SDIO, SIS install from card | Done |

@@ -14,6 +14,11 @@ MW_LAYER_SYSTEMINCLUDE_SYMBIAN
 OS_LAYER_SYSTEMINCLUDE_SYMBIAN
 SYSTEMINCLUDE   ../../oss.FCL.sf.mw.appsupport/appfw/apparchitecture/inc
 LIBRARY         euser.lib efsrv.lib apparc.lib cone.lib eikcore.lib avkon.lib ws32.lib gdi.lib bafl.lib fbscli.lib hal.lib
+LIBRARY         eikcoctl.lib eikctl.lib
+START RESOURCE  fpsysinfo.rss
+HEADER
+TARGETPATH      \resource\apps
+END
 START RESOURCE  fpsysinfo_reg.rss
 TARGETPATH      \private\10003a3f\apps
 END

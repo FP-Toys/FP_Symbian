@@ -62,7 +62,8 @@ extern "C" TUint32 ums_console_lines();
 extern "C" void ums_console_halt(const char* aReason);	// never returns: shows the kept lines as pages
 extern "C" void ums_console_handover();					// the OS's framebuffer driver takes the screen
 extern "C" void ums_console_close_log();				// the rest of the log, then libc_server exits
-extern "C" TBool ums_lcd_frame();						// start the next LCD frame if the last is done (ETrue: started)
+extern "C" TBool ums_lcd_frame(TPhysAddr aBase);		// start the next LCD frame, from aBase, if the last is done (ETrue: started)
+extern "C" TBool ums_lcd_busy();						// a frame is still being sent (the LCDC reads its buffer)
 
 // the framebuffer driver (lcd.cpp): the display HAL group, the periodic LCD refresh
 extern "C" void ums_lcd_init();

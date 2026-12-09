@@ -1,0 +1,207 @@
+--- a/extras/about/loc/about.loc
++++ b/extras/about/loc/about.loc
+@@ -31,40 +31,40 @@
+ // d: Displayed in title pane
+ // l: title_pane_t2/opt9
+ //
+-#define qtn_about_title_text "Nokia"
++#define qtn_about_title_text "FP_Symbian"
+ 
+ // d: Nokia legal text
+ // d: Starts from a new line.
+ // l: none
+ //
+-#define qtn_about_legal_text_1 "Nokia and Nokia Connecting People are trademarks or registered trademarks of Nokia Corporation."
++#define qtn_about_legal_text_1 "FP_Symbian: Symbian^3 on the Nokia 215 4G. An unofficial, non-commercial project, not affiliated with or endorsed by Nokia."
+ 
+ // d: Nokia legal text
+ // d: Starts from a new line.
+ // l: none
+ // r: 5.2
+ //
+-#define qtn_about_legal_text_2 "Copyright %N Nokia. All rights reserved."
++#define qtn_about_legal_text_2 "Copyright (c) %N the FP_Symbian contributors. Our code and documentation: Eclipse Public License 1.0."
+ 
+ // d: Nokia legal text
+ // d: Starts from a new line.
+ // l: none
+ // r: 5.2
+ //
+-#define qtn_about_legal_text_3 "This product is based on Symbian^3."
++#define qtn_about_legal_text_3 "Based on the Symbian open-source release of 2010 (Eclipse Public License 1.0) and the work of Phorepoc and NeoSymbian. Symbian and Nokia are trademarks of Nokia Corporation."
+ 
+ // d: Nokia legal text
+ // d: Starts from a new line.
+ // l: none
+ // r: 5.2
+ // 
+-#define qtn_about_legal_text_4 "Java and all Java-based marks are trademarks or registered trademarks of Sun Microsystems, Inc."
++#define qtn_about_legal_text_4 "Java: phoneME Feature, with our changes (GPL-2.0). Java and all Java-based marks are trademarks or registered trademarks of Oracle and/or its affiliates."
+ 
+ // d: Nokia legal text
+ // d: Starts from a new line.
+ // l: none
+ //
+-#define qtn_about_legal_text_5 "JavaTM ME environment: MIDP 2.1, CLDC 1.1."
++#define qtn_about_legal_text_5 "Fonts: DejaVu (Bitstream Vera license)."
+ 
+ // d: Nokia legal text
+ // d: Starts from a new line.
+@@ -76,43 +76,43 @@
+ // d: Starts from a new line.
+ // l: none
+ //
+-#define qtn_about_legal_text_7 "This product includes certain open source software. The exact terms of the licenses, disclaimers, acknowledgements and notices are provided below. Nokia offers to provide you with the source code as defined in the applicable license. Please send an e-mail to sourcecode.request@nokia.com or a written request to:"
++#define qtn_about_legal_text_7 "This software includes open source software. The source code of FP_Symbian, with its changes and their licenses, is published at:"
+ 
+ // d: Nokia legal text
+ // d: Starts from a new line.
+ // l: none
+ //
+-#define qtn_about_legal_text_8 "Source Code Requests"
++#define qtn_about_legal_text_8 "github.com/FP-Toys/FP_Symbian"
+ 
+ // d: Nokia legal text
+ // d: Starts from a new line.
+ // l: none
+ //
+-#define qtn_about_legal_text_9 "Nokia Corporation"
++#define qtn_about_legal_text_9 "Each file keeps its own license."
+ 
+ // d: Nokia legal text
+ // d: Starts from a new line.
+ // l: none
+ //
+-#define qtn_about_legal_text_10 "P.O.Box 407"
++#define qtn_about_legal_text_10 "Phorepoc: build system and emulator reference (EPL-2.0)."
+ 
+ // d: Nokia legal text
+ // d: Starts from a new line.
+ // l: none
+ //
+-#define qtn_about_legal_text_11 "FI-00045 Nokia Group"
++#define qtn_about_legal_text_11 "fplinux and FPDoom: the UMS9117 hardware knowledge (public domain)."
+ 
+ // d: Nokia legal text
+ // d: Starts from a new line.
+ // l: none
+ //
+-#define qtn_about_legal_text_12 "Finland"
++#define qtn_about_legal_text_12 "libusb (LGPL-2.1), in the USB loader."
+ 
+ // d: Nokia legal text
+ // d: Starts from a new line.
+ // l: none
+ //
+-#define qtn_about_legal_text_13 "This offer is valid for a period of three (3) years from the date of the distribution of this product by Nokia."
++#define qtn_about_legal_text_13 "The licenses of the Symbian source follow."
+ 
+ // d: Nokia legal text
+ // d: Starts from a new line.
+@@ -4697,5 +4697,5 @@
+ // l: none
+ // r: 5.2
+ //
+-#define qtn_about_legal_text_dolby "Manufactured under license from Dolby Laboratories. 'Dolby' and the 'double-D' symbol are trademarks of Dolby Laboratories. This product contains one or more programs protected under international and U.S. copyright laws as unpublished works. They are confidential and proprietary to Dolby Laboratories. The reproduction or disclosure, in whole or part, or the production of derivative works therefrom without the express permission of Dolby Laboratories is prohibited. Copyright 2003-2010 by Dolby Laboratories. All rights reserved."
++#define qtn_about_legal_text_dolby "NeoSymbian: kernel patches and build tools (Apache-2.0, EPL)."
+ 
+--- a/extras/calcsoft/src/CalcView.cpp
++++ b/extras/calcsoft/src/CalcView.cpp
+@@ -84,7 +84,9 @@ void CCalcView::ConstructL()
+     
+     /***** Attach the Menu Items of the Calculator and also the Interest *****/
+     
+-    iServiceHandler->AttachMenuL(R_CALC_POPUPMENU, R_AIWHELPAPP_INTEREST);
++    // FP_Symbian (2026-12-06): not attached: the AIW help interest never returned here (the emulator: the
++    // Calculator stopped in its start-up, the CPU idle), and this build has no help application to open
++    // iServiceHandler->AttachMenuL(R_CALC_POPUPMENU, R_AIWHELPAPP_INTEREST);
+     
+     this->iLastResultSetected = EFalse;
+     }
+--- a/extras/calcsoft/src/CalcFunc.cpp
++++ b/extras/calcsoft/src/CalcFunc.cpp
+@@ -1312,6 +1312,15 @@ void CCalcFuncmapSubPane::SetLayout()
+                        {               
+                            AknLayoutUtils::LayoutControl(
+                         iButtons[t], parentRect, AknLayoutScalable_Apps::cell_calc_pane( count, row ).LayoutLine());
++                        // FP_Symbian (2026-12-06): the picture nearly the size of the button (3 pixels around it for the
++                        // focus frame, QsnFrButtonHighlight), as the S60 3rd
++                        // edition calculator showed them; without this CAknButton took a toolbar icon's size (tiny)
++                        {
++                        TMargins8 noMargins;
++                        noMargins.SetAllValuesTo( 0 );
++                        iButtons[t]->SetMargins( noMargins );
++                        iButtons[t]->SetIconSize( iButtons[t]->Size() - TSize( 6, 6 ) );
++                        }
+                         iButtons[t]->SetHighlightRect( iButtons[t]->Rect() );
+                         t++;
+                        }
+--- a/extras/about/data/about_reg.rss
++++ b/extras/about/data/about_reg.rss
+@@ -30,6 +30,8 @@ UID3 0x10005A22 // Define your application UID here
+ RESOURCE APP_REGISTRATION_INFO
+     {
+     app_file = "About";
++    // FP_Symbian (2026-12-06): hidden from the menu; About is opened from Settings (Device management) only
++    hidden = KAppIsHidden;
+   
+     localisable_resource_file = APP_RESOURCE_DIR"\\About";
+     localisable_resource_id = R_ABOUT_LOCALISABLE_APP_INFO;
+--- a/extras/about/aboutgsplugin/data/aboutgsplugin.rss
++++ b/extras/about/aboutgsplugin/data/aboutgsplugin.rss
+@@ -36,8 +36,9 @@ RESOURCE REGISTRY_INFO theInfo
+ 					implementation_uid  = 0x1028338B;
+ 					version_no          = 1;
+ 					display_name        = "About Plugin";
+-					default_data        = "0x10283317"; // Device Management plugin id
+-					opaque_data         = "60";//Order number
++					// FP_Symbian (2026-12-07, the user): on Settings' main screen, last (its other items: 10 to 30)
++					default_data        = "0x1020723B"; // Settings' main view, KGSMainViewUid (was 0x10283317, Device Management)
++					opaque_data         = "1000";//Order number
+ 					}
+ 				};
+ 			}
+--- a/extras/about/aboutgsplugin/Src/aboutgsplugin.cpp
++++ b/extras/about/aboutgsplugin/Src/aboutgsplugin.cpp
+@@ -21,6 +21,7 @@
+ #include <barsread.h>       // For TResourceReader
+ #include <StringLoader.h>
+ #include <apgcli.h>
++#include <apacmdln.h>
+ #include <AknLaunchAppService.h>
+ #include <bautils.h>
+ 
+@@ -241,7 +242,18 @@ void CAboutGsPlugin::LaunchAboutAppL()
+     {
+     TUid  aboutAppUid;
+     aboutAppUid.iUid = ABOUTAPPUID;
+-    iNullService = CAknNullService::NewL( aboutAppUid, NULL );
++    // FP_Symbian (2026-12-07): a plain start, not CAknNullService (About embedded in Settings through an application
++    // server): that did not open, and HandleSelection traps the error (the phone: About did nothing)
++    RApaLsSession ls;
++    User::LeaveIfError( ls.Connect() );
++    CleanupClosePushL( ls );
++    TApaAppInfo info;
++    User::LeaveIfError( ls.GetAppInfo( info, aboutAppUid ) );
++    CApaCommandLine* cmd = CApaCommandLine::NewLC();
++    cmd->SetExecutableNameL( info.iFullName );
++    cmd->SetCommandL( EApaCommandRun );
++    User::LeaveIfError( ls.StartApp( *cmd ) );
++    CleanupStack::PopAndDestroy( 2, &ls );
+     }
+ 
+ 
+--- a/extras/about/src/AboutContainer.cpp
++++ b/extras/about/src/AboutContainer.cpp
+@@ -292,7 +292,10 @@ void CAboutContainer::SetTextL( const TDesC& aText , const TInt aItem )
+ 
+     HBufC* dataToDestroy =
+         AknBidiTextUtils::ConvertToVisualAndWrapToArrayL(
+-            aText, iLineWidth, *iFont, *wrappedArray
++            aText, iLineWidth, *iFont, *wrappedArray,
++            // FP_Symbian (2026-12-07, the user): right to left paragraphs where the text is aligned right (Arabic,
++            // Hebrew...): a paragraph that begins with a Latin word ("FP_Symbian: ...") was laid out left to right
++            iTextAlign == CGraphicsContext::ERight ? AknBidiTextUtils::ERightToLeft : AknBidiTextUtils::EImplicit
+         );
+ 
+     TInt numLines( wrappedArray->Count() );

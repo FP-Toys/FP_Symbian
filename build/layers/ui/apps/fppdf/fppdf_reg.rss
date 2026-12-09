@@ -4,5 +4,7 @@ UID3 0xE0FB0062
 RESOURCE APP_REGISTRATION_INFO
 	{
 	app_file = "fppdf";
+	// hidden from the menu (2026-12-07, the user): it opens from Documents' home screen, and files open in it
+	hidden = KAppIsHidden;
 	localisable_resource_file = "\\resource\\apps\\fppdf_loc";
 	}

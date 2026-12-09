@@ -16,26 +16,50 @@
 #include <e32keys.h>
 #include <coemain.h>
 #include <AknBidiTextUtils.h>
+#include "fpsettings.h"
+#include "fptext.h"		// FpUi::Hebrew, FPTXT: the texts in Hebrew
 
 namespace FpUi
 	{
+	// the dark look (Settings > Personal > Display > Dark mode, 2026-12-06): read once per process from fpsettings.ini
+	// (fpsettings.h); the home screen, which keeps running, sets it again when the file changes (SetDark)
+	inline TInt& DarkState()	{ static TInt state = -1; return state; }
+	inline TBool Dark()
+		{
+		TInt& s = DarkState();
+		if (s < 0)
+			{
+			TFpSettings settings;
+			if (CCoeEnv::Static())
+				settings.Load(CCoeEnv::Static()->FsSession());
+			s = settings.iDark ? 1 : 0;
+			}
+		return s != 0;
+		}
+	inline void SetDark(TBool aDark)	{ DarkState() = aDark ? 1 : 0; }
+	inline TRgb Pick(TUint32 aLight, TUint32 aDark)
+		{
+		const TUint32 c = Dark() ? aDark : aLight;
+		return TRgb(TInt(c >> 16) & 255, TInt(c >> 8) & 255, TInt(c) & 255);
+		}
+
 	// colours: the default skin's look (fpskin.py, docs/ui-roadmap.md step 1.3, 2026-12-02): a light background,
 	// grey-blue texts as the skin's colour table has them (0x4b5879), the highlight light pink with a maroon text
-	// (0x9c3958), the bands light gradients. Until 2026-12-01 a dark theme of our own
-	inline TRgb Background()	{ return TRgb(0xEE, 0xF2, 0xF7); }
-	inline TRgb Band()			{ return TRgb(0xFF, 0xFF, 0xFF); }
-	inline TRgb SoftBand()		{ return TRgb(0xDA, 0xE2, 0xEC); }
-	inline TRgb Selection()		{ return TRgb(0xF3, 0xDC, 0xE5); }
-	inline TRgb SelectionEdge()	{ return TRgb(0xC0, 0x83, 0x9B); }
-	inline TRgb Text()			{ return TRgb(0x4B, 0x58, 0x79); }
-	inline TRgb TitleText()		{ return TRgb(0x45, 0x5A, 0x78); }
-	inline TRgb SelectedText()	{ return TRgb(0x9C, 0x39, 0x58); }
-	inline TRgb Strong()		{ return TRgb(0x2A, 0x36, 0x50); }
-	inline TRgb Dim()			{ return TRgb(0x8A, 0x96, 0xA8); }
-	inline TRgb Accent()		{ return TRgb(0x9C, 0x39, 0x58); }
-	inline TRgb Panel()			{ return TRgb(0xFB, 0xFC, 0xFE); }
-	inline TRgb PanelEdge()		{ return TRgb(0x83, 0x96, 0xB0); }
-	inline TRgb Stripe()		{ return TRgb(0xE4, 0xEA, 0xF2); }
+	// (0x9c3958), the bands light gradients. The dark look: the dark skin's colours (fpskin.py --dark)
+	inline TRgb Background()	{ return Pick(0xEEF2F7, 0x1B2230); }
+	inline TRgb Band()			{ return Pick(0xFFFFFF, 0x2C3546); }
+	inline TRgb SoftBand()		{ return Pick(0xDAE2EC, 0x252D3B); }
+	inline TRgb Selection()		{ return Pick(0xF3DCE5, 0x5C2B40); }
+	inline TRgb SelectionEdge()	{ return Pick(0xC0839B, 0xB9758F); }
+	inline TRgb Text()			{ return Pick(0x4B5879, 0xD6DEE8); }
+	inline TRgb TitleText()		{ return Pick(0x455A78, 0xE4EAF2); }
+	inline TRgb SelectedText()	{ return Pick(0x9C3958, 0xF6C3D5); }
+	inline TRgb Strong()		{ return Pick(0x2A3650, 0xF4F6FA); }
+	inline TRgb Dim()			{ return Pick(0x8A96A8, 0x8494AA); }
+	inline TRgb Accent()		{ return Pick(0x9C3958, 0xE5809F); }
+	inline TRgb Panel()			{ return Pick(0xFBFCFE, 0x2A3242); }
+	inline TRgb PanelEdge()		{ return Pick(0x8396B0, 0x62728A); }
+	inline TRgb Stripe()		{ return Pick(0xE4EAF2, 0x232B39); }
 
 	// a key event: is it the selection key (centre)?
 	inline TBool IsSelect(TUint aCode)	{ return aCode == EKeyDevice3 || aCode == EKeyOK || aCode == EKeyEnter; }
@@ -75,7 +99,7 @@ namespace FpUi
 	// the highlight of a list row: the skin's light pink with its maroon-pink edge
 	inline void Highlight(CWindowGc& aGc, const TRect& aRect)
 		{
-		Gradient(aGc, aRect, KRgbWhite, Selection());
+		Gradient(aGc, aRect, Pick(0xFFFFFF, 0x6E3550), Selection());
 		aGc.SetBrushStyle(CGraphicsContext::ENullBrush);
 		aGc.SetPenColor(SelectionEdge());
 		aGc.DrawRoundRect(aRect, TSize(4, 4));
@@ -84,10 +108,21 @@ namespace FpUi
 	// a popup panel (menus, dialogs): light, with a grey-blue edge
 	inline void PopupPanel(CWindowGc& aGc, const TRect& aRect)
 		{
-		Gradient(aGc, aRect, Panel(), TRgb(0xE8, 0xEE, 0xF5));
+		Gradient(aGc, aRect, Panel(), Pick(0xE8EEF5, 0x202837));
 		aGc.SetBrushStyle(CGraphicsContext::ENullBrush);
 		aGc.SetPenColor(PanelEdge());
 		aGc.DrawRoundRect(aRect, TSize(6, 6));
+		}
+
+	// the side text starts on: 1 (right) when the device's language is Hebrew, else -1 (left); for FpUi::Text's aAlign
+	inline TInt Leading()	{ return Hebrew() ? 1 : -1; }
+	// does aText hold right-to-left letters (Hebrew, Arabic)
+	inline TBool HasRtl(const TDesC& aText)
+		{
+		for (TInt i = 0; i < aText.Length(); ++i)
+			if (aText[i] >= 0x0590 && aText[i] <= 0x08FF)
+				return ETrue;
+		return EFalse;
 		}
 
 	// text in a band: aAlign -1 left, 0 centre, 1 right
@@ -189,15 +224,15 @@ namespace FpUi
 			const TDesC& aLeft, const TDesC& aRight, const TDesC& aMiddle = KNullDesC)
 		{
 		const TInt h = LineHeight(aFont);
-		Gradient(aGc, aRect, TRgb(0xF6, 0xF8, 0xFB), TRgb(0xD5, 0xDF, 0xEB));
+		Gradient(aGc, aRect, Pick(0xF6F8FB, 0x222A39), Pick(0xD5DFEB, 0x131820));
 		const TRect title(aRect.iTl, TSize(aRect.Width(), h));
-		Gradient(aGc, title, Band(), TRgb(0xE6, 0xEC, 0xF3));
-		aGc.SetPenColor(TRgb(0xB7, 0xC4, 0xD4));
+		Gradient(aGc, title, Band(), Pick(0xE6ECF3, 0x1F2633));
+		aGc.SetPenColor(Pick(0xB7C4D4, 0x3C475A));
 		aGc.DrawLine(TPoint(title.iTl.iX, title.iBr.iY - 1), TPoint(title.iBr.iX, title.iBr.iY - 1));
-		Text(aGc, aFont, title, aTitle, -1, TitleText());
+		Text(aGc, aFont, title, aTitle, Hebrew() ? 1 : -1, TitleText());	// a Hebrew title on the right, as Avkon's
 		const TRect soft(TPoint(aRect.iTl.iX, aRect.iBr.iY - h), aRect.iBr);
-		Gradient(aGc, soft, TRgb(0xED, 0xF1, 0xF6), TRgb(0xCA, 0xD5, 0xE3));
-		aGc.SetPenColor(TRgb(0xA9, 0xB7, 0xC9));
+		Gradient(aGc, soft, Pick(0xEDF1F6, 0x283041), Pick(0xCAD5E3, 0x161B25));
+		aGc.SetPenColor(Pick(0xA9B7C9, 0x3C475A));
 		aGc.DrawLine(soft.iTl, TPoint(soft.iBr.iX, soft.iTl.iY));
 		Text(aGc, aFont, soft, aLeft, -1, Text());
 		Text(aGc, aFont, soft, aMiddle, 0, Text());

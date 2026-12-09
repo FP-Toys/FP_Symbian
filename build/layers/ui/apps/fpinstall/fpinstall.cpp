@@ -40,6 +40,7 @@
 #include <badesca.h>
 #include <avkon.hrh>
 #include "fpjinstall.h"
+#include "../common/fptext.h"	// FPTXT: the texts in Hebrew with the device language Hebrew
 
 namespace
 {
@@ -229,7 +230,7 @@ private:
 		{
 		iDialog = CAknGlobalProgressDialog::NewL();
 		TBuf<96> prompt;
-		prompt.Format(_L("Installing %S"), &aName);
+		prompt.Format(FPTXT("Installing %S", "מתקין את %S"), &aName);
 		iDialog->ShowProgressDialogL(iStatus, prompt, 0, Max(iTotal, 1));
 		if (CompletedAtOnce(iStatus))
 			{
@@ -316,7 +317,7 @@ public:
 		User::LeaveIfError(iSis.Read(0, uids, 16));
 		if (uids.Length() < 16 || U32(uids.Ptr()) != KSisUid1)
 			{
-			iWhy = _L("not a Symbian 9 package");
+			iWhy = FPTXT("not a Symbian 9 package", "זו לא חבילת Symbian 9");
 			User::Leave(KErrNotSupported);
 			}
 		// SISContents: [checksums], the compressed controller, the data
@@ -388,9 +389,9 @@ private:
 		CleanupStack::PushL(query);
 		CDesCArrayFlat* items = new (ELeave) CDesCArrayFlat(2);
 		CleanupStack::PushL(items);
-		items->AppendL(_L("Phone memory (C:)"));
-		items->AppendL(_L("Memory card (E:)"));
-		TRAP_IGNORE(query->SetHeadingL(_L("Install to")));
+		items->AppendL(FPTXT("Phone memory (C:)", "זיכרון הטלפון (C:)"));
+		items->AppendL(FPTXT("Memory card (E:)", "כרטיס זיכרון (E:)"));
+		TRAP_IGNORE(query->SetHeadingL(FPTXT("Install to", "התקן אל")));
 		TRequestStatus status;
 		TRAP(r, query->ShowListQueryL(items, status, 0));
 		if (r != KErrNone)
@@ -408,7 +409,7 @@ private:
 			return 'E';
 		if (status.Int() != 0)
 			{
-			iWhy = _L("cancelled");
+			iWhy = FPTXT("cancelled", "בוטל");
 			User::Leave(KErrCancel);
 			}
 		return 'C';
@@ -731,7 +732,7 @@ private:
 			}
 		if (iProgress.Cancelled())
 			{
-			iWhy = _L("cancelled");
+			iWhy = FPTXT("cancelled", "בוטל");
 			User::Leave(KErrCancel);
 			}
 		Retarget(name);
@@ -915,12 +916,12 @@ TInt RunMidlet(const TDesC& aPackage)
 		}
 	TBuf<160> line;
 	if (err == KErrNone)
-		line.Format(count == 1 ? _L("Installed %S: %d MIDlet on %c:") : _L("Installed %S: %d MIDlets on %c:"),
+		line.Format(count == 1 ? FPTXT("Installed %S: %d MIDlet on %c:", "%S הותקן: %d MIDlet ב-%c:") : FPTXT("Installed %S: %d MIDlets on %c:", "%S הותקן: %d MIDlets ב-%c:"),
 			&name, count, TUint(drive));
 	else if (why.Length())
-		line.Format(_L("Not installed: %S"), &why);
+		line.Format(FPTXT("Not installed: %S", "לא הותקן: %S"), &why);
 	else
-		line.Format(_L("Not installed (error %d)"), err);
+		line.Format(FPTXT("Not installed (error %d)", "לא הותקן (שגיאה %d)"), err);
 	RDebug::Print(_L("fpinstall: %S"), &line);
 	if (err == KErrNone)
 		SyncMidlets();		// the new MIDlets into apparc: the menu's Applications folder shows them
@@ -960,7 +961,7 @@ TInt RunRemove(const TDesC& aFile)
 		fs.Close();
 		RDebug::Print(_L("fpinstall: remove the MIDlet suite %S -> %d"), &suite, r);
 		SyncMidlets();
-		Result(r == KErrNone ? _L("Removed the Java application") : _L("Not removed"));
+		Result(r == KErrNone ? FPTXT("Removed the Java application", "יישום ה-Java הוסר") : FPTXT("Not removed", "לא הוסר"));
 		return r;
 		}
 	TBuf<64> name;
@@ -1043,12 +1044,12 @@ TInt RunRemove(const TDesC& aFile)
 	if (found)
 		{
 		if (!name.Length())
-			name = _L("the package");
-		line.Format(_L("Removed %S: %d files"), &name, removed);
+			name = FPTXT("the package", "החבילה");
+		line.Format(FPTXT("Removed %S: %d files", "%S הוסר: %d קבצים"), &name, removed);
 		}
 	else
 		{
-		line = _L("Not removed: not installed by this phone's installer");
+		line = FPTXT("Not removed: not installed by this phone's installer", "לא הוסר: לא הותקן על ידי המתקין של הטלפון");
 		err = KErrNotFound;
 		}
 	RDebug::Print(_L("fpinstall: %S"), &line);
@@ -1082,12 +1083,12 @@ TInt Run()
 	TRAPD(err, installer->InstallL(package));
 	TBuf<160> line;
 	if (err == KErrNone)
-		line.Format(_L("Installed %S: %d files on %c:"), &installer->Name(), installer->Files(),
+		line.Format(FPTXT("Installed %S: %d files on %c:", "%S הותקן: %d קבצים ב-%c:"), &installer->Name(), installer->Files(),
 			TUint(installer->Drive()));
 	else if (installer->Why().Length())
-		line.Format(_L("Not installed: %S"), &installer->Why());
+		line.Format(FPTXT("Not installed: %S", "לא הותקן: %S"), &installer->Why());
 	else
-		line.Format(_L("Not installed (error %d) after %d files"), err, installer->Files());
+		line.Format(FPTXT("Not installed (error %d) after %d files", "לא הותקן (שגיאה %d) אחרי %d קבצים"), err, installer->Files());
 	RDebug::Print(_L("fpinstall: %S"), &line);
 	Result(line);
 	delete installer;

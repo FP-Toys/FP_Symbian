@@ -1,0 +1,25 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpgsplugin.mmp -- FP_Symbian's own Settings plug-ins (fpgsplugin.cpp says which and why)
+#include <platform_paths.hrh>
+TARGET          fpgsplugin.dll
+TARGETTYPE      PLUGIN
+UID             0x10009D8D 0xE0FB0084
+CAPABILITY      CAP_ECOM_PLUGIN
+VENDORID        0
+SOURCEPATH      .
+SOURCE          fpgsplugin.cpp
+USERINCLUDE     .
+USERINCLUDE     ../common
+APP_LAYER_SYSTEMINCLUDE
+MW_LAYER_SYSTEMINCLUDE
+SYSTEMINCLUDE   /epoc32/include/ecom
+START RESOURCE  fpgsplugin_reg.rss
+TARGET          fpgsplugin.rsc
+END
+START RESOURCE  fpgsplugin.rss
+HEADER
+TARGETPATH      \resource\apps
+END
+LIBRARY         euser.lib ecom.lib cone.lib eikcore.lib avkon.lib bafl.lib commonengine.lib eikdlg.lib
+LIBRARY         gsframework.lib gsecomplugin.lib efsrv.lib aknskinsrv.lib centralrepository.lib eikcoctl.lib
+LIBRARY         ws32.lib  // RWsSession::SetDefaultFadingParameters (dark mode; without it a stub, EUSRNIMP, 2026-12-07)

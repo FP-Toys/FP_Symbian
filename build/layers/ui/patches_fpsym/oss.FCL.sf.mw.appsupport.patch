@@ -70,3 +70,484 @@
  	if (ret != KErrNone)
  		{
  		// There was an error during restore, so update the list asynchronously.
+--- a/tzservices/tzserver/Client/Source/timezone.cpp
++++ b/tzservices/tzserver/Client/Source/timezone.cpp
+@@ -25,6 +25,39 @@
+ #include <s32mem.h>
+ #include <vtzrules.h>
+ #include <tzupdate.h>
++// FP_Symbian (2026-12-08): without the time zone server (Connect below returns no session) the client answers by
++// itself, for S60's Calendar (its agenda model converts every entry's times and asks for the zone's rules): one zone,
++// the server's own "Unknown/Zone", whose only rule is the system's UTC offset (bootui and fptime set it from the
++// computer and the phone), no daylight saving, no user-defined zones and no localization
++const TUint32 KFpNoServerTzId = 0x0ffffff0;	// the server's KUnknownTZId
++_LIT8(KFpNoServerTzName, "Unknown/Zone");
++
++static TInt FpNoServerOffset()	// minutes
++	{
++	return User::UTCOffset().Int() / 60;
++	}
++
++static CTzRules* FpNoServerRulesL()
++	{
++	const TInt offset = FpNoServerOffset();
++	CTzRules* rules = CTzRules::NewL(0, 9999);
++	CleanupStack::PushL(rules);
++	TTimeWithReference from;
++	TTimeWithReference to(TTimeWithReference::Max());
++	TTzRule rule(from, to, offset, offset, EJanuary, ETzFixedDate, 0, 0, ETzWallTimeReference, 0);
++	rules->AddRuleL(rule);
++	rules->SetInitialStdTimeOffset(offset);
++	CleanupStack::Pop(rules);
++	return rules;
++	}
++
++static CTzId* FpNoServerIdL()
++	{
++	CTzId* id = CTzId::NewL(KFpNoServerTzName);
++	id->SetId(KFpNoServerTzId);
++	return id;
++	}
++
+ #include "tzruleholder.h"
+ #include "OstTraceDefinitions.h"
+ #ifdef OST_TRACE_COMPILER_IN_USE
+@@ -101,6 +134,10 @@ ETzUtcTimeReference to generate from UTC, ETzWallTimeReference to generate from
+ */
+ EXPORT_C CTzRules* RTz::GetTimeZoneRulesL(const TTime& aStartTime, const TTime& aEndTime, TTzTimeReference aTimeRef) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return FpNoServerRulesL();
++		}
+     OstTraceDefExt5( OST_TRACE_CATEGORY_DEBUG,TRACE_FLOW_PARAM, RTZ_GETTIMEZONERULESL_ENTRY, "RTz::GetTimeZoneRulesL Entry;Startdate:Year=%d;Month=%d;Day=%d;Hour=%d;Min=%d", aStartTime.DateTime().Year(), aStartTime.DateTime().Month(), aStartTime.DateTime().Day(), aStartTime.DateTime().Hour(), aStartTime.DateTime().Minute() );
+     OstTraceDefExt5( OST_TRACE_CATEGORY_DEBUG,TRACE_FLOW_PARAM, RTZ_GETTIMEZONERULESL_ENTRY_PARAM, "Parameters cont..;Sec=%d;End date:Year=%d;month=%d;Day=%d;Hour=%d", aStartTime.DateTime().Second(), aEndTime.DateTime().Year(), aEndTime.DateTime().Month(), aEndTime.DateTime().Day(), aEndTime.DateTime().Hour() );
+     OstTraceDefExt3(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, RTZ_GETTIMEZONERULESL_ENTRY_PARAM2, "parameters  cont..;Min=%d;Sec=%d;aTimeRef=%u", aEndTime.DateTime().Minute(), aEndTime.DateTime().Second(), aTimeRef );
+@@ -152,6 +189,10 @@ ETzUtcTimeReference to generate from UTC, ETzWallTimeReference to generate from
+ */
+ EXPORT_C CTzRules* RTz::GetTimeZoneRulesL(const CTzId& aZone, const TTime& aStartTime, const TTime& aEndTime, TTzTimeReference aTimeRef) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return FpNoServerRulesL();
++		}
+     OstTraceDef1(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, RTZ_GETTIMEZONERULESL_ENTRY_OVERLOADED, "RTz::GetTimeZoneRulesL Entry;Time zone numerid id=%u", aZone.TimeZoneNumericID() );
+     OstTraceDefExt5(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, RTZ_GETTIMEZONERULESL_ENTRY_Overload_PARAM, "Parameters cont..Startdate:Year=%d;Month=%d;Day=%d;Hour=%d;Min=%d", aStartTime.DateTime().Year(), aStartTime.DateTime().Month(), aStartTime.DateTime().Day(), aStartTime.DateTime().Hour(), aStartTime.DateTime().Minute());
+     OstTraceDefExt5(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, RTZ_GETTIMEZONERULESL_Entry_OVERLOAD_PARAM, "Parameters cont..;Sec=%d;End date:Year=%d;month=%d;Day=%d;Hour=%d", aStartTime.DateTime().Second(), aEndTime.DateTime().Year(), aEndTime.DateTime().Month(), aEndTime.DateTime().Day(), aEndTime.DateTime().Hour());
+@@ -207,18 +248,33 @@ EXPORT_C CTzRules* RTz::GetTimeZoneRulesL(const CTzId& aZone, const TTime& aStar
+ // Server
+ void RTz::RegisterTzChangeNotifier(TRequestStatus& aStatus) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		TRequestStatus* status = &aStatus;
++		User::RequestComplete(status, KErrNotReady);
++		return;
++		}
+ 	SendReceive(CTzServer::ERegisterTimeChangeNotifier, aStatus);
+ 	}
+ 
+ // Cancels a previous request for notification of time zone changes
+ TInt RTz::CancelRequestForNotice() const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return KErrNone;
++		}
+ 	return (SendReceive(CTzServer::ECancelRequestforNotice));
+ 	}
+ 
+ // Converts time between UTC and Local for the current selected system time zone
+ void RTz::doConvertL(TTime& aTime, TTzTimeReference aTimerRef) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		aTime += TTimeIntervalMinutes(aTimerRef == ETzUtcTimeReference ? FpNoServerOffset() : -FpNoServerOffset());
++		return;
++		}
+ 
+ 	TPckg<TTime> timeBuffer(aTime);
+ 	TPckg<TTime> timeInBuffer(aTime);
+@@ -238,6 +294,11 @@ void RTz::doConvertL(const CTzId& aZone,
+ 								TTime& aTime,
+ 								TTzTimeReference aTimerRef) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		aTime += TTimeIntervalMinutes(aTimerRef == ETzUtcTimeReference ? FpNoServerOffset() : -FpNoServerOffset());
++		return;
++		}
+ 	// prepare out zoneid buffer
+ 	CBufFlat* outBuffer = CBufFlat::NewL(KMaxTimeZoneIdSize);
+ 	CleanupStack::PushL(outBuffer);
+@@ -447,6 +508,14 @@ corresponding to the the time zone IDs in aTzNumericIds.
+ */
+ EXPORT_C void RTz::GetOffsetsForTimeZoneIdsL(const RArray<TInt>& aTzNumericIds, RArray<TInt>& aOffsets) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		for (TInt i = 0; i < aTzNumericIds.Count(); ++i)
++			{
++			aOffsets.AppendL(FpNoServerOffset());
++			}
++		return;
++		}
+     OstTraceDef0(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, DUP1_RTZ_GETOFFSETSFORTIMEZONEIDSL_ENTRY, "RTz::GetOffsetsForTimeZoneIdsL Entry" );
+     
+ 	TInt count 			= aTzNumericIds.Count();
+@@ -505,6 +574,10 @@ Retrieves the time zone ID for the current system time zone.
+ */
+ EXPORT_C CTzId* RTz::GetTimeZoneIdL() const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return FpNoServerIdL();
++		}
+     
+ 	CBufFlat* inBuffer = CBufFlat::NewL(KMaxTimeZoneIdSize);
+ 	CleanupStack::PushL(inBuffer);
+@@ -536,6 +609,10 @@ supplied time zone ID.
+ */
+ EXPORT_C void RTz::SetTimeZoneL(CTzId& aZone) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		User::Leave(KErrNotSupported);
++		}
+     
+ 	CBufFlat* outBuffer = CBufFlat::NewL(KMaxTimeZoneIdSize);
+ 	CleanupStack::PushL(outBuffer);
+@@ -585,6 +662,10 @@ Tells if daylight savings are applied at the specified zone at the current time
+ */	
+ EXPORT_C TBool RTz::IsDaylightSavingOnL(CTzId& aZone) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return EFalse;
++		}
+     
+ 	// prepare out zoneid buffer
+ 	CBufFlat* outBuffer = CBufFlat::NewL(KMaxTimeZoneIdSize);
+@@ -616,6 +697,10 @@ Tells if daylight savings are applied at the specified zone at a specified time
+ */	
+ EXPORT_C TBool RTz::IsDaylightSavingOnL(CTzId& aZone, const TTime& aUTCTime) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return EFalse;
++		}
+     
+ 	// prepare out zoneid buffer
+ 	CBufFlat* outBuffer = CBufFlat::NewL(KMaxTimeZoneIdSize);
+@@ -660,6 +745,10 @@ time should be updated whenever a DST event occurs.
+ */
+ EXPORT_C void RTz::SetAutoUpdateBehaviorL(TTzAutoDSTUpdateModes aUpdateEnabled)
+     {
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return;
++		}
+     // Create the message arguments, setting slot zero to the configuration value.
+ 	TIpcArgs args(aUpdateEnabled);
+ 	
+@@ -675,6 +764,10 @@ Retrieves the daylight saving auto-update functionality.
+ */
+ EXPORT_C TInt RTz::AutoUpdateSettingL()
+     {
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return ETZAutoDSTUpdateOff;
++		}
+     TPckgBuf<TInt> package;
+ 	TIpcArgs args(&package);
+ 	OstTraceDef0(OST_TRACE_CATEGORY_DEBUG, SEND_RECEIVE, RTZ_AUTOUPDATESETTINGL, "RTz::AutoUpdateSettingL, CTzServer::EAutoUpdate" );
+@@ -702,6 +795,10 @@ converting the given local time to UTC.
+ */
+ EXPORT_C TInt RTz::SetHomeTime(const TTime& aLocalTime) const
+     {
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return User::SetHomeTime(aLocalTime);
++		}
+ 	TPckg<TTime>   timeBuffer(aLocalTime);
+ 
+ 	TIpcArgs args(&timeBuffer);
+@@ -718,6 +815,10 @@ This function should only be called from TimeZoneLocalization.
+ */
+ EXPORT_C void RTz::NotifyHomeTimeZoneChangedL(const NTzUpdate::TTimeZoneChange& aChange) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return;
++		}
+ 	TIpcArgs args(aChange.iNewTimeZoneId, aChange.iOldTimeZoneId);
+ 	
+ 	// Send the message.
+@@ -775,6 +876,11 @@ the time zone server is started.
+ */
+ EXPORT_C void RTz::SetUnknownZoneTimeL(const TTime& aUTCTime, const TInt aUTCOffset, TBool aPersistInCenRep)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		User::LeaveIfError(User::SetUTCTimeAndOffset(aUTCTime, TTimeIntervalSeconds(aUTCOffset * 60)));
++		return;
++		}
+ 	TPckg<TTime> utcTime(aUTCTime);   
+ 	TPckg<TInt>  utcOffset(aUTCOffset);
+ 	TPckg<TBool> persist(aPersistInCenRep);
+@@ -794,6 +900,10 @@ returned array will contain no elements.
+ */
+ EXPORT_C void RTz::LocalizationReadCitiesL(RPointerArray<CTzLocalizedCityRecord>& aCities)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return;
++		}
+     OstTraceDef0(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, DUP4_RTZ_LOCALIZATIONREADCITIESL_ENTRY, "RTz::LocalizationReadCitiesL Entry" );
+     
+ 	TInt resultSize = 0;
+@@ -834,6 +944,10 @@ If the database is empty the returned array will contain no elements.
+ */
+ EXPORT_C void RTz::LocalizationReadCitiesL(RPointerArray<CTzLocalizedCityRecord>& aCities, TInt aTimeZoneId)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return;
++		}
+     OstTraceDef1(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, RTZ_LOCALIZATIONREADCITIESL_ENTRY, "RTz::LocalizationReadCitiesL Entry;aTimeZoneId=%d", aTimeZoneId );
+     
+ 	TInt resultSize = 0;
+@@ -873,6 +987,10 @@ If the database is empty the returned array will contain no elements.
+ */
+ EXPORT_C void RTz::LocalizationReadCitiesInGroupL(RPointerArray<CTzLocalizedCityRecord>& aCities, TUint8 aGroupId)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return;
++		}
+     OstTraceDefExt1( OST_TRACE_CATEGORY_DEBUG,TRACE_FLOW_PARAM, RTZ_LOCALIZATIONREADCITIESINGROUPL_ENTRY, "RTz::LocalizationReadCitiesInGroupL Entry;aGroupId=%hhu", aGroupId );
+     
+ 	TInt resultSize = 0;
+@@ -913,6 +1031,10 @@ The calling function takes ownership of the returned zone
+ */
+ EXPORT_C CTzLocalizedTimeZoneRecord* RTz::LocalizationReadFrequentlyUsedZoneL(TInt aFrequentlyUsedZone)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		User::Leave(KErrNotFound);
++		}
+     OstTraceDef1(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, RTZ_LOCALIZATIONREADFREQUENTLYUSEDZONEL_ENTRY, "RTz::LocalizationReadFrequentlyUsedZoneL Entry;aFrequentlyUsedZone=%d", aFrequentlyUsedZone );
+     
+ 	TInt resultSize = 0;
+@@ -954,6 +1076,10 @@ set using a city then the default city for the time zone will be returned instea
+ */
+ EXPORT_C CTzLocalizedCityRecord* RTz::LocalizationReadCachedTimeZoneCityL(TInt aFrequentlyUsedZone)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		User::Leave(KErrNotFound);
++		}
+     OstTraceDef1(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, DUP2_RTZ_LOCALIZATIONREADCACHEDTIMEZONECITYL_ENTRY, "RTz::LocalizationReadCachedTimeZoneCityL Entry;aFrequentlyUsedZone=%d", aFrequentlyUsedZone );
+     
+ 	TInt resultSize = 0;
+@@ -988,11 +1114,19 @@ EXPORT_C CTzLocalizedCityRecord* RTz::LocalizationReadCachedTimeZoneCityL(TInt a
+ 
+ EXPORT_C void RTz::LocalizationCloseDbL()
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return;
++		}
+ 	User::LeaveIfError(SendReceive(CTzServer::ELocalizationCloseDb));
+ 	}
+ 
+ EXPORT_C void RTz::LocalizationOpenDbL()
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return;
++		}
+ 	User::LeaveIfError(SendReceive(CTzServer::ELocalizationOpenDb));
+ 	}
+ 
+@@ -1010,6 +1144,10 @@ case sensitive. Cities in different time zones can have the same name.
+ */
+ EXPORT_C void RTz::LocalizationWriteCityL(const TDesC& aCityName, TInt aCityTzId, TUint8 aCityGroupId, TUint aCityResourceId)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		User::Leave(KErrNotSupported);
++		}
+ 	if (aCityTzId > 0xFFFF)
+ 		{
+ 		// This is a mess, although most of the API allows for 32 bit tz ids some of them
+@@ -1037,6 +1175,10 @@ Name checking is case sensitive.
+ */
+ EXPORT_C void RTz::LocalizationDeleteCityL(const TDesC& aCityName, TInt aCityTzId)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		User::Leave(KErrNotSupported);
++		}
+ 	if (aCityTzId > 0xFFFF)
+ 		{
+ 		// This is a mess, although most of the API allows for 32 bit tz ids some of them
+@@ -1070,6 +1212,10 @@ database.
+ EXPORT_C void RTz::LocalizationWriteFrequentlyUsedZoneL(const CTzLocalizedTimeZoneRecord& aTimeZone,
+ 	const CTzLocalizedCityRecord& aCity, TInt aFrequentlyUsedZone)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		User::Leave(KErrNotSupported);
++		}
+     OstTraceDef1(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, DUP1_RTZ_LOCALIZATIONWRITEFREQUENTLYUSEDZONEL_ENTRY, "RTz::LocalizationWriteFrequentlyUsedZoneL Entry;aFrequentlyUsedZone=%d", aFrequentlyUsedZone );
+     
+ 	TInt bufferSize = aTimeZone.ExternalizeSize() + aCity.ExternalizeSize() + sizeof(TInt32);
+@@ -1099,6 +1245,10 @@ EXPORT_C void RTz::LocalizationWriteFrequentlyUsedZoneL(const CTzLocalizedTimeZo
+ EXPORT_C void RTz::LocalizationWriteAllFrequentlyUsedZonesL(const RPointerArray<CTzLocalizedTimeZoneRecord>& aTimeZones,
+ 		const RPointerArray<CTzLocalizedCityRecord>& aCities)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		User::Leave(KErrNotSupported);
++		}
+     OstTraceDef0(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, RTZ_LOCALIZATIONWRITEALLFREQUENTLYUSEDZONESL_ENTRY, "RTz::LocalizationWriteAllFrequentlyUsedZonesL Entry" );
+     
+ 	TInt bufferSize = CTzLocalizedTimeZoneRecord::ExternalizeSize(aTimeZones);
+@@ -1129,6 +1279,10 @@ Called by the installation observer plugin to signal the start of an (un)install
+ */
+ EXPORT_C void RTz::SwiObsBeginL()
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return;
++		}
+ 	User::LeaveIfError(SendReceive(CTzServer::ESwiObsBegin));
+ 	}
+ 
+@@ -1142,6 +1296,10 @@ the resource files have been changed.
+ */
+ EXPORT_C void RTz::SwiObsFileChangedL(TSWIObserverFilterIndex aType)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return;
++		}
+ 	TIpcArgs args(aType);
+ 	User::LeaveIfError(SendReceive(CTzServer::ESwiObsFileChanged, args));
+ 	}
+@@ -1153,6 +1311,10 @@ Called by the installation observer plugin to signal the end of an (un)install l
+ */
+ EXPORT_C void RTz::SwiObsEndL()
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return;
++		}
+ 	User::LeaveIfError(SendReceive(CTzServer::ESwiObsEnd));
+ 	}
+ 
+@@ -1162,6 +1324,10 @@ EXPORT_C void RTz::SwiObsEndL()
+ // Returns ETrue if caching was enabled, EFalse if caching was already enabled.
+ TBool RTz::StartCachingL()
+     {
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return EFalse;
++		}
+     if (!iRulesHolder)
+         {
+         iRulesHolder = CTzRuleHolder::NewL( *this );
+@@ -1179,6 +1345,13 @@ TBool RTz::StartCachingL()
+ //
+ TUint16 RTz::CurrentCachedTzId()
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		// not the zone's 0x0ffffff0: the Calendar's agenda model keeps this id in 15 bits and its top bit marks a
++		// floating time (agmcalendartime.cpp, KTzIdFloating), so every fixed time read back as floating, two hours
++		// early. One id per UTC offset, so that a changed offset is a changed zone to the model's cached offsets
++		return static_cast<TUint16>(0x4000 + FpNoServerOffset() / 15 + 64);
++		}
+ 	if (iRulesHolder) 
+ 	    {
+ 	    return iRulesHolder->CurrentTzId();
+@@ -1195,6 +1368,10 @@ TUint16 RTz::CurrentCachedTzId()
+ 
+ CTzId* RTz::CreateUserTimeZoneL(const CTzRules& aTzUserRules, const CTzUserNames& aTzUserNames)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		User::Leave(KErrNotSupported);
++		}
+     OstTraceDef0(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, RTZ_CREATEUSERTIMEZONEL_ENTRY, "RTz::CreateUserTimeZoneL Entry" );
+     
+ 	TInt size = aTzUserNames.SizeOfObject() + aTzUserRules.SizeOfObject();
+@@ -1222,6 +1399,10 @@ CTzId* RTz::CreateUserTimeZoneL(const CTzRules& aTzUserRules, const CTzUserNames
+ 
+ CTzUserNames* RTz::GetUserTimeZoneNamesL(const CTzId& aTzId) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		User::Leave(KErrNotFound);
++		}
+     OstTraceDef1(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, RTZ_GETUSERTIMEZONENAMESL_ENTRY, "RTz::GetUserTimeZoneNamesL Entry ;Time zone id=%u", aTzId.TimeZoneNumericID());
+     
+ 	TInt nameSize = 0;
+@@ -1255,6 +1436,10 @@ CTzUserNames* RTz::GetUserTimeZoneNamesL(const CTzId& aTzId) const
+ 	
+ void RTz::UpdateUserTimeZoneL(const CTzId& aTzId, const CTzRules& aTzUserRules, const CTzUserNames& aTzUserNames)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		User::Leave(KErrNotSupported);
++		}
+     OstTraceDef1(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, RTZ_UPDATEUSERTIMEZONEL_ENTRY, "RTz::UpdateUserTimeZoneL Entry;Time zone id=%u", aTzId.TimeZoneNumericID());
+     
+ 	TInt size = aTzUserNames.SizeOfObject() + aTzUserRules.SizeOfObject();
+@@ -1283,12 +1468,20 @@ void RTz::UpdateUserTimeZoneL(const CTzId& aTzId, const CTzRules& aTzUserRules,
+ 	
+ void RTz::DeleteUserTimeZoneL(const CTzId& aTzId)
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		User::Leave(KErrNotSupported);
++		}
+ 	TIpcArgs args(aTzId.TimeZoneNumericID());
+ 	User::LeaveIfError(SendReceive(CTzServer::EDeleteUserTimeZone, args));
+ 	}
+ 	
+ void RTz::GetUserTimeZoneIdsL(RPointerArray<CTzId>& aTzIds) const
+ 	{
++	if (!Handle())				// FP_Symbian: no time zone server (above)
++		{
++		return;
++		}
+     OstTraceDef0(OST_TRACE_CATEGORY_DEBUG, TRACE_FLOW_PARAM, RTZ_GETUSERTIMEZONEIDSL_ENTRY, "RTz::GetUserTimeZoneIdsL Entry" );
+     
+ 	TInt idsSize = 0;
+--- a/commonappservices/alarmserver/Server/Source/ASSrvAlarmQueue.cpp
++++ b/commonappservices/alarmserver/Server/Source/ASSrvAlarmQueue.cpp
+@@ -96,7 +96,10 @@ void CASSrvAlarmQueue::ConstructL()
+ 	iASSrvDSTChange = CASSrvDSTChange::NewL(*this);
+ 
+ #ifdef SYMBIAN_SYSTEM_STATE_MANAGEMENT
+-	User::LeaveIfError(iSsmRtcAdaptation.Connect());
++	// FP_Symbian (2026-12-08): no system state manager, so no RTC adaptation server to set wake-up alarms with:
++	// the alarm server ran without it (it left KErrNotFound here and exited, and the Calendar server, which
++	// connects to it, with it). Alarms still expire while the phone is on; UpdateRTC skips the RTC
++	iSsmRtcAdaptation.Connect();
+ 	// Notify the listeners of 'KWakeupAlarmPubSubKey' key that the alarm queue is yet  to be internalized 
+ 	// by Alarm Server on its start-up at the device boot time.
+ 	RProperty::Define(KAlarmServerPubSubCategory, KWakeupAlarmPubSubKey, RProperty::EInt, KReadPolicy, KWritePolicy);
+@@ -610,6 +613,10 @@ void CASSrvAlarmQueue::UpdateRTC()
+ 	{
+ 	// We always call UnsetWakeupAlarm even if we are going to call SetWakeupAlarm later because the RTC
+ 	// adaptation plug-in requires UnsetWakeupAlarm to be called before any call to SetWakeupAlarm.
++	if (!iSsmRtcAdaptation.Handle())		// FP_Symbian: no RTC adaptation (ConstructL)
++		{
++		return;
++		}
+ 	TRequestStatus status;
+ 	iSsmRtcAdaptation.UnsetWakeupAlarm(status);
+ 	User::WaitForRequest(status);

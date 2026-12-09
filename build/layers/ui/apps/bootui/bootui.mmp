@@ -19,3 +19,4 @@ SYSTEMINCLUDE   ../../oss.FCL.sf.mw.appsupport/appfw/apparchitecture/inc
 SYSTEMINCLUDE   ../../oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/light/inc
 SYSTEMINCLUDE   ../../oss.FCL.sf.os.cellularsrv/telephonyserver/etelserverandcore/INC
 LIBRARY         euser.lib efsrv.lib domaincli.lib akncapserverclient.lib etel.lib apgrfx.lib hwrmlightclient.lib ws32.lib apparc.lib
+LIBRARY         centralrepository.lib hal.lib

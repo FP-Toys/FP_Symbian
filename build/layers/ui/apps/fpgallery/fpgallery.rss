@@ -1,0 +1,60 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpgallery.rss -- the Gallery's resources, as an S60 application has them (2026-12-09, the user: our applications
+// should look like S60's): EIK_APP_INFO (the status pane, Options/Exit), the Options menu and the texts (fpi18n.py
+// makes the Hebrew fpgallery.r57 from i18n/hebrew.xlsx)
+NAME FPGL
+
+#include <eikon.rh>
+#include <avkon.rh>
+#include <avkon.rsg>
+#include <avkon.hrh>
+#include "fpgallery.hrh"
+
+RESOURCE RSS_SIGNATURE { }
+
+RESOURCE TBUF { buf = "fpgallery"; }
+
+RESOURCE EIK_APP_INFO
+	{
+	menubar = r_fpgallery_menubar;
+	cba = R_AVKON_SOFTKEYS_OPTIONS_EXIT;
+	}
+
+RESOURCE MENU_BAR r_fpgallery_menubar
+	{
+	titles = { MENU_TITLE { menu_pane = r_fpgallery_menu; } };
+	}
+
+// one menu for the list and a picture: DynInitMenuPaneL hides what the current screen has not
+RESOURCE MENU_PANE r_fpgallery_menu
+	{
+	items =
+		{
+		MENU_ITEM { command = EFpGalCmdOpen; txt = "Open"; },
+		MENU_ITEM { command = EFpGalCmdNext; txt = "Next picture"; },
+		MENU_ITEM { command = EFpGalCmdPrevious; txt = "Previous picture"; },
+		MENU_ITEM { command = EFpGalCmdWallpaper; txt = "Set as wallpaper"; },
+		MENU_ITEM { command = EFpGalCmdDefaultWallpaper; txt = "Default wallpaper"; },
+		MENU_ITEM { command = EFpGalCmdRefresh; txt = "Refresh"; },
+		MENU_ITEM { command = EAknCmdExit; txt = "Exit"; }
+		};
+	}
+
+// TFpGalleryString, in order. %N: a number
+RESOURCE ARRAY r_fpgallery_strings
+	{
+	items =
+		{
+		LBUF { txt = "Gallery"; },
+		LBUF { txt = "Searching for pictures..."; },
+		LBUF { txt = "No pictures found"; },
+		LBUF { txt = "Opening..."; },
+		LBUF { txt = "Not enough memory for this picture"; },
+		LBUF { txt = "Cannot open this picture (%N)"; },
+		LBUF { txt = "Set as the wallpaper"; },
+		LBUF { txt = "The wallpaper was not set"; },
+		LBUF { txt = "The default wallpaper is back"; },
+		LBUF { txt = "Not changed"; },
+		LBUF { txt = "%N kB"; }
+		};
+	}

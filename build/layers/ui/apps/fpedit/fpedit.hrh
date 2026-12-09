@@ -1,0 +1,38 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpedit.hrh -- the text editor's (fpedit) menu commands and strings, shared by fpedit.rss and fpedit.cpp
+#ifndef FPEDIT_HRH
+#define FPEDIT_HRH
+
+enum TFpEditCommand
+	{
+	EFpEditCmdFind = 0x6300,
+	EFpEditCmdFindNext,
+	EFpEditCmdSave,
+	EFpEditCmdSaveAs,
+	EFpEditCmdOpen,
+	EFpEditCmdNew,
+	EFpEditCmdDetails,
+	EFpEditCmdExit		// not EAknCmdExit: CAknAppUi turns that into the app shutter's EEikCmdExit, with no question
+	};
+
+// the strings of r_fpedit_strings, in order
+enum TFpEditString
+	{
+	EFpEditStrUntitled,
+	EFpEditStrFind,
+	EFpEditStrSaveAs,
+	EFpEditStrCannotOpen,
+	EFpEditStrTooBig,
+	EFpEditStrDetails,
+	EFpEditStrNotFound,
+	EFpEditStrSaved,
+	EFpEditStrNotSaved,
+	EFpEditStrSaveChanges,
+	EFpEditStrReplaceFile,
+	EFpEditStrDrives,
+	EFpEditStrNoFiles,
+	EFpEditStrClear,
+	EFpEditStrCount
+	};
+
+#endif

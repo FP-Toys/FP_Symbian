@@ -51,39 +51,6 @@
      __ASSERT_DEBUG( err==KErrNone, Panic( EAknEcsPanicDialLLeft ) );
      if(err != KErrNone)
          {
---- a/uifw/EikStd/coctlsrc/eikcba.cpp
-+++ b/uifw/EikStd/coctlsrc/eikcba.cpp
-@@ -4236,6 +4236,30 @@
-                         iExtension->iRightFrameMask );
-                 }
-             }
-+        else
-+            {
-+            // FP_Symbian (2026-12-03): a keypad phone, and a window server without an alpha channel. The Clear() above
-+            // (a transparent black, for NGA's composition on a touch S^3 phone) left the softkeys under a popup (the
-+            // Options menu's) opaque black, and this branch drew nothing more. The skin's background now, or a light
-+            // band in the default skin's control-pane colours (fpskin.py) when the skin has none for it
-+            gc.SetDrawMode( CGraphicsContext::EDrawModePEN );
-+            if ( !cc || !AknsDrawUtils::Background( skin, cc, this, gc, rect ) )
-+                {
-+                const TRgb top( 0xE9, 0xEE, 0xF5 );
-+                const TRgb bottom( 0xD3, 0xDC, 0xE8 );
-+                const TInt h = rect.Height();
-+                gc.SetBrushStyle( CGraphicsContext::ENullBrush );
-+                gc.SetPenStyle( CGraphicsContext::ESolidPen );
-+                for ( TInt y = 0; y < h; ++y )
-+                    {
-+                    const TInt d = h > 1 ? h - 1 : 1;
-+                    gc.SetPenColor( TRgb( top.Red() + ( bottom.Red() - top.Red() ) * y / d,
-+                        top.Green() + ( bottom.Green() - top.Green() ) * y / d,
-+                        top.Blue() + ( bottom.Blue() - top.Blue() ) * y / d ) );
-+                    gc.DrawLine( TPoint( rect.iTl.iX, rect.iTl.iY + y ), TPoint( rect.iBr.iX, rect.iTl.iY + y ) );
-+                    }
-+                }
-+            }
-         } //ECbaEmbedded
-     else if  ( AknLayoutFlags() & EAknLayoutCbaInControlPane )
-         {
 --- a/uifw/AknGlobalUI/AknCapServer/src/AknFastswapWindowControl.cpp	2026-12-03 13:22:08
 +++ b/uifw/AknGlobalUI/AknCapServer/src/AknFastswapWindowControl.cpp	2026-12-03 13:38:34
 @@ -286,6 +286,12 @@
@@ -313,32 +280,6 @@
  
      if (appUi && appUi->EikSrvBlocked())
          {
---- a/uifw/EikStd/coctlsrc/eikcba.cpp
-+++ b/uifw/EikStd/coctlsrc/eikcba.cpp
-@@ -4379,6 +4379,23 @@
-             }
-         else
-             {
-+            // FP_Symbian (2026-12-04): the light band first, as for an embedded CBA above: a global progress note's
-+            // softkeys (AknCapServer) drew nothing over the transparent black Clear() (its background context laid
-+            // out while the note was hidden), and came out black. The skin's background goes over it when it has one
-+            gc.SetDrawMode( CGraphicsContext::EDrawModePEN );
-+            const TRgb top( 0xE9, 0xEE, 0xF5 );
-+            const TRgb bottom( 0xD3, 0xDC, 0xE8 );
-+            const TInt h = rect.Height();
-+            gc.SetBrushStyle( CGraphicsContext::ENullBrush );
-+            gc.SetPenStyle( CGraphicsContext::ESolidPen );
-+            for ( TInt y = 0; y < h; ++y )
-+                {
-+                const TInt d = h > 1 ? h - 1 : 1;
-+                gc.SetPenColor( TRgb( top.Red() + ( bottom.Red() - top.Red() ) * y / d,
-+                    top.Green() + ( bottom.Green() - top.Green() ) * y / d,
-+                    top.Blue() + ( bottom.Blue() - top.Blue() ) * y / d ) );
-+                gc.DrawLine( TPoint( rect.iTl.iX, rect.iTl.iY + y ), TPoint( rect.iBr.iX, rect.iTl.iY + y ) );
-+                }
-             if ( !AknsDrawUtils::Background( skin, cc, this, gc, rect ) )
-                 {
-                 CEikControlGroup::Draw( aRect );
 --- a/uifw/EikStd/srvuisrc/EIKSRVUI.CPP
 +++ b/uifw/EikStd/srvuisrc/EIKSRVUI.CPP
 @@ -16,6 +16,8 @@
@@ -487,3 +428,239 @@
  	}
  
  // RAknKeyLock2
+--- a/uifw/EikStd/coctlsrc/eikcba.cpp
++++ b/uifw/EikStd/coctlsrc/eikcba.cpp
+@@ -4236,6 +4236,45 @@
+                         iExtension->iRightFrameMask );
+                 }
+             }
++        else
++            {
++            // FP_Symbian (2026-12-03): a keypad phone, and a window server without an alpha channel. The Clear() above
++            // (a transparent black, for NGA's composition on a touch S^3 phone) left the softkeys under a popup (the
++            // Options menu's) opaque black, and this branch drew nothing more. The skin's background now, or a light
++            // band in the default skin's control-pane colours (fpskin.py) when the skin has none for it
++            gc.SetDrawMode( CGraphicsContext::EDrawModePEN );
++            // 2026-12-07: the skin's background of the control pane (QsnBgAreaControl, as under every screen; dark in
++            // the dark skin), before the light band. Neither the CBA's context nor QsnBgAreaControlPopup: both said
++            // they had drawn, and the bar under Options stayed black (the phone and the emulator)
++            TBool drawn = EFalse;
++            if ( !drawn )
++                {
++                CAknsBasicBackgroundControlContext* popupCc = NULL;
++                TRAP_IGNORE( popupCc = CAknsBasicBackgroundControlContext::NewL(
++                    KAknsIIDQsnBgAreaControl, rect, EFalse ) );
++                if ( popupCc )
++                    {
++                    drawn = AknsDrawUtils::Background( skin, popupCc, NULL, gc, rect );
++                    delete popupCc;
++                    }
++                }
++            if ( !drawn )
++                {
++                const TRgb top( 0xE9, 0xEE, 0xF5 );
++                const TRgb bottom( 0xD3, 0xDC, 0xE8 );
++                const TInt h = rect.Height();
++                gc.SetBrushStyle( CGraphicsContext::ENullBrush );
++                gc.SetPenStyle( CGraphicsContext::ESolidPen );
++                for ( TInt y = 0; y < h; ++y )
++                    {
++                    const TInt d = h > 1 ? h - 1 : 1;
++                    gc.SetPenColor( TRgb( top.Red() + ( bottom.Red() - top.Red() ) * y / d,
++                        top.Green() + ( bottom.Green() - top.Green() ) * y / d,
++                        top.Blue() + ( bottom.Blue() - top.Blue() ) * y / d ) );
++                    gc.DrawLine( TPoint( rect.iTl.iX, rect.iTl.iY + y ), TPoint( rect.iBr.iX, rect.iTl.iY + y ) );
++                    }
++                }
++            }
+         } //ECbaEmbedded
+     else if  ( AknLayoutFlags() & EAknLayoutCbaInControlPane )
+         {
+@@ -4355,6 +4393,23 @@
+             }
+         else
+             {
++            // FP_Symbian (2026-12-04): the light band first, as for an embedded CBA above: a global progress note's
++            // softkeys (AknCapServer) drew nothing over the transparent black Clear() (its background context laid
++            // out while the note was hidden), and came out black. The skin's background goes over it when it has one
++            gc.SetDrawMode( CGraphicsContext::EDrawModePEN );
++            const TRgb top( 0xE9, 0xEE, 0xF5 );
++            const TRgb bottom( 0xD3, 0xDC, 0xE8 );
++            const TInt h = rect.Height();
++            gc.SetBrushStyle( CGraphicsContext::ENullBrush );
++            gc.SetPenStyle( CGraphicsContext::ESolidPen );
++            for ( TInt y = 0; y < h; ++y )
++                {
++                const TInt d = h > 1 ? h - 1 : 1;
++                gc.SetPenColor( TRgb( top.Red() + ( bottom.Red() - top.Red() ) * y / d,
++                    top.Green() + ( bottom.Green() - top.Green() ) * y / d,
++                    top.Blue() + ( bottom.Blue() - top.Blue() ) * y / d ) );
++                gc.DrawLine( TPoint( rect.iTl.iX, rect.iTl.iY + y ), TPoint( rect.iBr.iX, rect.iTl.iY + y ) );
++                }
+             if ( !AknsDrawUtils::Background( skin, cc, this, gc, rect ) )
+                 {
+                 CEikControlGroup::Draw( aRect );
+--- a/applicationinterworkingfw/ServiceHandler/src/AiwEcomMonitor.cpp
++++ b/applicationinterworkingfw/ServiceHandler/src/AiwEcomMonitor.cpp
+@@ -100,7 +100,11 @@
+     params.SetDataType(dataType);
+     params.SetWildcardMatch(dataType.Find(KAiwMimeTypeAll) != KErrNotFound);
+     
+-    iEcomSession.ListImplementationsL(aItem->ServiceClass(), params, resolvUid, aResult);
++    // FP_Symbian (2026-12-07): ECom's own resolver, not AIW's (in servicehandler.dll, which the ECom server would
++    // load into itself): with it the call never returned, and every application that attaches an AIW menu stopped
++    // in its start-up (S60's Calculator and Notepad, the emulator). This build has no AIW provider to resolve
++    (void)resolvUid;
++    iEcomSession.ListImplementationsL(aItem->ServiceClass(), params, aResult);
+     }
+ 
+ 
+--- a/uifw/AknGlobalUI/AknCapServer/src/AknFastswapWindowControl.cpp
++++ b/uifw/AknGlobalUI/AknCapServer/src/AknFastswapWindowControl.cpp
+@@ -1434,6 +1434,9 @@ void CAknFastSwapWindowControl::ProcessCommandL(TInt aCommandId)
+         case EAknSoftkeySelect:
+             HandleListBoxEventL( iGrid, EEventEnterKeyPressed );
+             break;
++        case EAknSoftkeyClose:  // FP_Symbian: the left soft key closes the application chosen, as the clear key
++            TryCloseApplicationL( iGrid->CurrentDataIndex() );
++            break;
+         case EAknCapServerCmdOpen: 
+             SetHiddenFlag();
+             SwitchToApplicationL( iGrid->CurrentDataIndex() );
+@@ -1827,7 +1830,9 @@ void CAknFastSwapWindowControl::CreateCbaL()
+     iCba = CEikButtonGroupContainer::NewL(
+         CEikButtonGroupContainer::ECba,
+         CEikButtonGroupContainer::EHorizontal,
+-        this, R_AVKON_SOFTKEYS_SELECT_CANCEL__SELECT);
++        // FP_Symbian (2026-12-07): Close / Cancel, and Select in the middle: the Nokia 215 has no clear key, the only
++        // way to close an application from this list (EKeyBackspace below)
++        this, R_FPSYM_FSW_SOFTKEYS);
+         
+     iCba->MakeVisible( EFalse );
+     iCba->SetBoundingRect( screenRect );
+--- a/uifw/EikStd/srvuisrc/EIKSRVUI.RSS
++++ b/uifw/EikStd/srvuisrc/EIKSRVUI.RSS
+@@ -198,4 +198,16 @@ RESOURCE DIALOG r_eikserv_notifier_dialog2
+         };
+     }
+ 
++// FP_Symbian (2026-12-07): Active applications' soft keys: Close the one chosen, Cancel, and Select (the middle
++// key) to go to it. At the end of the file: the resources before it keep their ids
++RESOURCE CBA r_fpsym_fsw_softkeys
++    {
++    buttons =
++        {
++        CBA_BUTTON { id = EAknSoftkeyClose; txt = text_softkey_close; },
++        CBA_BUTTON { id = EAknSoftkeyCancel; txt = text_softkey_cancel; },
++        CBA_BUTTON { id = EAknSoftkeySelect; txt = text_softkey_select; }
++        };
++    }
++
+ // End of file
+--- a/uifw/AknGlobalUI/OldStyleNotif/Src/AknSystemPopup.cpp
++++ b/uifw/AknGlobalUI/OldStyleNotif/Src/AknSystemPopup.cpp
+@@ -331,6 +331,18 @@ TKeyResponse CAknGlobalNoteDialog::OfferKeyEventL(const TKeyEvent& aKeyEvent,TEv
+         return EKeyWasNotConsumed;
+         }
+ 
++    // FP_Symbian (2026-12-08): an alarm (Calendar's, AlarmUI) is stopped with the middle key, and no other key acts
++    // on it. Its soft keys are not shown in this build (the screen's own stayed below it), so the only key that does
++    // something is the one the user presses to say "seen". The wake-up query keeps its own keys
++    if (iIsAlarm && !iIsAlarmWakeup)
++        {
++        if (aType == EEventKey && aKeyEvent.iCode == EKeyOK && aKeyEvent.iRepeats == 0)
++            {
++            TryExitL(EAlertStop);
++            }
++        return EKeyWasConsumed;
++        }
++
+     // Don't consume send key for displaying the dialer view,
+     // only for soft notification.
+     if (aKeyEvent.iScanCode == EStdKeyYes && iIsSoftNotification)
+--- a/uifw/AknGlobalUI/OldStyleNotif/Src/AknSystemPopup.cpp
++++ b/uifw/AknGlobalUI/OldStyleNotif/Src/AknSystemPopup.cpp
+@@ -162,6 +162,13 @@ TBool CAknGlobalNoteDialog::OkToExitL(TInt aButtonId)
+             bgc.MakeCommandVisible( EAlertSnooze, ETrue );
+             }
+             
++        // FP_Symbian (2026-12-08, the user: the middle key confirms the alarm): the middle key ("Open") stops the
++        // alarm and closes the note, as the left key ("Stop") does: Open kept the note and opened Calendar's alarm
++        // viewer, which needs the context framework this build has not
++        if ( aButtonId == EAlertOpen )
++            {
++            aButtonId = EAlertStop;
++            }
+         if ( aButtonId == EAlertOpen )
+             {
+             if ( iSoftkeys == R_ALERT_SOFTKEYS_STOP_SILENT__OPEN ||
+--- a/uifw/AknGlobalUI/OldStyleNotif/Src/AknSystemPopup.cpp
++++ b/uifw/AknGlobalUI/OldStyleNotif/Src/AknSystemPopup.cpp
+@@ -134,6 +134,27 @@
+             return EFalse;
+             }
+ 
++        // FP_Symbian (2026-12-09, the emulator: the left soft key closed a Calendar alarm):
++        // the alarm's soft keys are not shown in this build (the screen's own labels stay below the note), and the
++        // user's rule is that only the middle key acts on an alarm, stopping it. OfferKeyEventL swallows the other
++        // keys, but the soft keys reach the note's CBA first and come here as its commands. A command that comes from
++        // a key is let through only from the middle key (EStdKeyDevice3, or Enter), and is then "Stop". Commands that
++        // come from no key (the note's own timeout, the alarm server) are not touched. The wake-up alarm keeps its keys
++        if ( !iIsAlarmWakeup )
++            {
++            const TWsEvent& event = iCoeEnv->LastEvent();
++            const TInt type = event.Type();
++            if ( type == EEventKey || type == EEventKeyDown || type == EEventKeyUp )
++                {
++                const TInt scan = event.Key()->iScanCode;
++                if ( scan != EStdKeyDevice3 && scan != EStdKeyEnter )
++                    {
++                    return EFalse;
++                    }
++                aButtonId = EAlertStop;
++                }
++            }
++
+         CEikButtonGroupContainer& bgc = ButtonGroupContainer();
+ 
+         if ( aButtonId == EAlertSilence )
+--- a/uifw/AknGlobalUI/AknCapServer/src/AknFastswapWindowControl.cpp	2026-12-09 07:35:17
++++ b/uifw/AknGlobalUI/AknCapServer/src/AknFastswapWindowControl.cpp	2026-12-09 07:35:17
+@@ -1549,7 +1549,16 @@
+         KTopToBottom, numberOfGridColumns, NumberOfVisibleRows(), IconSize() );
+     iGrid->SetObserver( this );
+     // FP_Symbian (2026-12-03): the text of an empty list (no application open)
+-    iGrid->SetEmptyGridTextL( _L("No open applications") );
++    // FP_Symbian (2026-12-09): in Hebrew when the device language is Hebrew (the source is UTF-8; -fshort-wchar
++    // makes the L"" literal UTF-16)
++    if ( User::Language() == ELangHebrew )
++        {
++        iGrid->SetEmptyGridTextL( TPtrC( (const TText*)L"אין יישומים פתוחים" ) );
++        }
++    else
++        {
++        iGrid->SetEmptyGridTextL( _L("No open applications") );
++        }
+     
+     // CAknGrid creates a window owning scroll bar. This causes flickering of
+     // the scroll bar when fast swap window is opened. Create a non window
+--- a/uifw/EikStd/coctlsrc/EIKMENUB.CPP
++++ b/uifw/EikStd/coctlsrc/EIKMENUB.CPP
+@@ -939,11 +939,17 @@
+         return;
+         }
+ 
++    // FP_Symbian (2026-12-09, the phone: the Calendar's Options menu still flickered): the screen behind a menu is
++    // not faded. The fade (the whole screen, the status pane included) made every menu open and close a redraw of
++    // all of it, and on the phone the faded picture reached the LCD before the menu was drawn over it (the Calendar
++    // builds its menu slowly): the screen dimmed, then the menu came, and the reverse on closing
++#if 0
+     if (!(iMenuFlags&EBackgroundFaded))
+         {
+         iExt->FadeBehindPopup(ETrue);
+         iMenuFlags |= EBackgroundFaded;
+         }
++#endif
+ 
+     iMenuCba->SetBoundingRect(TRect(TPoint(0,0), screenSize));
+ 

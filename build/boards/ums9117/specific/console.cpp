@@ -25,9 +25,9 @@
 // Since v0.4 the console does not draw while running: ums_console_init puts the boot splash on the screen
 // (splash.h, tools/mksplash.ps1), and the lines only go to the USB log and to the kept rows.
 //
-// When the OS's framebuffer driver (lcd.cpp) comes up it takes the screen (ums_console_handover): the same memory
-// becomes the window server's 16-bit screen, refreshed by lcd.cpp's timer through ums_lcd_frame. The console then
-// only keeps its text (and sends it over USB); a halt takes the screen back to show the pages.
+// When the OS's framebuffer driver (lcd.cpp) comes up it takes the screen (ums_console_handover): the LCD then
+// shows lcd.cpp's buffers, which its timer sends through ums_lcd_frame (since 2026-12-08 not this framebuffer, which
+// stays the console's). The console then only keeps its text (and sends it over USB); a halt takes the screen back to show the pages.
 
 #include "ums9117_priv.h"
 
@@ -98,7 +98,8 @@ static void WaitFrame()
 	FrameBusy = EFalse;
 	}
 
-static void StartFrame()
+// aBase: the physical address the LCDC reads the frame from (the console's framebuffer, or one of lcd.cpp's)
+static void StartFrame(TPhysAddr aBase)
 	{
 	SpiIdle();
 	// page reset: command 0x2C (Memory Write) on an 8-bit channel
@@ -121,7 +122,7 @@ static void StartFrame()
 	Spi(0x58) = (Spi(0x58) & ~0xFFFFu) | 0x2C00;
 	Spi(0x64) |= 2;
 	// LCDC: our framebuffer, start
-	Lcdc(0x024) = KHwFbPhys >> 2;
+	Lcdc(0x024) = aBase >> 2;
 	Lcdc(0x110) |= 1;
 	Lcdc(0x000) |= 8;
 	FrameBusy = ETrue;
@@ -133,13 +134,15 @@ static void Refresh()
 	if (Handover)
 		return;
 	WaitFrame();
-	StartFrame();
+	StartFrame(KHwFbPhys);
 	WaitFrame();							// bounded
 	}
 
-// lcd.cpp's periodic refresh (timer ISR or any context): if the last frame is done, start the next; never waits
-// for the LCD. Interrupts off only while programming the controllers. Returns whether a frame was started.
-extern "C" TBool ums_lcd_frame()
+// lcd.cpp's periodic refresh (timer ISR or any context): if the last frame is done, start the next, from aBase;
+// never waits for the LCD. Interrupts off only while programming the controllers. Returns whether a frame was
+// started. lcd.cpp's buffers are uncached (normal, buffered): the barrier makes the last writes to them reach the
+// memory before the LCDC starts reading.
+extern "C" TBool ums_lcd_frame(TPhysAddr aBase)
 	{
 	TInt irq = NKern::DisableAllInterrupts();
 	if (Handover && FrameBusy)
@@ -157,9 +160,19 @@ extern "C" TBool ums_lcd_frame()
 		NKern::RestoreInterrupts(irq);
 		return EFalse;
 		}
-	StartFrame();
+	asm volatile("mcr p15, 0, %0, c7, c10, 4" : : "r" (0) : "memory");	// DSB (drain write buffer on ARMv5)
+	StartFrame(aBase);
 	NKern::RestoreInterrupts(irq);
 	return ETrue;
+	}
+
+// lcd.cpp: whether the LCDC is still sending the last frame (2026-12-08). Interrupts off only for the check
+extern "C" TBool ums_lcd_busy()
+	{
+	TInt irq = NKern::DisableAllInterrupts();
+	const TBool busy = Handover && FrameBusy && !(Lcdc(0x11C) & 1);
+	NKern::RestoreInterrupts(irq);
+	return busy;
 	}
 
 // lcd.cpp: from now on the screen is the OS's

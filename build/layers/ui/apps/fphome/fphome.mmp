@@ -5,7 +5,7 @@ TARGET          fphome.exe
 TARGETTYPE      exe
 UID             0x100039CE 0xE0FB0015
 VENDORID        0
-CAPABILITY      None
+CAPABILITY      WriteDeviceData
 EPOCSTACKSIZE   0x5000
 SOURCEPATH      .
 SOURCE          fphome.cpp

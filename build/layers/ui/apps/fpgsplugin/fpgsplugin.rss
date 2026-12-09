@@ -1,0 +1,279 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fpgsplugin.rss -- the resources of FP_Symbian's Settings plug-ins: their folder views (as GS's own folders, with our
+// own menu and GS's soft keys), titles and captions, and the queries the rows open
+NAME FPGS
+
+#include <eikon.rh>
+#include <avkon.rh>
+#include <avkon.rsg>
+#include <avkon.hrh>
+#include <eikcore.rsg>
+#include <eikon.rsg>
+#include <gsapp.rsg>
+#include <gscommon.hrh>
+#include "fpgsplugin.hrh"
+
+RESOURCE RSS_SIGNATURE { }
+
+// the folders' Options: Change (GS's EGSCmdAppChange, which a folder sends to the selected row) and Exit, as GS's own
+// r_gs_menubar_change_exit (gscommonresources.rss: not included here, its headers clashed with ours in this build)
+RESOURCE MENU_BAR r_fpgs_menubar
+	{
+	titles = { MENU_TITLE { menu_pane = r_fpgs_menu; } };
+	}
+
+RESOURCE MENU_PANE r_fpgs_menu
+	{
+	items =
+		{
+		MENU_ITEM { command = EGSCmdAppChange; txt = "Change"; flags = EEikMenuItemAction; },
+		MENU_ITEM { command = EAknCmdExit; txt = "Exit"; }
+		};
+	}
+
+// --- Date and time
+RESOURCE AVKON_VIEW r_fpgs_folder_view
+	{
+	menubar = r_fpgs_menubar;
+	cba = R_GS_SOFTKEYS_OPTIONS_BACK_CHANGE;
+	}
+
+RESOURCE TITLE_PANE r_fpgs_datetime_title { txt = "Date and time"; }
+RESOURCE TBUF r_fpgs_datetime_caption { buf = "Date and time"; }
+RESOURCE TBUF r_fpgs_time_caption { buf = "Time"; }
+RESOURCE TBUF r_fpgs_date_caption { buf = "Date"; }
+RESOURCE TBUF r_fpgs_timeformat_caption { buf = "Time format"; }
+RESOURCE TBUF r_fpgs_timeformat_24 { buf = "24-hour"; }
+RESOURCE TBUF r_fpgs_timeformat_12 { buf = "12-hour"; }
+
+RESOURCE DIALOG r_fpgs_time_query
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_DATA_QUERY
+				{
+				layout = ETimeLayout;
+				label = "Time:";
+				control = TIME_EDITOR
+					{
+					minTime = TIME { second = 0; minute = 0; hour = 0; };
+					maxTime = TIME { second = 59; minute = 59; hour = 23; };
+					flags = EEikTimeWithoutSecondsField;
+					};
+				};
+			}
+		};
+	}
+
+RESOURCE DIALOG r_fpgs_date_query
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_DATA_QUERY
+				{
+				layout = EDateLayout;
+				label = "Date:";
+				control = DATE_EDITOR
+					{
+					minDate = DATE { year = 2000; };
+					maxDate = DATE { year = 2099; month = 11; day = 30; };
+					flags = 0;
+					};
+				};
+			}
+		};
+	}
+
+RESOURCE AVKON_LIST_QUERY r_fpgs_timeformat_query
+	{
+	flags = EGeneralQueryFlags;
+	softkeys = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		AVKON_LIST_QUERY_DLG_LINE
+			{
+			control = AVKON_LIST_QUERY_CONTROL
+				{
+				listtype = EAknCtSinglePopupMenuListBox;
+				listbox = AVKON_LIST_QUERY_LIST
+					{
+					array_id = r_fpgs_timeformat_items;
+					};
+				heading = "Time format";
+				};
+			}
+		};
+	}
+
+RESOURCE ARRAY r_fpgs_timeformat_items
+	{
+	items =
+		{
+		LBUF { txt = "24-hour"; },
+		LBUF { txt = "12-hour"; }
+		};
+	}
+
+// --- Security
+RESOURCE TITLE_PANE r_fpgs_security_title { txt = "Security"; }
+RESOURCE TBUF r_fpgs_security_caption { buf = "Security"; }
+RESOURCE TBUF r_fpgs_autolock_caption { buf = "Automatic keypad lock"; }
+RESOURCE TBUF r_fpgs_lockcode_caption { buf = "Lock code"; }
+RESOURCE TBUF r_fpgs_changecode_caption { buf = "Change lock code"; }
+RESOURCE TBUF r_fpgs_off { buf = "Off"; }
+RESOURCE TBUF r_fpgs_on { buf = "On"; }
+RESOURCE TBUF r_fpgs_seconds { buf = "%N seconds"; }
+RESOURCE TBUF r_fpgs_minutes { buf = "%N min"; }
+RESOURCE TBUF r_fpgs_code_new { buf = "New lock code:"; }
+RESOURCE TBUF r_fpgs_code_again { buf = "Lock code again:"; }
+RESOURCE TBUF r_fpgs_code_current { buf = "Current lock code:"; }
+RESOURCE TBUF r_fpgs_code_mismatch { buf = "Codes do not match"; }
+RESOURCE TBUF r_fpgs_code_wrong { buf = "Wrong code"; }
+RESOURCE TBUF r_fpgs_code_short { buf = "At least 4 digits"; }
+RESOURCE TBUF r_fpgs_code_changed { buf = "Lock code changed"; }
+
+RESOURCE AVKON_LIST_QUERY r_fpgs_autolock_query
+	{
+	flags = EGeneralQueryFlags;
+	softkeys = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		AVKON_LIST_QUERY_DLG_LINE
+			{
+			control = AVKON_LIST_QUERY_CONTROL
+				{
+				listtype = EAknCtSinglePopupMenuListBox;
+				listbox = AVKON_LIST_QUERY_LIST { array_id = r_fpgs_autolock_items; };
+				heading = "Automatic keypad lock";
+				};
+			}
+		};
+	}
+
+RESOURCE ARRAY r_fpgs_autolock_items
+	{
+	items =
+		{
+		LBUF { txt = "Off"; },
+		LBUF { txt = "30 seconds"; },
+		LBUF { txt = "1 min"; },
+		LBUF { txt = "2 min"; },
+		LBUF { txt = "5 min"; }
+		};
+	}
+
+RESOURCE AVKON_LIST_QUERY r_fpgs_onoff_query
+	{
+	flags = EGeneralQueryFlags;
+	softkeys = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		AVKON_LIST_QUERY_DLG_LINE
+			{
+			control = AVKON_LIST_QUERY_CONTROL
+				{
+				listtype = EAknCtSinglePopupMenuListBox;
+				listbox = AVKON_LIST_QUERY_LIST { array_id = r_fpgs_onoff_items; };
+				heading = "Lock code";
+				};
+			}
+		};
+	}
+
+RESOURCE ARRAY r_fpgs_onoff_items
+	{
+	items =
+		{
+		LBUF { txt = "Off"; },
+		LBUF { txt = "On"; }
+		};
+	}
+
+// a lock code: digits only, shown as stars (the label set by the code: new, again, current)
+RESOURCE DIALOG r_fpgs_code_query
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_DATA_QUERY
+				{
+				layout = EPinLayout;
+				label = "";
+				control = NUMSECRETED { num_code_chars = 8; };
+				};
+			}
+		};
+	}
+
+// --- Display
+RESOURCE TITLE_PANE r_fpgs_display_title { txt = "Display"; }
+RESOURCE TBUF r_fpgs_display_caption { buf = "Display"; }
+RESOURCE TBUF r_fpgs_dark_caption { buf = "Dark mode"; }
+RESOURCE TBUF r_fpgs_brightness_caption { buf = "Brightness"; }
+RESOURCE TBUF r_fpgs_brightness_default { buf = "As started"; }
+RESOURCE TBUF r_fpgs_percent { buf = "%N %"; }
+
+RESOURCE AVKON_LIST_QUERY r_fpgs_brightness_query
+	{
+	flags = EGeneralQueryFlags;
+	softkeys = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		AVKON_LIST_QUERY_DLG_LINE
+			{
+			control = AVKON_LIST_QUERY_CONTROL
+				{
+				listtype = EAknCtSinglePopupMenuListBox;
+				listbox = AVKON_LIST_QUERY_LIST { array_id = r_fpgs_brightness_items; };
+				heading = "Brightness";
+				};
+			}
+		};
+	}
+
+RESOURCE ARRAY r_fpgs_brightness_items
+	{
+	items =
+		{
+		LBUF { txt = "20 %"; },
+		LBUF { txt = "40 %"; },
+		LBUF { txt = "60 %"; },
+		LBUF { txt = "80 %"; },
+		LBUF { txt = "100 %"; }
+		};
+	}
+
+RESOURCE AVKON_LIST_QUERY r_fpgs_dark_query
+	{
+	flags = EGeneralQueryFlags;
+	softkeys = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		AVKON_LIST_QUERY_DLG_LINE
+			{
+			control = AVKON_LIST_QUERY_CONTROL
+				{
+				listtype = EAknCtSinglePopupMenuListBox;
+				listbox = AVKON_LIST_QUERY_LIST { array_id = r_fpgs_onoff_items; };
+				heading = "Dark mode";
+				};
+			}
+		};
+	}

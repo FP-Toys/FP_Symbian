@@ -1,0 +1,2 @@
+// FP_Symbian (2026-12-08): the help contexts of S60 mail (csxhelp/mail.hlp.hrh, made from the help project). Calendar
+// includes it and uses none of its contexts; this build has no help application

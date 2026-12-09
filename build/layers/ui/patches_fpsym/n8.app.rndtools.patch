@@ -1,0 +1,513 @@
+--- a/rndtools/perfmon/data/perfmon_reg.rss
++++ b/rndtools/perfmon/data/perfmon_reg.rss
+@@ -31,5 +31,6 @@
+     app_file = "PerfMon";
+     localisable_resource_file = APP_RESOURCE_DIR"\\PerfMon";
+     localisable_resource_id = R_PERFMON_LOCALISABLE_APP_INFO;
+-    group_name = "RnD Tools";    
++    // FP_Symbian (2026-12-06): no group_name: the Symbian^3 menu made the group a folder of its own, which it did
++    // not show; without it the application is in Applications    
+     }
+--- a/rndtools/screengrabber/data/screengrabber_reg.rss
++++ b/rndtools/screengrabber/data/screengrabber_reg.rss
+@@ -32,5 +32,6 @@
+     app_file = "ScreenGrabber";
+     localisable_resource_file = APP_RESOURCE_DIR"\\ScreenGrabber";
+     localisable_resource_id = R_SCREENGRABBER_LOCALISABLE_APP_INFO;
+-    group_name = "RnD Tools";    
++    // FP_Symbian (2026-12-06): no group_name: the Symbian^3 menu made the group a folder of its own, which it did
++    // not show; without it the application is in Applications    
+     }
+--- a/rndtools/perfmon/src/perfmon_model.cpp
++++ b/rndtools/perfmon/src/perfmon_model.cpp
+@@ -329,7 +329,10 @@
+         
+     // create a thread for CPU load monitoring
+     User::LeaveIfError(iCPULoadThread.Create(_L("PerfMonCPULoad"), CPULoadNOPThread, 0x1000, 0x1000, 0x100000, &iCPULoadCounter));
+-    iCPULoadThread.SetPriority(EPriorityLess);
++    // FP_Symbian (2026-12-06): the lowest priority there is (kernel priority 1), not "less" than this process: the
++    // NOP loop is always ready, and at EPriorityLess of a foreground process it starved the whole system (the emulator:
++    // no key handled, nothing drawn after the "CPU Time not supported" note)
++    iCPULoadThread.SetPriority(EPriorityAbsoluteVeryLow);
+     iCPULoadThread.Resume();    
+     
+     iCurrentCPUMode = ECPUModeNOPs; // NOPs taken succesfully in use
+--- a/rndtools/screengrabber/src/SGModel.cpp
++++ b/rndtools/screengrabber/src/SGModel.cpp
+@@ -75,10 +75,14 @@
+ 
+ void CScreenGrabberModel::ConstructL()
+ 	{
++    // FP_Symbian (2026-12-06): the environment first: a leave below left it NULL, and the destructor's
++    // CleanTemporaryFilesL then made a CFileMan on iEnv->FsSession(), KERN-EXEC 3 (the emulator)
++    iEnv = CEikonEnv::Static();
+     User::LeaveIfError(iTimer.CreateLocal());
+ 
+     // init audio utility
+-  	iMdaAudioToneUtility = CMdaAudioToneUtility::NewL(*this);
++    // FP_Symbian: optional; this build has no sound, and its NewL leaves (the beep is skipped without it)
++  	TRAP_IGNORE(iMdaAudioToneUtility = CMdaAudioToneUtility::NewL(*this));
+ 
+     iSavedQuery = CSavedQuery::NewL();
+     iVideoFrameArray = new(ELeave) CVideoFrameArray(10000);
+@@ -1435,6 +1439,8 @@
+ 
+ void CScreenGrabberModel::PlayBeepSound()
+     {
++    if (!iMdaAudioToneUtility)  // FP_Symbian: no sound
++        return;
+     TMdaAudioToneUtilityState toneState = iMdaAudioToneUtility->State();
+     
+     if (toneState == EMdaAudioToneUtilityPlaying)
+--- a/rndtools/filebrowser/inc/FBFileUtils.h
++++ b/rndtools/filebrowser/inc/FBFileUtils.h
+@@ -26,7 +26,7 @@
+ #include <badesca.h>
+ #include <coedef.h>
+ #include <AknServerApp.h>
+-#include <msvapi.h>
++// FP_Symbian (2026-12-07): no message server (msvapi.h): the message store commands report "not supported"
+ #include <AknProgressDialog.h> 
+ #include <tz.h>
+ 
+@@ -166,7 +166,7 @@
+ 
+ 
+ 
+-class CFileBrowserFileUtils : public CActive, public MAknServerAppExitObserver, public MMsvSessionObserver, public MProgressDialogCallback 
++class CFileBrowserFileUtils : public CActive, public MAknServerAppExitObserver, public MProgressDialogCallback 
+ 	{
+ private:
+     enum TState // active object states
+@@ -207,8 +207,7 @@
+ private: // from MAknServerAppExitObserver
+     void HandleServerAppExit(TInt aReason);
+ 
+-private: // from MMsvSessionObserver
+-    void HandleSessionEventL(TMsvSessionEvent aEvent, TAny* aArg1, TAny* aArg2, TAny* aArg3);
++// FP_Symbian (2026-12-07): no MMsvSessionObserver
+ 
+ private:  //from MProgressDialogCallback
+     void DialogDismissedL(TInt aButtonId);  
+@@ -236,9 +235,9 @@
+     TInt DoSearchFilesRecursiveL(const TDesC& aFileName, const TDesC& aPath);
+     TInt DoFindFiles(const TDesC& aFileName, const TDesC& aPath);
+     TInt DoFindFilesRecursiveL(const TDesC& aFileName, const TDesC& aPath);
+-    void ReadAttachmentPathsRecursiveL(CMsvSession* aSession, CMsvEntry* aContext, CDesCArray* aAttPaths);
+-    void WriteMessageEntryInfoRecursiveL(CMsvSession* aSession, CMsvEntry* aContext, RFile& aFile, TInt& aLevel);
+-    void DoWriteMessageEntryInfoL(CMsvEntry* aContext, RFile& aFile, TInt aLevel);
++    // FP_Symbian (2026-12-07): ReadAttachmentPathsRecursiveL: no message store
++    // FP_Symbian (2026-12-07): WriteMessageEntryInfoRecursiveL: no message store
++    // FP_Symbian (2026-12-07): DoWriteMessageEntryInfoL: no message store
+     void ConvertCharsToPwd(TDesC& aWord, TDes8& aConverted) const;
+     HBufC8* MessageDigestInHexLC(CMessageDigest* aMD, RFile& aFile);
+     void OpenCommonFileActionQueryL();
+--- a/rndtools/filebrowser/src/FBFileOps.cpp
++++ b/rndtools/filebrowser/src/FBFileOps.cpp
+@@ -70,8 +70,7 @@
+ 
+ CFileBrowserFileOps::~CFileBrowserFileOps()
+ 	{
+-	if (iSBEClient)
+-	    delete iSBEClient;
++	// FP_Symbian (2026-12-07): never made (no backup engine); its type is only declared here
+ 	
+     #ifndef FILEBROWSER_LITE	
+         if (iFileOpClient)
+@@ -129,6 +128,10 @@
+ 
+ TInt CFileBrowserFileOps::ActivateSecureBackUp(conn::TBURPartType aPartType, conn::TBackupIncType aBackupIncType)
+     {
++    // FP_Symbian (2026-12-07): no secure backup engine in this build
++    (void)aPartType; (void)aBackupIncType;
++    return KErrNotSupported;
++#if 0
+     iFileManObserverResult = MFileManObserver::EContinue;
+     // check for invalid parameters
+     if (aPartType == conn::EBURNormal || aBackupIncType == conn::ENoBackup)
+@@ -162,12 +165,16 @@
+         }
+ 
+     return err;
+-    }
++    #endif
++}
+ 
+ // --------------------------------------------------------------------------------------------
+ 
+ TInt CFileBrowserFileOps::DeActivateSecureBackUp()
+     {
++    // FP_Symbian (2026-12-07): no secure backup engine in this build
++    return KErrNotSupported;
++#if 0
+     TInt err(KErrNone);
+     
+     if (!iSBEClient)
+@@ -197,7 +204,8 @@
+     iSecureBackUpActive = EFalse;
+ 
+     return err;
+-    }
++    #endif
++}
+         
+ // --------------------------------------------------------------------------------------------
+ 
+--- a/rndtools/filebrowser/data/filebrowser_reg.rss
++++ b/rndtools/filebrowser/data/filebrowser_reg.rss
+@@ -31,5 +31,6 @@
+     app_file = "FileBrowser";
+     localisable_resource_file = APP_RESOURCE_DIR"\\FileBrowser";
+     localisable_resource_id = R_FILEBROWSER_LOCALISABLE_APP_INFO;
+-    group_name = "RnD Tools";    
++    // FP_Symbian (2026-12-07): no group_name: the Symbian^3 menu made the group a folder of its own, which it did
++    // not show; without it the application is in Applications
+     }
+--- a/rndtools/filebrowser/src/FBFileListView.cpp
++++ b/rndtools/filebrowser/src/FBFileListView.cpp
+@@ -45,9 +45,13 @@
+     BaseConstructL( R_FILEBROWSER_VIEW_FILELIST );
+     iModel = static_cast<CFileBrowserDocument*>(reinterpret_cast<CEikAppUi*>(iEikonEnv->AppUi())->Document())->Model();
+     
++    // FP_Symbian (2026-12-07): no remote control (media keys: volume up and down scroll the list). This build has
++    // no RemCon server, and OpenTargetL never returned: File Browser stopped in its start-up (the emulator)
++    /*
+     iRemConSelector = CRemConInterfaceSelector::NewL();
+     iRemConTarget = CRemConCoreApiTarget::NewL(*iRemConSelector, *this);
+     iRemConSelector->OpenTargetL();
++    */
+     }
+ 
+ // ---------------------------------------------------------
+--- a/rndtools/filebrowser/src/FBFileUtils.cpp
++++ b/rndtools/filebrowser/src/FBFileUtils.cpp
+@@ -54,17 +54,18 @@
+ #include <e32hal.h>
+ #include <pathinfo.h>
+ #include <apgcli.h>
++#include <apaidpartner.h>   // FP_Symbian (2026-12-07): KOpenServiceUid, TApaAppServiceInfo (split headers)
+ #include <apmstd.h>
+ #include <apgtask.h>
+ #include <apacmdln.h>
+ #include <DocumentHandler.h>
+ #include <AknOpenFileService.h>
+-#include <msvapi.h>
+-#include <msvids.h>
+-#include <msvstd.h>
+-#include <msvstore.h>
+-#include <mmsvattachmentmanager.h>
+-#include <cmsvattachment.h>
++// FP_Symbian (2026-12-07): no message server: include <msvapi.h>
++// FP_Symbian (2026-12-07): no message server: include <msvids.h>
++// FP_Symbian (2026-12-07): no message server: include <msvstd.h>
++// FP_Symbian (2026-12-07): no message server: include <msvstore.h>
++// FP_Symbian (2026-12-07): no message server: include <mmsvattachmentmanager.h>
++// FP_Symbian (2026-12-07): no message server: include <cmsvattachment.h>
+ #include <hash.h>
+ #include <connect/sbeclient.h>
+ #include <e32property.h>
+@@ -109,13 +110,21 @@
+ 	{
+ 	}
+ 
++// FP_Symbian (2026-12-07): a file time in local time, by the UTC offset (no time zone server)
++static TInt FpLocalTime(TTime& aTime)
++    {
++    aTime += User::UTCOffset();
++    return KErrNone;
++    }
++
+ // --------------------------------------------------------------------------------------------
+ 
+ void CFileBrowserFileUtils::ConstructL()
+ 	{
+     User::LeaveIfError(iTimer.CreateLocal());
+     User::LeaveIfError(iFs.Connect());
+-    User::LeaveIfError(iTz.Connect());
++    // FP_Symbian (2026-12-07): no time zone server in this build (RTz::Connect never returned): the UTC offset
++    // instead (FpLocalTime)
+     
+     iState = EIdle;
+     iListingMode = ENormalEntries;
+@@ -945,7 +954,7 @@
+                 
+                 // append entry date
+                 TTime entryModified = fileEntry.iEntry.iModified;
+-                if ( iTz.ConvertToLocalTime( entryModified ) == KErrNone )
++                if ( FpLocalTime( entryModified ) == KErrNone )
+                     {
+                     entryModified = fileEntry.iEntry.iModified;
+                     }
+@@ -1051,7 +1060,9 @@
+         {
+         #ifndef __SERIES60_30__
+             #ifndef __SERIES60_31__
+-                User::LeaveIfError(iFs.DriveList(driveList, KDriveAttAll));
++                // FP_Symbian (2026-12-07): the plain list: with KDriveAttAll the file server never answered
++                // (no network or remote drives here)
++                User::LeaveIfError(iFs.DriveList(driveList));
+             #endif
+         #else    
+             User::LeaveIfError(iFs.DriveList(driveList));
+@@ -1108,9 +1119,8 @@
+                 // get real size of the ROM drive
+                 if (mediaType == EMediaRom)
+                     {
+-                    TMemoryInfoV1Buf ramMemory;
+-                    UserHal::MemoryInfo(ramMemory);
+-                    driveEntry.iVolumeInfo.iSize = ramMemory().iTotalRomInBytes;
++                    // FP_Symbian (2026-12-07): the volume's own size; UserHal::MemoryInfo never returned in this
++                    // kernel (File Browser stopped at drive Z:, the emulator)
+                     }
+                 
+                 // set attribute descripitions
+@@ -2082,7 +2092,7 @@
+             
+             TTime entryModified = entry.iModified;
+             // convert from universal time
+-            if ( iTz.ConvertToLocalTime( entryModified ) == KErrNone )
++            if ( FpLocalTime( entryModified ) == KErrNone )
+                 {
+                 entryModified = entry.iModified;
+                 }
+@@ -2649,7 +2659,7 @@
+         TTime entryModified = fileEntry.iEntry.iModified;
+         
+         // convert from universal time
+-        if ( iTz.ConvertToLocalTime( entryModified ) == KErrNone )
++        if ( FpLocalTime( entryModified ) == KErrNone )
+             {
+             entryModified = fileEntry.iEntry.iModified; // use universal time
+             }
+@@ -3677,226 +3687,19 @@
+ 
+ // --------------------------------------------------------------------------------------------
+ 
+-void CFileBrowserFileUtils::ListMessageAttachmentsL(TInt aType)
++void CFileBrowserFileUtils::ListMessageAttachmentsL(TInt /*aType*/)
+     {
+-    iFileEntryList->Reset();
+-
+-    CMsvSession* session = CMsvSession::OpenSyncL(*this);
+-    CleanupStack::PushL(session);
+-    
+-    CMsvEntry* context = NULL;
+-    
+-    if (aType == EFileBrowserCmdToolsMsgAttachmentsInbox)
+-        context = session->GetEntryL(KMsvGlobalInBoxIndexEntryId);
+-    else if (aType == EFileBrowserCmdToolsMsgAttachmentsDrafts)
+-        context = session->GetEntryL(KMsvDraftEntryId);
+-    else if (aType == EFileBrowserCmdToolsMsgAttachmentsSentItems)
+-        context = session->GetEntryL(KMsvSentEntryId);
+-    else if (aType == EFileBrowserCmdToolsMsgAttachmentsOutbox)
+-        context = session->GetEntryL(KMsvGlobalOutBoxIndexEntryId);
+-    else
+-        User::Panic(_L("MsgAtt.Mode"), 100);
+-    
+-    CleanupStack::PushL(context);
+-    
+-    CDesCArray* attPaths = new(ELeave) CDesCArrayFlat(128);
+-    CleanupStack::PushL(attPaths);
+-    
+-    // read attachment paths
+-    ReadAttachmentPathsRecursiveL(session, context, attPaths);
+-    
+-    // create file entries of the paths
+-    for (TInt i=0; i<attPaths->MdcaCount(); i++)
+-        {
+-        TFileEntry fileEntry;
+-        TEntry entry;
+-        TParse nameParser;
+-        
+-        if (attPaths->MdcaPoint(i).Length() &&
+-            nameParser.SetNoWild(attPaths->MdcaPoint(i), NULL, NULL) == KErrNone &&
+-            iFs.Entry(attPaths->MdcaPoint(i), entry) == KErrNone)
+-            {
+-            TFileEntry fileEntry;
+-            fileEntry.iPath = nameParser.DriveAndPath();
+-            fileEntry.iEntry = entry;
+-            fileEntry.iDirEntries = KErrNotFound;
+-            fileEntry.iIconId = EFixedIconEmpty;
+-
+-            iFileEntryList->AppendL(fileEntry);                
+-            }
+-        }
+-    
+-    CleanupStack::PopAndDestroy(3); //session, context, attPaths
+-            
+-    TInt operations = iFileEntryList->Count();
+-    
+-    if (aType == EFileBrowserCmdToolsMsgAttachmentsInbox)
+-        iListingMode = EMsgAttachmentsInbox;
+-    else if (aType == EFileBrowserCmdToolsMsgAttachmentsDrafts)
+-        iListingMode = EMsgAttachmentsDrafts;
+-    else if (aType == EFileBrowserCmdToolsMsgAttachmentsSentItems)
+-        iListingMode = EMsgAttachmentsSentItems;
+-    else if (aType == EFileBrowserCmdToolsMsgAttachmentsOutbox)
+-        iListingMode = EMsgAttachmentsOutbox;
+-
+-    iModel->FileListContainer()->ListBox()->SetCurrentItemIndex(0);
+-    RefreshViewL();            
+-
+-    _LIT(KMessage, "%d files found");
+-    TFileName noteMsg;
+-    noteMsg.Format(KMessage, operations);
+-    
++    // FP_Symbian (2026-12-07): this build has no message server
+     CAknInformationNote* note = new(ELeave) CAknInformationNote;
+-    note->ExecuteLD(noteMsg);
+-    }
+-
+-// --------------------------------------------------------------------------------------------
+-
+-void CFileBrowserFileUtils::ReadAttachmentPathsRecursiveL(CMsvSession* aSession, CMsvEntry* aContext, CDesCArray* aAttPaths)
+-    {
+-    CMsvEntrySelection* entrySelection = aContext->ChildrenL(); 
+-    CleanupStack::PushL(entrySelection);
+-    
+-    for (TInt i=0; i<entrySelection->Count(); i++)
+-        {
+-        CMsvEntry* entry = aSession->GetEntryL((*entrySelection)[i]);
+-        CleanupStack::PushL(entry);
+-        
+-        CMsvStore* store = NULL;
+-        TRAPD(err, store = entry->ReadStoreL());
+-        
+-        if (err == KErrNone)
+-            {
+-            CleanupStack::PushL(store);
+-
+-            for (TInt j=0; j<store->AttachmentManagerL().AttachmentCount(); j++)
+-                {
+-                CMsvAttachment* attachment = store->AttachmentManagerL().GetAttachmentInfoL(j);
+-                CleanupStack::PushL(attachment);
+-                
+-                aAttPaths->AppendL(attachment->FilePath());
+-                
+-                CleanupStack::PopAndDestroy(); //attachment
+-                }
+-            CleanupStack::PopAndDestroy(); // store
+-            }
+-
+-        // recurse into children
+-        if (entry->Count() > 0)
+-            {
+-            ReadAttachmentPathsRecursiveL(aSession, entry, aAttPaths);
+-            }
+-
+-        CleanupStack::PopAndDestroy(); // entry
+-        }      
++    note->ExecuteLD(_L("Not supported: no messaging"));
+     }
+ 
+ // --------------------------------------------------------------------------------------------
+ 
+ void CFileBrowserFileUtils::WriteMsgStoreWalkL()
+     {
+-    _LIT(KAllAppsFileName, "MsgStoreWalk.txt");
+-    TFileName allAppsPath = PathInfo::PhoneMemoryRootPath();
+-    allAppsPath.Append(KAllAppsFileName);
+-
+-    if (iMsgStoreWalkFile.Replace(iFs, allAppsPath, EFileWrite) == KErrNone)
+-        {
+-        CMsvSession* session = CMsvSession::OpenSyncL(*this);
+-        CleanupStack::PushL(session);
+-        
+-        CMsvEntry* context = session->GetEntryL(KMsvRootIndexEntryId);
+-        CleanupStack::PushL(context);
+-        
+-        iMsgStoreWalkFile.Write(_L8("id  service_id  related_id  type  mtm  date  size  error  biotype  mtmdata1  mtmdata2  mtmdata3  description  details\r\n\r\n"));
+-        
+-        // write details about the root entry
+-        DoWriteMessageEntryInfoL(context, iMsgStoreWalkFile, 0);
+-        
+-        // get and write info recursively
+-        TInt level(1);        
+-        WriteMessageEntryInfoRecursiveL(session, context, iMsgStoreWalkFile, level);
+-
+-        CleanupStack::PopAndDestroy(2); //session, context
+-        
+-        iMsgStoreWalkFile.Flush();
+-        iMsgStoreWalkFile.Close();
+-        
+-        _LIT(KMessage, "Msg. store walk written to %S");
+-        TFileName noteMsg;
+-        noteMsg.Format(KMessage, &allAppsPath);
+-        
+-        CAknConfirmationNote* note = new(ELeave) CAknConfirmationNote();
+-        note->SetTimeout(CAknNoteDialog::ENoTimeout);
+-        note->ExecuteLD(noteMsg);
+-        }
+-    else
+-        {
+-        _LIT(KMessage, "Failed writing to %S");
+-        TFileName noteMsg;
+-        noteMsg.Format(KMessage, &allAppsPath);
+-        
+-        CAknErrorNote* note = new(ELeave) CAknErrorNote();
+-        note->SetTimeout(CAknNoteDialog::ENoTimeout);
+-        note->ExecuteLD(noteMsg);
+-        }    
+-    }
+-
+-// --------------------------------------------------------------------------------------------
+-
+-void CFileBrowserFileUtils::WriteMessageEntryInfoRecursiveL(CMsvSession* aSession, CMsvEntry* aContext, RFile& aFile, TInt& aLevel)
+-    {
+-    CMsvEntrySelection* entrySelection = aContext->ChildrenL(); 
+-    CleanupStack::PushL(entrySelection);
+-    
+-    for (TInt i=0; i<entrySelection->Count(); i++)
+-        {
+-        CMsvEntry* entry = aSession->GetEntryL((*entrySelection)[i]);
+-        CleanupStack::PushL(entry);
+-        
+-        DoWriteMessageEntryInfoL(entry, aFile, aLevel);
+-
+-        // recurse into children
+-        if (entry->Count() > 0)
+-            {
+-            aLevel++;
+-            WriteMessageEntryInfoRecursiveL(aSession, entry, aFile, aLevel);
+-            aLevel--;
+-            }
+-
+-        CleanupStack::PopAndDestroy(); // entry
+-        }      
+-    }
+-
+-// --------------------------------------------------------------------------------------------
+-
+-void CFileBrowserFileUtils::DoWriteMessageEntryInfoL(CMsvEntry* aContext, RFile& aFile, TInt aLevel)
+-    {
+-    TMsvEntry messageEntry = aContext->Entry();
+-    
+-    for (TInt j=0; j<aLevel; j++)
+-        {
+-        aFile.Write(_L8("     "));
+-        }
+-
+-    TBuf8<256> desc;
+-    desc.Copy(messageEntry.iDescription);
+-
+-    TBuf8<256> details;
+-    details.Copy(messageEntry.iDetails);
+-
+-    _LIT8(KLine, "-> %d  %d  %d  %d  %d  %Ld  %d  %d  %d  %d  %d  %d  %S  %S\r\n");
+-    TBuf8<1024> buf;
+-    buf.Format(KLine, messageEntry.Id(), messageEntry.iServiceId, messageEntry.iRelatedId, messageEntry.iType.iUid,
+-        messageEntry.iMtm.iUid, messageEntry.iDate.Int64(), messageEntry.iSize, messageEntry.iError, messageEntry.iBioType,
+-        messageEntry.iMtmData1, messageEntry.iMtmData2, messageEntry.iMtmData3, &desc, &details);
+-
+-    aFile.Write(buf);
+-    }
+-
+-// --------------------------------------------------------------------------------------------
+-
+-void CFileBrowserFileUtils::HandleSessionEventL(TMsvSessionEvent /*aEvent*/, TAny* /*aArg1*/, TAny* /*aArg2*/, TAny* /*aArg3*/)
+-    {
++    CAknInformationNote* note = new(ELeave) CAknInformationNote;
++    note->ExecuteLD(_L("Not supported: no messaging"));
+     }
+ 
+ // --------------------------------------------------------------------------------------------

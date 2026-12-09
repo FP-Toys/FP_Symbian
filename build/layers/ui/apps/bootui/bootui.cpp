@@ -25,6 +25,8 @@
 //                  apparc server-app launch (SetServerRequiredL), so akncapserver opens its
 //                  `<service>_10207218_AppServer`. A plain RProcess start gives it no server
 //                  differentiator: no AppServer, and the first client spawns a 2nd instance.
+//     +language    FP_Symbian (2026-12-07, stage 8): the language Settings > Device language chose, before any
+//                  Avkon process starts (see ApplyLanguage)
 //     +lights      the display backlight on, as SysAp does at startup (CHWRMLight::LightOnL; see DisplayLightOn)
 //     ^            wait for apparc's first app-list scan (before the foreground app; make_phorepoc_rom
 //                  puts one before the last line)
@@ -49,6 +51,8 @@
 #include <w32std.h>
 #include <apgtask.h>
 #include <apgwgnam.h>
+#include <centralrepository.h>
+#include <hal.h>
 
 static void DefineOne(const TDesC8& aSpec)
 	{
@@ -70,6 +74,56 @@ static void DefineOne(const TDesC8& aSpec)
 			r = RProperty::Set(TUid::Uid(cat), key, val);
 		}
 	RDebug::Printf("[bootui] property %08x:%08x = %d -> %d", cat, key, val, r);
+	}
+
+// --- FP_Symbian: the language (docs/ui-roadmap.md, stage 8) ---
+// GS's Device language (GSLangPlugin) only writes its choice (KCRUidCommonEngineKeys/KGSDisplayTxtLang) and asks the
+// starter for a restart; S60's start-up (ssmlangselcmd, not in this build) loads that language's locale at the next
+// boot. This does it: Hebrew (57) loads its locale DLLs (language, Israel's region, collation), which makes it
+// User::Language(), and turns Avkon's layout right to left (KCRUidAvkon/KAknLayoutId: ABRW 1; ELAF 0 otherwise),
+// which every Avkon process reads once, as it starts. No choice (0, Automatic) or English: English, as before
+static const TUid KFpCRUidCommonEngineKeys = { 0x1020503B };
+static const TUint32 KFpGSDisplayTxtLang = 0x00000001;
+static const TUid KFpCRUidAvkon = { 0x101F876E };
+static const TUint32 KFpAknLayoutId = 0x00000001;
+static const TInt KFpLayoutLeftToRight = 0;		// EAknLayoutIdELAF
+static const TInt KFpLayoutRightToLeft = 1;		// EAknLayoutIdABRW
+
+static TInt ChosenLanguageL()
+	{
+	CRepository* repository = CRepository::NewLC(KFpCRUidCommonEngineKeys);
+	TInt language = 0;
+	User::LeaveIfError(repository->Get(KFpGSDisplayTxtLang, language));
+	CleanupStack::PopAndDestroy(repository);
+	return language;
+	}
+
+static void SetLayoutL(TInt aLayout)
+	{
+	CRepository* repository = CRepository::NewLC(KFpCRUidAvkon);
+	User::LeaveIfError(repository->Set(KFpAknLayoutId, aLayout));
+	CleanupStack::PopAndDestroy(repository);
+	}
+
+static void ApplyLanguage()
+	{
+	CTrapCleanup* tc = CTrapCleanup::New();		// bootui's thread has none
+	TInt language = 0;
+	TRAPD(err, language = ChosenLanguageL());
+	RDebug::Printf("[bootui] device language %d (%d)", language, err);
+	const TBool hebrew = err == KErrNone && language == ELangHebrew;
+	if (hebrew)
+		{
+		TExtendedLocale locale;
+		err = locale.LoadLocale(_L("elocl_lan.057"), _L("elocl_reg.376"), _L("elocl_col.057"));
+		if (err == KErrNone)
+			err = locale.SaveSystemSettings();
+		const TInt halErr = HAL::Set(HAL::ELanguageIndex, ELangHebrew);
+		RDebug::Printf("[bootui] Hebrew locale -> %d, HAL -> %d, User::Language %d", err, halErr, User::Language());
+		}
+	TRAP(err, SetLayoutL(hebrew ? KFpLayoutRightToLeft : KFpLayoutLeftToRight));
+	RDebug::Printf("[bootui] Avkon layout %s -> %d", hebrew ? "right to left" : "left to right", err);
+	delete tc;
 	}
 
 static void DomainTransition(const TDesC8& aSpec)
@@ -521,6 +575,8 @@ GLDEF_C TInt E32Main()
 			{
 			if (line.Mid(1) == _L8("lights"))
 				DisplayLightOn();
+			else if (line.Mid(1) == _L8("language"))
+				ApplyLanguage();
 			else
 				StartCapServer();
 			continue;

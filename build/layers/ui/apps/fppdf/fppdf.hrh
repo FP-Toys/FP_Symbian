@@ -1,0 +1,31 @@
+// FP_Symbian (2026). Licensed under the Eclipse Public License v1.0 (EPL-1.0); see LICENSE.
+// fppdf.hrh -- the PDF reader's (fppdf) menu commands and strings, shared by fppdf.rss and fppdf.cpp
+#ifndef FPPDF_HRH
+#define FPPDF_HRH
+
+enum TFpPdfCommand
+	{
+	EFpPdfCmdOpen = 0x6200,
+	EFpPdfCmdGoTo,
+	EFpPdfCmdNext,
+	EFpPdfCmdPrevious
+	};
+
+// the strings of r_fppdf_strings, in order
+enum TFpPdfString
+	{
+	EFpPdfStrTitle,
+	EFpPdfStrNoFile,
+	EFpPdfStrCannotOpen,
+	EFpPdfStrEncrypted,
+	EFpPdfStrNotPdf,
+	EFpPdfStrNoPages,
+	EFpPdfStrNoText,
+	EFpPdfStrNoFiles,
+	EFpPdfStrImage,
+	EFpPdfStrImageFailed,
+	EFpPdfStrNoMemory,
+	EFpPdfStrCount
+	};
+
+#endif
